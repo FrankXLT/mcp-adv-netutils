@@ -132,6 +132,8 @@ func (h *studioHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleDemoSnapshot(w, r)
 	case p == "/api/status":
 		h.handleStatus(w, r)
+	case p == "/api/info":
+		h.handleInfo(w, r)
 	case p == "/api/unlock":
 		h.handleUnlock(w, r)
 	case p == "/api/lock":
@@ -218,10 +220,7 @@ func (h *studioHandler) handleStatus(w http.ResponseWriter, r *http.Request) {
 	if authorized && !st.ExpiresAt.IsZero() && st.ExpiresAt.Unix() > expUnix+sessionRefreshThreshold {
 		h.setSessionCookieWithEpoch(w, r, st.ExpiresAt, st.UnlockEpoch)
 	}
-	resp := statusPayload{
-		Locked: !authorized, Enabled: true, DeadboltEnabled: true,
-		LockedOut: st.LockedOut, Version: h.version,
-	}
+	resp := statusPayload{Locked: !authorized, Enabled: true, DeadboltEnabled: true, LockedOut: st.LockedOut, Version: h.version}
 	if authorized && !st.ExpiresAt.IsZero() {
 		resp.ExpiresAt = st.ExpiresAt.UTC().Format(time.RFC3339)
 	}
@@ -259,15 +258,11 @@ func (h *studioHandler) handleUnlock(w http.ResponseWriter, r *http.Request) {
 	if ok, exp := h.tryDeadboltUnlock(w, pass); ok {
 		st := h.deadbolt.Status()
 		if !st.Unlocked || st.UnlockEpoch == 0 {
-			writeJSON(w, http.StatusUnauthorized, statusPayload{
-				Locked: true, Enabled: true, DeadboltEnabled: true, Error: "session locked",
-			})
+			writeJSON(w, http.StatusUnauthorized, statusPayload{Locked: true, Enabled: true, DeadboltEnabled: true, Error: "session locked"})
 			return
 		}
 		h.setSessionCookieWithEpoch(w, r, exp, st.UnlockEpoch)
-		writeJSON(w, http.StatusOK, statusPayload{
-			Enabled: true, DeadboltEnabled: true, ExpiresAt: exp.UTC().Format(time.RFC3339), Version: h.version,
-		})
+		writeJSON(w, http.StatusOK, statusPayload{Enabled: true, DeadboltEnabled: true, ExpiresAt: exp.UTC().Format(time.RFC3339), Version: h.version})
 	}
 }
 
@@ -289,14 +284,10 @@ func (h *studioHandler) tryDeadboltUnlock(w http.ResponseWriter, pass string) (b
 		return true, expiresAt
 	}
 	if h.deadbolt.Status().LockedOut || strings.Contains(reason, "locked") {
-		writeJSON(w, http.StatusTooManyRequests, statusPayload{
-			Locked: true, Enabled: true, DeadboltEnabled: true, LockedOut: true, Error: "rate limited",
-		})
+		writeJSON(w, http.StatusTooManyRequests, statusPayload{Locked: true, Enabled: true, DeadboltEnabled: true, LockedOut: true, Error: "rate limited"})
 		return false, time.Time{}
 	}
-	writeJSON(w, http.StatusUnauthorized, statusPayload{
-		Locked: true, Enabled: true, DeadboltEnabled: true, Error: "invalid passphrase",
-	})
+	writeJSON(w, http.StatusUnauthorized, statusPayload{Locked: true, Enabled: true, DeadboltEnabled: true, Error: "invalid passphrase"})
 	return false, time.Time{}
 }
 
@@ -424,10 +415,7 @@ func isHTTPS(r *http.Request) bool {
 	if r == nil {
 		return false
 	}
-	if r.TLS != nil {
-		return true
-	}
-	if r.URL != nil && strings.EqualFold(r.URL.Scheme, "https") {
+	if r.TLS != nil || (r.URL != nil && strings.EqualFold(r.URL.Scheme, "https")) {
 		return true
 	}
 	proto, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Proto"), ",")

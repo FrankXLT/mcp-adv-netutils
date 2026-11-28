@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/FrankXLT/mcp-adv-netutils/internal/ascii"
+	"github.com/FrankXLT/mcp-adv-netutils/internal/dns"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/http_ping"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/ping"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/probe"
@@ -86,10 +87,11 @@ func buildTracerouteExec(res *traceroute.TracerouteResponse, durMS int64) *toolE
 		rows = append(rows, ascii.TableRow{Status: hst, Cells: []string{strconv.Itoa(h.Hop), h.IP, firstNonEmpty(h.Hostname, "-"), fmt.Sprintf("%.2fms", h.AvgRTTMs)}})
 		spark, health, whiskers = append(spark, h.AvgRTTMs), append(health, hst), append(whiskers, wp)
 	}
+	mode := firstNonEmpty(res.ProbeMode, res.Protocol, "auto")
 	return makeExecCard(&cardSpec{
-		tool: "traceroute", title: "TRACEROUTE", subtitle: res.ProbeMode, target: res.Target, status: status, durMS: durMS, raw: res,
+		tool: "traceroute", title: "TRACEROUTE", subtitle: mode, target: res.Target, status: status, durMS: durMS, raw: res,
 		summary: formatTracerouteSummary(res),
-		metrics: []ascii.MetricKV{{Label: "Resolved IP", Value: res.ResolvedIP}, {Label: "Hops", Value: strconv.Itoa(len(res.Hops))}, {Label: "Reached", Value: strconv.FormatBool(res.ReachedDestination)}},
+		metrics: []ascii.MetricKV{{Label: "Mode", Value: mode}, {Label: "Resolved IP", Value: res.ResolvedIP}, {Label: "Hops", Value: strconv.Itoa(len(res.Hops))}, {Label: "Reached", Value: strconv.FormatBool(res.ReachedDestination)}},
 		headers: []string{"Hop", "IP", "Host", "Avg"}, rows: rows, spark: spark, health: health, whiskers: whiskers,
 	})
 }
@@ -295,6 +297,42 @@ func resolverDNSRow(res *resolver.ResolverResponse) DNSComparisonRow {
 	return DNSComparisonRow{Resolver: "System Resolver", Answers: answers, Status: st, Match: match}
 }
 
+func extractDNSRecordTimings(timings []dns.DNSRecordTiming) []DNSComparisonRow {
+	if len(timings) == 0 {
+		return nil
+	}
+	rows := make([]DNSComparisonRow, 0, len(timings))
+	for i := range timings {
+		t := &timings[i]
+		rows = append(rows, DNSComparisonRow{
+			Resolver:  t.TypeName,
+			LatencyMs: t.DurationMS,
+			Answers:   []string{strconv.Itoa(t.AnswerCount) + " record(s)"},
+			Status:    fmtDNSRcode(t.Status, t.Error),
+			Match:     t.Error == "" && (t.Status == 0 || t.Status == 3),
+		})
+	}
+	return rows
+}
+
+func fmtDNSRcode(code int, errMsg string) string {
+	if strings.TrimSpace(errMsg) != "" {
+		return "ERROR"
+	}
+	switch code {
+	case 0:
+		return "NOERROR"
+	case 2:
+		return "SERVFAIL"
+	case 3:
+		return "NXDOMAIN"
+	case 5:
+		return "REFUSED"
+	default:
+		return strconv.Itoa(code)
+	}
+}
+
 func extractDiffPingCharts(data *recipes.DiffPingData) []WhiskerPoint {
 	whiskers := make([]WhiskerPoint, 0, len(data.Hops))
 	for i := range data.Hops {
@@ -325,20 +363,6 @@ func extractSnapshotDiff(data *recipes.DiffSnapshotData, now time.Time) *Snapsho
 		BaselineID: data.Baseline, CurrentID: firstNonEmpty(data.SavedAs, "current"),
 		CapturedAt: now.UTC().Format(time.RFC3339), Added: added, Removed: removed, Changed: changed,
 	}
-}
-
-func extractLANInventory(data *recipes.LANRadarData, now time.Time) *LANInventoryView {
-	phys := make([]LANHostView, 0, len(data.PhysicalUAA))
-	for i := range data.PhysicalUAA {
-		n := &data.PhysicalUAA[i]
-		phys = append(phys, LANHostView{IP: n.IP, Hostname: n.Hostname, MAC: n.MAC, Vendor: n.Vendor, Segment: "uaa"})
-	}
-	virt := make([]LANHostView, 0, len(data.VirtualLAA))
-	for i := range data.VirtualLAA {
-		n := &data.VirtualLAA[i]
-		virt = append(virt, LANHostView{IP: n.IP, Hostname: n.Hostname, MAC: n.MAC, Vendor: n.Vendor, Runtime: "Virtual MAC (Docker / VM)", Segment: "laa"})
-	}
-	return &LANInventoryView{CapturedAt: now.UTC().Format(time.RFC3339), Physical: phys, Virtual: virt}
 }
 
 func extractPathAutopsyWhiskers(data *recipes.PathAutopsyData) []WhiskerPoint {

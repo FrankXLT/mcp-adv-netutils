@@ -306,7 +306,7 @@ func TestMTRParamsClamping(t *testing.T) {
 	t.Parallel()
 
 	maxHops, cycles, timeout := normalizeMTRParams(MTRParams{})
-	assert.Equal(t, 15, maxHops)
+	assert.Equal(t, 30, maxHops)
 	assert.Equal(t, 4, cycles)
 	assert.Equal(t, 900*time.Millisecond, timeout)
 

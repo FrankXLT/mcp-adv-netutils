@@ -43,24 +43,24 @@ func invokeTool(t *testing.T, ctx context.Context, s *mcpserver.MCPServer, name 
 	return tc.Text, res.IsError
 }
 
-func TestSetupServerRegistersAll33ToolsAndDefaults(t *testing.T) {
+func TestSetupServerRegistersAll35ToolsAndDefaults(t *testing.T) {
 	t.Parallel()
 
 	s, err := server.SetupTools(nil)
 	require.NoError(t, err)
 	require.NotNil(t, s)
-	assert.Len(t, s.ListTools(), 33)
+	assert.Len(t, s.ListTools(), 35)
 
 	srv, disp, err := server.SetupServerWithDispatcher(nil)
 	require.NoError(t, err)
 	require.NotNil(t, srv)
 	require.NotNil(t, disp)
-	assert.Equal(t, "2.1.0", disp.Version())
+	assert.Equal(t, "2.2.0", disp.Version())
 
 	tools := srv.ListTools()
 	canonical := disp.ToolNames()
-	require.Len(t, canonical, 33)
-	require.Len(t, tools, 33)
+	require.Len(t, canonical, 35)
+	require.Len(t, tools, 35)
 
 	for _, name := range canonical {
 		st, ok := tools[name]
@@ -71,6 +71,25 @@ func TestSetupServerRegistersAll33ToolsAndDefaults(t *testing.T) {
 		assert.Equal(t, "default", styleProp["default"])
 		assert.Equal(t, []string{"default", "quick", "rich", "json"}, styleProp["enum"])
 	}
+
+	require.NotNil(t, srv.GetTool("ip_subnet_calc"))
+	require.NotNil(t, srv.GetTool("network_info"))
+
+	localDNS := srv.GetTool("local_dns_query")
+	require.NotNil(t, localDNS)
+	recTypeProp, ok := localDNS.Tool.InputSchema.Properties["record_type"].(map[string]any)
+	require.True(t, ok)
+	assert.Contains(t, recTypeProp["enum"], "AUTO")
+
+	traceTool := srv.GetTool("traceroute")
+	require.NotNil(t, traceTool)
+	maxHopsProp, ok := traceTool.Tool.InputSchema.Properties["max_hops"].(map[string]any)
+	require.True(t, ok)
+	assert.EqualValues(t, 30, maxHopsProp["default"])
+	protoProp, ok := traceTool.Tool.InputSchema.Properties["protocol"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "auto", protoProp["default"])
+	assert.Equal(t, []string{"auto", "udp", "icmp", "tcp"}, protoProp["enum"])
 
 	portScan := srv.GetTool("tcp_port_scan")
 	require.NotNil(t, portScan)
@@ -129,7 +148,7 @@ func TestSetupServerReusesProvidedDispatcher(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Same(t, customDisp, gotDisp)
-	assert.Len(t, srv.ListTools(), 33)
+	assert.Len(t, srv.ListTools(), 35)
 }
 
 func TestDefaultStdioAllowsMacLookupWithoutDoorway(t *testing.T) {

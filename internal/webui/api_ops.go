@@ -108,6 +108,48 @@ func (h *studioHandler) handleRun(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+func (h *studioHandler) handleInfo(w http.ResponseWriter, r *http.Request) {
+	if !requireMethod(w, r, http.MethodGet) || !h.requireUnlocked(w, r) {
+		return
+	}
+	if h.dispatcher == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "dispatcher not configured"})
+		return
+	}
+	q := r.URL.Query()
+	args := map[string]any{
+		"include_wan":      parseQueryBoolDefault(q.Get("include_wan"), true),
+		"run_quick_probes": parseQueryBoolDefault(q.Get("run_quick_probes"), true),
+	}
+	if subnet := strings.TrimSpace(q.Get("subnet_cidr")); subnet != "" {
+		args["subnet_cidr"] = subnet
+	}
+	out, err := h.dispatcher.Dispatch(r.Context(), dispatch.Request{
+		Tool:         "network_info",
+		Args:         args,
+		Style:        "json",
+		Source:       "web",
+		SkipDeadbolt: true,
+		SkipArchive:  true,
+	})
+	if err != nil {
+		writeMappedError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func parseQueryBoolDefault(raw string, defaultVal bool) bool {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return defaultVal
+	}
+	if b, err := strconv.ParseBool(trimmed); err == nil {
+		return b
+	}
+	return defaultVal
+}
+
 func (h *studioHandler) handleCron(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodGet) {
 		return

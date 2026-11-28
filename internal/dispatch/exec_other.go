@@ -25,7 +25,11 @@ func (d *Dispatcher) runProbeTool(ctx context.Context, tool string, r *argReader
 			return nil, r.err
 		}
 		res, err := probe.ExecuteARPSweep(ctx, p, d.guard, d.dnsCfg)
-		return wrapExec(tool, err, func() *toolExec { return buildARPSweepExec(res, msSince(started)) })
+		return wrapExec(tool, err, func() *toolExec {
+			out := buildARPSweepExec(res, msSince(started))
+			d.hydrateLANInventory(ctx, out.LANInventory)
+			return out
+		})
 	case "mtu_path_probe":
 		p := probe.MTUProbeParams{Target: r.str("target"), MinMTU: r.i("min_mtu"), MaxMTU: r.i("max_mtu"), Protocol: r.str("protocol")}
 		if r.err != nil {
@@ -34,7 +38,7 @@ func (d *Dispatcher) runProbeTool(ctx context.Context, tool string, r *argReader
 		res, err := probe.ExecuteMTUProbe(ctx, p, d.guard)
 		return wrapExec(tool, err, func() *toolExec { return buildMTUProbeExec(res, msSince(started)) })
 	case "mtr_path_quality":
-		p := probe.MTRParams{Target: r.str("target"), MaxHops: r.i("max_hops"), Cycles: r.i("cycles"), TimeoutMS: r.i("timeout_ms")}
+		p := probe.MTRParams{Target: r.str("target"), Protocol: strings.ToLower(r.str("protocol")), MaxHops: r.i("max_hops"), Cycles: r.i("cycles"), TimeoutMS: r.i("timeout_ms")}
 		if r.err != nil {
 			return nil, r.err
 		}
@@ -107,7 +111,7 @@ func (d *Dispatcher) runRecipeTool(ctx context.Context, tool string, r *argReade
 		}
 	case "recipe_lan_radar":
 		target = r.str("cidr", "target")
-		p := recipes.LANRadarParams{CIDR: target, ActiveARP: r.b("active_arp"), ResolvePTR: r.b("resolve_ptr"), DiscoverServices: r.b("discover_services")}
+		p := recipes.LANRadarParams{CIDR: target, ActiveARP: r.b("active_arp"), ResolvePTR: r.b("resolve_ptr"), DiscoverServices: r.b("discover_services"), TCPProbe: r.b("tcp_probe", "port_probe"), NetBIOS: r.b("netbios")}
 		if r.err == nil {
 			res, err = recipes.ExecuteLANRadar(ctx, deps, p)
 		}
@@ -151,7 +155,11 @@ func (d *Dispatcher) runRecipeTool(ctx context.Context, tool string, r *argReade
 	if r.err != nil {
 		return nil, r.err
 	}
-	return wrapExec(tool, err, func() *toolExec { return buildRecipeExec(tool, res, target, msSince(started), time.Now().UTC()) })
+	return wrapExec(tool, err, func() *toolExec {
+		out := buildRecipeExec(tool, res, target, msSince(started), time.Now().UTC())
+		d.hydrateLANInventory(ctx, out.LANInventory)
+		return out
+	})
 }
 
 func (d *Dispatcher) runAdminTool(ctx context.Context, tool string, r *argReader, started time.Time) (*toolExec, error) {

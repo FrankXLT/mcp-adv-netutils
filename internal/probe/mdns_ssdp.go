@@ -32,15 +32,19 @@ type DiscoverParams struct {
 
 // DiscoveredService represents a single service discovered via mDNS or SSDP.
 type DiscoveredService struct {
-	Protocol    string `json:"protocol"`
-	Name        string `json:"name,omitempty"`
-	ServiceType string `json:"service_type,omitempty"`
-	Host        string `json:"host,omitempty"`
-	IP          string `json:"ip,omitempty"`
-	Port        int    `json:"port,omitempty"`
-	Location    string `json:"location,omitempty"`
-	Server      string `json:"server,omitempty"`
-	Info        string `json:"info,omitempty"`
+	Protocol        string `json:"protocol"`
+	Name            string `json:"name,omitempty"`
+	ServiceType     string `json:"service_type,omitempty"`
+	Host            string `json:"host,omitempty"`
+	IP              string `json:"ip,omitempty"`
+	Port            int    `json:"port,omitempty"`
+	Location        string `json:"location,omitempty"`
+	Server          string `json:"server,omitempty"`
+	Info            string `json:"info,omitempty"`
+	FriendlyName    string `json:"friendly_name,omitempty"`
+	Manufacturer    string `json:"manufacturer,omitempty"`
+	ModelName       string `json:"model_name,omitempty"`
+	PresentationURL string `json:"presentation_url,omitempty"`
 }
 
 // DiscoverResult contains aggregated mDNS and SSDP discovery results.
@@ -157,6 +161,7 @@ func executeDiscoverWithSSDPAddr(
 	if truncated {
 		warnings = append(warnings, fmt.Sprintf("results truncated to max_results=%d", cfg.maxResults))
 	}
+	enrichSSDPServices(ctx, deduped, guard)
 
 	return &DiscoverResult{
 		Protocol:  cfg.protocol,

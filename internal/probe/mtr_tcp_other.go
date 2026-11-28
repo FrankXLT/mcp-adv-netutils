@@ -22,15 +22,14 @@ func executeTCPWaveMTR(ctx context.Context, targetIP net.IP, _, cycles int, time
 	}
 
 	ports := []string{"443", "80", "22", "53"}
-	rttsMs := make([]float64, 0, cycles)
-	sent, preferredPort, reached := 0, "", false
+	var acc hopAccumulator
+	preferredPort, reached := "", false
 	targetStr := targetIP.String()
 
-	for range cycles {
+	for cycle := range cycles {
 		if ctx.Err() != nil {
 			break
 		}
-		sent++
 
 		rttMs, usedPort, ok := probeDirectTCPWaveCycle(ctx, targetStr, ports, preferredPort, timeout)
 		if ok {
@@ -38,11 +37,11 @@ func executeTCPWaveMTR(ctx context.Context, targetIP net.IP, _, cycles int, time
 			if preferredPort == "" {
 				preferredPort = usedPort
 			}
-			rttsMs = append(rttsMs, rttMs)
 		}
+		acc.record(cycle, targetStr, rttMs, ok, targetStr)
 	}
 
-	hop := computeMTRHopStats(1, sent, targetStr, rttsMs)
+	hop := buildECMPHop(1, &acc)
 	if !reached {
 		hop.IP = "*"
 	}
@@ -51,7 +50,7 @@ func executeTCPWaveMTR(ctx context.Context, targetIP net.IP, _, cycles int, time
 	if preferredPort == "443" || preferredPort == "80" {
 		mode = "tcp_" + preferredPort
 	}
-	return &MTRResult{ProbeMode: mode, Reached: reached, Hops: []MTRHop{hop}}
+	return &MTRResult{ProbeMode: mode, Cycles: acc.sent, Reached: reached, Hops: []MTRHop{hop}}
 }
 
 func probeDirectTCPWaveCycle(

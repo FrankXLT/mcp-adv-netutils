@@ -76,7 +76,7 @@ func (d *Dispatcher) runCoreTool(ctx context.Context, tool string, r *argReader,
 		}
 		return buildMACLookupExec(res, msSince(started)), nil
 	case "traceroute":
-		p := traceroute.TracerouteParams{Target: r.str("target"), MaxHops: r.optI("max_hops"), Timeout: r.optI("timeout_seconds")}
+		p := traceroute.TracerouteParams{Target: r.str("target"), Protocol: strings.ToLower(r.str("protocol")), MaxHops: r.optI("max_hops"), Timeout: r.optI("timeout_seconds")}
 		if r.err != nil {
 			return nil, r.err
 		}
@@ -122,11 +122,18 @@ func buildDNSExec(tool, domain, rt string, res *dns.DNSResponse, durMS int64) *t
 	if tool == "remote_dns_query" {
 		title = "REMOTE DNS QUERY (DoH)"
 	}
+	metrics := []ascii.MetricKV{{Label: "Rcode", Value: firstNonEmpty(res.StatusMessage, strconv.Itoa(res.Status))}, {Label: "Answers", Value: strconv.Itoa(len(res.Answer))}}
+	if res.Resolver != "" {
+		metrics = append(metrics, ascii.MetricKV{Label: "Resolver", Value: res.Resolver})
+	}
+	if res.QueryDurationMS > 0 {
+		metrics = append(metrics, ascii.MetricKV{Label: "Elapsed", Value: fmt.Sprintf("%.1fms", res.QueryDurationMS)})
+	}
 	return makeExecCard(&cardSpec{
 		tool: tool, title: title, subtitle: rt, target: domain, status: status, durMS: durMS, raw: res,
-		summary: formatDNSSummary(domain, rt, res),
-		metrics: []ascii.MetricKV{{Label: "Rcode", Value: firstNonEmpty(res.StatusMessage, strconv.Itoa(res.Status))}, {Label: "Answers", Value: strconv.Itoa(len(res.Answer))}},
+		summary: formatDNSSummary(domain, rt, res), metrics: metrics,
 		headers: []string{"Name", "Type", "TTL", "Data"}, rows: rows,
+		dnsComparisons: extractDNSRecordTimings(res.RecordTimings),
 	})
 }
 

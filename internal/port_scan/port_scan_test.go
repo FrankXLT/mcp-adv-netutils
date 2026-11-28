@@ -38,7 +38,7 @@ func TestParsePortsPresetsAndDefault(t *testing.T) {
 		})
 	}
 
-	assert.Equal(t, []int{22, 53, 80, 443, 1883, 3000, 3306, 5000, 5001, 5432, 6379, 8000, 8080, 8123, 8443, 8883, 9000, 9090, 9443}, portPresets["homelab"])
+	assert.Equal(t, []int{22, 53, 80, 443, 445, 1883, 1935, 2049, 2222, 3000, 3306, 3493, 5000, 5001, 5357, 5432, 6379, 8000, 8080, 8088, 8123, 8443, 8883, 9000, 9090, 9443}, portPresets["homelab"])
 	assert.Equal(t, []int{80, 443, 3000, 8000, 8080, 8443, 9000}, portPresets["web"])
 	assert.Equal(t, []int{22, 23, 53, 80, 443, 554, 1883, 5000, 5353, 8000, 8080, 8123, 8883, 49152}, portPresets["iot"])
 
@@ -235,4 +235,49 @@ func TestHandlePortScanWithLocalListener(t *testing.T) {
 	assert.Equal(t, 1, decoded.OpenCount)
 	require.Len(t, decoded.Ports, 1)
 	assert.Equal(t, "open", decoded.Ports[0].State)
+}
+
+func TestHomelabPresetAndServices(t *testing.T) {
+	expectedServices := map[int]string{
+		22:   "SSH",
+		53:   "DNS",
+		80:   "HTTP",
+		443:  "HTTPS",
+		445:  "SMB",
+		1883: "MQTT",
+		1935: "RTMP",
+		2049: "NFS",
+		2222: "SSH-alt",
+		3000: "Grafana",
+		3306: "MySQL",
+		3493: "NUT UPS",
+		5000: "Synology DSM HTTP",
+		5001: "Synology DSM HTTPS",
+		5357: "WSDAPI",
+		5432: "PostgreSQL",
+		6379: "Redis",
+		8000: "HTTP-alt",
+		8080: "HTTP-proxy",
+		8088: "HTTP-proxy",
+		8123: "Home Assistant",
+		8443: "HTTPS Alt",
+		8883: "MQTT TLS",
+		9000: "Portainer HTTP",
+		9090: "Prometheus / Web Console",
+		9443: "Portainer HTTPS",
+	}
+
+	homelabPorts, err := parsePorts("homelab")
+	require.NoError(t, err)
+	assert.Len(t, homelabPorts, len(expectedServices))
+
+	portSet := make(map[int]bool, len(homelabPorts))
+	for _, p := range homelabPorts {
+		portSet[p] = true
+	}
+
+	for port, wantService := range expectedServices {
+		assert.True(t, portSet[port], "homelab preset missing port %d", port)
+		assert.Equal(t, wantService, commonServices[port], "unexpected service label for port %d", port)
+	}
 }

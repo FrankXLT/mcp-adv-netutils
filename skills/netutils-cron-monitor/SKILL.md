@@ -1,6 +1,6 @@
 ---
 name: netutils-cron-monitor
-description: Monitor scheduled watchlist checks and saved destinations across the 33-tool suite with get_cron_status (24h/7d/30d), manage_cron_watchlist, manage_saved_destinations (list/save/delete/run + dest_<id> watchlist sync), get_job_report (30d retention and expires_at), render_run_digest (1-call historical window auditing & window_summary), Two-Tick Alert Hysteresis, and 7d-to-30d down-aging.
+description: Monitor scheduled watchlist checks and saved destinations across the 35-tool suite with get_cron_status (24h/7d/30d), manage_cron_watchlist, manage_saved_destinations (list/save/delete/run + dest_<id> watchlist sync), get_job_report (30d retention and expires_at), render_run_digest (1-call historical window auditing & window_summary), Two-Tick Alert Hysteresis, and 7d-to-30d down-aging.
 ---
 
 # `netutils-cron-monitor`
@@ -28,7 +28,7 @@ Use `style: "quick"` (`<= 40` cols) on mobile or `style: "default"` / `"rich"` f
 
 ## Historical Time-Window Auditing & Trend Summaries (`render_run_digest`)
 
-In `v2.1.0`, `render_run_digest` supports **1-call historical time-window auditing** across `netutils_jobs.db` without pulling individual job reports one by one:
+In `v2.2.0`, `render_run_digest` supports **1-call historical time-window auditing** across `netutils_jobs.db` without pulling individual job reports one by one:
 
 - **Time Window Parameters**:
   - `window`: `"1h"`, `"6h"`, `"24h"`, `"7d"`, or `"30d"`.

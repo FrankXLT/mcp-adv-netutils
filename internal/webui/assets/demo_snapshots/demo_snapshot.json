@@ -142,11 +142,11 @@
     "current_id": "snap-20261126-2240",
     "captured_at": "2026-11-26T22:40:00Z",
     "physical": [
-      { "ip": "192.0.2.1", "hostname": "gw-core.example", "mac": "00:00:5E:00:53:01", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.42, "open_ports": [22, 53, 443] },
-      { "ip": "192.0.2.10", "hostname": "nas-01.example", "mac": "00:00:5E:00:53:10", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.68, "open_ports": [22, 443, 445, 9100] },
-      { "ip": "192.0.2.14", "hostname": "switch-core.example", "mac": "00:00:5E:00:53:14", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.54, "open_ports": [22, 161, 443] },
-      { "ip": "192.0.2.21", "hostname": "edge-ap.example", "mac": "00:00:5E:00:53:21", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 1.15, "open_ports": [22, 443] },
-      { "ip": "192.0.2.42", "hostname": "workstation-02.example", "mac": "00:00:5E:00:53:42", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.89, "open_ports": [22] }
+      { "ip": "192.0.2.1", "hostname": "gw-core.example", "mac": "00:00:5E:00:53:01", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.42, "open_ports": [22, 53, 443], "liveness_via": "ARP + TCP 443", "friendly_name": "Core Edge Gateway", "manufacturer": "Example Networks", "model_name": "EGW-400", "presentation_url": "https://gw-core.example/", "first_seen": 1795400000, "last_seen": 1795732800, "services": [{ "protocol": "upnp", "name": "Core Edge Gateway", "service_type": "urn:schemas-upnp-org:device:InternetGatewayDevice:2", "ip": "192.0.2.1", "port": 1900, "manufacturer": "Example Networks", "model_name": "EGW-400", "presentation_url": "https://gw-core.example/" }, { "protocol": "mdns", "name": "gw-core SSH", "service_type": "_ssh._tcp", "ip": "192.0.2.1", "port": 22, "host": "gw-core.example" }] },
+      { "ip": "192.0.2.10", "hostname": "nas-01.example", "netbios_name": "NAS-01", "workgroup": "EXAMPLE", "mac": "00:00:5E:00:53:10", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.68, "open_ports": [22, 443, 445, 9100], "liveness_via": "ARP + NBSTAT", "friendly_name": "Storage Array NAS-01", "manufacturer": "Example Storage", "model_name": "EX-1821+", "presentation_url": "https://nas-01.example:5001/", "first_seen": 1795400000, "last_seen": 1795732800, "services": [{ "protocol": "mdns", "name": "NAS-01 SMB", "service_type": "_smb._tcp", "ip": "192.0.2.10", "port": 445, "host": "nas-01.example" }] },
+      { "ip": "192.0.2.14", "hostname": "switch-core.example", "mac": "00:00:5E:00:53:14", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.54, "open_ports": [22, 161, 443], "liveness_via": "ARP + SNMP", "first_seen": 1795400000, "last_seen": 1795732800 },
+      { "ip": "192.0.2.21", "hostname": "edge-ap.example", "mac": "00:00:5E:00:53:21", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 1.15, "open_ports": [22, 443], "liveness_via": "ARP", "first_seen": 1795400000, "last_seen": 1795732800 },
+      { "ip": "192.0.2.42", "hostname": "workstation-02.example", "mac": "00:00:5E:00:53:42", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.89, "open_ports": [22], "liveness_via": "ARP", "first_seen": 1795400000, "last_seen": 1795732800 }
     ],
     "virtual": [
       { "ip": "198.51.100.11", "hostname": "proxy-edge.container.example", "mac": "02:42:00:00:02:11", "vendor": "Container Bridge", "runtime": "Docker bridge", "segment": "laa", "rtt_ms": 0.24, "open_ports": [80, 443, 8443] },
@@ -246,8 +246,8 @@
         "created_at": "2026-11-26T22:45:00Z",
         "expires_at": "2026-12-26T22:45:00Z",
         "whiskers": [
-          { "label": "[1] Local Adapter", "segment": "Host NIC", "hostname": "workstation.lan.example", "minMs": 0.12, "avgMs": 0.18, "maxMs": 0.31, "lossPct": 0 },
-          { "label": "[2] Gateway", "segment": "LAN Gateway", "hostname": "gw.lan.example", "minMs": 0.41, "avgMs": 0.82, "maxMs": 1.45, "lossPct": 0 },
+          { "label": "[1] Local Adapter", "segment": "Host NIC", "hostname": "workstation.example", "minMs": 0.12, "avgMs": 0.18, "maxMs": 0.31, "lossPct": 0 },
+          { "label": "[2] Gateway", "segment": "LAN Gateway", "hostname": "gw-core.example", "minMs": 0.41, "avgMs": 0.82, "maxMs": 1.45, "lossPct": 0 },
           { "label": "[3] ISP Transit", "segment": "ISP Core", "hostname": "core-01.transit.example.net", "minMs": 7.9, "avgMs": 9.27, "maxMs": 13.4, "lossPct": 0 },
           { "label": "[4] Destination", "segment": "Anycast Edge", "hostname": "one.one.one.one", "minMs": 12.1, "avgMs": 14.2, "maxMs": 19.8, "lossPct": 0 }
         ]
@@ -292,7 +292,7 @@
             "silent_transit_hops": 3,
             "dest_loss_pct": 5,
             "hops": [
-              { "hop": 1, "ip": "192.0.2.1", "hostname": "gw.lan.example", "loss_pct": 0, "best_ms": 0.31, "avg_ms": 0.45, "worst_ms": 0.82, "stdev_ms": 0.14 },
+              { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "loss_pct": 0, "best_ms": 0.31, "avg_ms": 0.45, "worst_ms": 0.82, "stdev_ms": 0.14 },
               { "hop": 2, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
               { "hop": 3, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
               { "hop": 4, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
@@ -302,7 +302,7 @@
           }
         },
         "whiskers": [
-          { "hop": 1, "label": "Hop 1 (192.0.2.1)", "segment": "LAN Gateway", "hostname": "gw.lan.example", "minMs": 0.31, "avgMs": 0.45, "maxMs": 0.82, "lossPct": 0 },
+          { "hop": 1, "label": "Hop 1 (192.0.2.1)", "segment": "LAN Gateway", "hostname": "gw-core.example", "minMs": 0.31, "avgMs": 0.45, "maxMs": 0.82, "lossPct": 0 },
           { "hop": 2, "label": "Hop 2 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
           { "hop": 3, "label": "Hop 3 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
           { "hop": 4, "label": "Hop 4 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
@@ -408,7 +408,7 @@
           "silent_transit_hops": 2,
           "dest_loss_pct": 25,
           "hops": [
-            { "hop": 1, "ip": "192.0.2.1", "hostname": "gw.lan.example", "loss_pct": 0, "best_ms": 0.34, "avg_ms": 0.48, "worst_ms": 0.92, "stdev_ms": 0.15 },
+            { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "loss_pct": 0, "best_ms": 0.34, "avg_ms": 0.48, "worst_ms": 0.92, "stdev_ms": 0.15 },
             { "hop": 2, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
             { "hop": 3, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
             { "hop": 4, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "loss_pct": 0, "best_ms": 7.4, "avg_ms": 9.1, "worst_ms": 14.2, "stdev_ms": 1.6 },
@@ -416,7 +416,7 @@
           ]
         },
         "whiskers": [
-          { "hop": 1, "label": "Hop 1 (192.0.2.1)", "segment": "LAN Gateway", "hostname": "gw.lan.example", "minMs": 0.34, "avgMs": 0.48, "maxMs": 0.92, "lossPct": 0 },
+          { "hop": 1, "label": "Hop 1 (192.0.2.1)", "segment": "LAN Gateway", "hostname": "gw-core.example", "minMs": 0.34, "avgMs": 0.48, "maxMs": 0.92, "lossPct": 0 },
           { "hop": 2, "label": "Hop 2 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
           { "hop": 3, "label": "Hop 3 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
           { "hop": 4, "label": "Hop 4 (198.51.100.1)", "segment": "Transit Peering", "hostname": "edge-01.transit.example.net", "minMs": 7.4, "avgMs": 9.1, "maxMs": 14.2, "lossPct": 0 },
@@ -567,7 +567,16 @@
       "status": "OK",
       "duration_ms": 14,
       "summary": "4/4 replies received from 1.1.1.1 (min 12.1 ms, avg 14.2 ms, max 19.8 ms).",
-      "whiskers": [{ "label": "1.1.1.1", "minMs": 12.1, "avgMs": 14.2, "maxMs": 19.8, "lossPct": 0 }]
+      "whiskers": [{ "label": "1.1.1.1", "minMs": 12.1, "avgMs": 14.2, "maxMs": 19.8, "lossPct": 0 }],
+      "data": {
+        "target": "1.1.1.1", "packets_sent": 4, "packets_received": 4, "packet_loss_percent": 0, "min_rtt_ms": 12.1, "avg_rtt_ms": 14.2, "max_rtt_ms": 19.8,
+        "results": [
+          { "sequence": 1, "response_time_ms": 12.1, "ttl": 57, "success": true },
+          { "sequence": 2, "response_time_ms": 12.6, "ttl": 57, "success": true },
+          { "sequence": 3, "response_time_ms": 12.3, "ttl": 57, "success": true },
+          { "sequence": 4, "response_time_ms": 19.8, "ttl": 57, "success": true }
+        ]
+      }
     },
     "traceroute": {
       "status": "OK",
@@ -581,15 +590,21 @@
         "silent_transit_hops": 2,
         "dest_loss_pct": 0,
         "hops": [
-          { "hop": 1, "ip": "192.0.2.1", "hostname": "gw.lan.example", "avg_rtt_ms": 0.82, "timed_out": false },
-          { "hop": 2, "ip": "*", "hostname": "", "timed_out": true, "silent": true },
-          { "hop": 3, "ip": "*", "hostname": "", "timed_out": true, "silent": true },
-          { "hop": 4, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "avg_rtt_ms": 9.27, "timed_out": false },
-          { "hop": 5, "ip": "203.0.113.8", "hostname": "edge.example", "avg_rtt_ms": 14.2, "timed_out": false }
+          { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "rtt_ms": [0.48, 0.82, 1.16], "avg_rtt_ms": 0.82, "best_ms": 0.48, "worst_ms": 1.16, "loss_pct": 0, "timed_out": false },
+          { "hop": 2, "ip": "*", "hostname": "", "timed_out": true, "silent": true, "loss_pct": 100 },
+          { "hop": 3, "ip": "*", "hostname": "", "timed_out": true, "silent": true, "loss_pct": 100 },
+          {
+            "hop": 4, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "avg_rtt_ms": 9.27, "best_ms": 7.9, "worst_ms": 13.4, "loss_pct": 0, "timed_out": false,
+            "responders": [
+              { "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "probe_rtts": [7.9, 9.2, null], "avg_rtt_ms": 8.55 },
+              { "ip": "198.51.100.2", "hostname": "edge-02.transit.example.net", "probe_rtts": [null, null, 13.4], "avg_rtt_ms": 13.4 }
+            ]
+          },
+          { "hop": 5, "ip": "203.0.113.8", "hostname": "edge.example", "rtt_ms": [12.1, 14.2, 16.3], "avg_rtt_ms": 14.2, "best_ms": 12.1, "worst_ms": 16.3, "loss_pct": 0, "timed_out": false }
         ]
       },
       "whiskers": [
-        { "hop": 1, "label": "1: 192.0.2.1", "segment": "LAN Gateway", "hostname": "gw.lan.example", "minMs": 0.41, "avgMs": 0.82, "maxMs": 1.45, "lossPct": 0 },
+        { "hop": 1, "label": "1: 192.0.2.1", "segment": "LAN Gateway", "hostname": "gw-core.example", "minMs": 0.41, "avgMs": 0.82, "maxMs": 1.45, "lossPct": 0 },
         { "hop": 2, "label": "2: *", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
         { "hop": 3, "label": "3: *", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
         { "hop": 4, "label": "4: 198.51.100.1", "segment": "Transit Peering", "hostname": "edge-01.transit.example.net", "minMs": 7.9, "avgMs": 9.27, "maxMs": 13.4, "lossPct": 0 },
@@ -608,7 +623,7 @@
         "silent_transit_hops": 2,
         "dest_loss_pct": 0,
         "hops": [
-          { "hop": 1, "ip": "192.0.2.1", "hostname": "gw.lan.example", "loss_pct": 0, "best_ms": 0.35, "avg_ms": 0.54, "worst_ms": 0.91, "stdev_ms": 0.12 },
+          { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "loss_pct": 0, "best_ms": 0.35, "avg_ms": 0.54, "worst_ms": 0.91, "stdev_ms": 0.12 },
           { "hop": 2, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
           { "hop": 3, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
           { "hop": 4, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "loss_pct": 0, "best_ms": 7.2, "avg_ms": 8.9, "worst_ms": 12.6, "stdev_ms": 1.3 },
@@ -616,7 +631,7 @@
         ]
       },
       "whiskers": [
-        { "hop": 1, "label": "Hop 1 (192.0.2.1)", "segment": "LAN Gateway", "hostname": "gw.lan.example", "minMs": 0.35, "avgMs": 0.54, "maxMs": 0.91, "lossPct": 0 },
+        { "hop": 1, "label": "Hop 1 (192.0.2.1)", "segment": "LAN Gateway", "hostname": "gw-core.example", "minMs": 0.35, "avgMs": 0.54, "maxMs": 0.91, "lossPct": 0 },
         { "hop": 2, "label": "Hop 2 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
         { "hop": 3, "label": "Hop 3 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
         { "hop": 4, "label": "Hop 4 (198.51.100.1)", "segment": "Transit Peering", "hostname": "edge-01.transit.example.net", "minMs": 7.2, "avgMs": 8.9, "maxMs": 12.6, "lossPct": 0 },
@@ -642,7 +657,7 @@
           "silent_transit_hops": 3,
           "dest_loss_pct": 5,
           "hops": [
-            { "hop": 1, "ip": "192.0.2.1", "hostname": "gw.lan.example", "loss_pct": 0, "best_ms": 0.31, "avg_ms": 0.45, "worst_ms": 0.82, "stdev_ms": 0.14 },
+            { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "loss_pct": 0, "best_ms": 0.31, "avg_ms": 0.45, "worst_ms": 0.82, "stdev_ms": 0.14 },
             { "hop": 2, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
             { "hop": 3, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
             { "hop": 4, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
@@ -652,7 +667,7 @@
         }
       },
       "whiskers": [
-        { "hop": 1, "label": "Hop 1 (192.0.2.1)", "segment": "LAN Gateway", "hostname": "gw.lan.example", "minMs": 0.31, "avgMs": 0.45, "maxMs": 0.82, "lossPct": 0 },
+        { "hop": 1, "label": "Hop 1 (192.0.2.1)", "segment": "LAN Gateway", "hostname": "gw-core.example", "minMs": 0.31, "avgMs": 0.45, "maxMs": 0.82, "lossPct": 0 },
         { "hop": 2, "label": "Hop 2 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
         { "hop": 3, "label": "Hop 3 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
         { "hop": 4, "label": "Hop 4 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
@@ -686,8 +701,8 @@
       "summary": "Discovered 2 advertised local services (_ssh._tcp.local, _https._tcp.local).",
       "data": {
         "services": [
-          { "service": "_ssh._tcp.local", "host": "nas-01.example", "ip": "192.0.2.10", "port": 22 },
-          { "service": "_https._tcp.local", "host": "gw-core.example", "ip": "192.0.2.1", "port": 443 }
+          { "protocol": "mdns", "name": "nas-01", "service_type": "_ssh._tcp.local", "host": "nas-01.example", "ip": "192.0.2.10", "port": 22 },
+          { "protocol": "mdns", "name": "gw-core", "service_type": "_https._tcp.local", "host": "gw-core.example", "ip": "192.0.2.1", "port": 443 }
         ]
       }
     },
@@ -750,6 +765,381 @@
       "duration_ms": 2,
       "summary": "00:00:5E:00:53:10 belongs to IANA RFC 7042 Documentation OUI (Physical Hardware).",
       "data": { "mac": "00:00:5E:00:53:10", "assignment": "Physical Hardware (UAA)", "vendor": "IANA RFC 7042 Documentation" }
+    }
+  },
+  "tool_samples": {
+    "info": {
+      "job_id": "job-demo-info-01",
+      "tool": "network_info",
+      "target": "workstation.example",
+      "status": "OK",
+      "duration_ms": 28,
+      "summary": "Host workstation.example online via eth0 (192.0.2.50/24); gateway 192.0.2.1 reachable in 0.42 ms.",
+      "created_at": "2026-11-26T22:55:00Z",
+      "data": {
+        "host": { "hostname": "workstation.example", "os": "linux", "arch": "amd64" },
+        "interfaces": [
+          { "name": "eth0", "mac": "00:00:5E:00:53:50", "mtu": 1500, "up": true, "cidrs": ["192.0.2.50/24", "2001:db8::50/64"], "primary_ipv4": "192.0.2.50", "primary_cidr": "192.0.2.0/24" },
+          { "name": "docker0", "mac": "02:42:00:00:02:01", "mtu": 1500, "up": true, "cidrs": ["198.51.100.1/24"], "primary_ipv4": "198.51.100.1", "primary_cidr": "198.51.100.0/24" }
+        ],
+        "default_gateway": { "ip": "192.0.2.1", "interface": "eth0", "rtt_ms": 0.42, "reachable": true },
+        "dns_servers": ["192.0.2.1", "203.0.113.53"],
+        "wan": { "public_ip": "203.0.113.200", "asn": "AS64496", "org": "Example Fiber Transit", "latency_ms": 11.4, "reachable": true, "source": "https://1.1.1.1/cdn-cgi/trace" },
+        "subnet_24": {
+          "cidr": "192.0.2.0/24",
+          "gateway_octet": 1,
+          "self_octet": 50,
+          "active_count": 6,
+          "active_hosts": [
+            { "octet": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "mac": "00:00:5E:00:53:01", "vendor": "IANA Documentation OUI", "category": "gateway", "rtt_ms": 0.42 },
+            { "octet": 10, "ip": "192.0.2.10", "hostname": "nas-01.example", "mac": "00:00:5E:00:53:10", "vendor": "IANA Documentation OUI", "category": "server", "rtt_ms": 0.68 },
+            { "octet": 14, "ip": "192.0.2.14", "hostname": "switch-core.example", "mac": "00:00:5E:00:53:14", "vendor": "IANA Documentation OUI", "category": "iot", "rtt_ms": 0.54 },
+            { "octet": 21, "ip": "192.0.2.21", "hostname": "edge-ap.example", "mac": "00:00:5E:00:53:21", "vendor": "IANA Documentation OUI", "category": "iot", "rtt_ms": 1.15 },
+            { "octet": 42, "ip": "192.0.2.42", "hostname": "workstation-02.example", "mac": "00:00:5E:00:53:42", "vendor": "IANA Documentation OUI", "category": "iot", "rtt_ms": 0.89 },
+            { "octet": 50, "ip": "192.0.2.50", "hostname": "workstation.example", "mac": "00:00:5E:00:53:50", "vendor": "IANA Documentation OUI", "category": "self", "rtt_ms": 0.05 }
+          ]
+        },
+        "quick_probes": [
+          { "label": "Default Gateway", "target": "192.0.2.1", "status": "OK", "rtt_ms": 0.42, "detail": "eth0" },
+          { "label": "Local DNS", "target": "192.0.2.1", "status": "OK", "rtt_ms": 2.1, "detail": "NOERROR" },
+          { "label": "External DNS", "target": "203.0.113.53", "status": "OK", "rtt_ms": 11.4, "detail": "NOERROR" },
+          { "label": "WAN Reachability", "target": "203.0.113.200", "status": "OK", "rtt_ms": 11.4, "detail": "AS64496" }
+        ],
+        "timestamp": "2026-11-26T22:55:00Z"
+      }
+    },
+    "local-network": {
+      "job_id": "job-demo-lan-02",
+      "tool": "recipe_lan_radar",
+      "target": "192.0.2.0/24",
+      "status": "OK",
+      "duration_ms": 64,
+      "summary": "Discovered 5 physical hardware devices and 3 containers/VMs on 192.0.2.0/24.",
+      "created_at": "2026-11-26T22:40:00Z",
+      "lan_inventory": {
+        "baseline_id": "snap-20261126-1800",
+        "current_id": "snap-20261126-2240",
+        "captured_at": "2026-11-26T22:40:00Z",
+        "physical": [
+          { "ip": "192.0.2.1", "hostname": "gw-core.example", "mac": "00:00:5E:00:53:01", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.42, "open_ports": [22, 53, 443], "liveness_via": "ARP + TCP 443", "friendly_name": "Core Edge Gateway", "manufacturer": "Example Networks", "model_name": "EGW-400", "presentation_url": "https://gw-core.example/", "first_seen": 1795400000, "last_seen": 1795732800, "services": [{ "protocol": "upnp", "name": "Core Edge Gateway", "service_type": "urn:schemas-upnp-org:device:InternetGatewayDevice:2", "ip": "192.0.2.1", "port": 1900, "manufacturer": "Example Networks", "model_name": "EGW-400", "presentation_url": "https://gw-core.example/" }, { "protocol": "mdns", "name": "gw-core SSH", "service_type": "_ssh._tcp", "ip": "192.0.2.1", "port": 22, "host": "gw-core.example" }] },
+          { "ip": "192.0.2.10", "hostname": "nas-01.example", "netbios_name": "NAS-01", "workgroup": "EXAMPLE", "mac": "00:00:5E:00:53:10", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.68, "open_ports": [22, 443, 445, 9100], "liveness_via": "ARP + NBSTAT", "friendly_name": "Storage Array NAS-01", "manufacturer": "Example Storage", "model_name": "EX-1821+", "presentation_url": "https://nas-01.example:5001/", "first_seen": 1795400000, "last_seen": 1795732800, "services": [{ "protocol": "mdns", "name": "NAS-01 SMB", "service_type": "_smb._tcp", "ip": "192.0.2.10", "port": 445, "host": "nas-01.example" }] },
+          { "ip": "192.0.2.14", "hostname": "switch-core.example", "mac": "00:00:5E:00:53:14", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.54, "open_ports": [22, 161, 443], "liveness_via": "ARP + SNMP", "first_seen": 1795400000, "last_seen": 1795732800 },
+          { "ip": "192.0.2.21", "hostname": "edge-ap.example", "mac": "00:00:5E:00:53:21", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 1.15, "open_ports": [22, 443], "liveness_via": "ARP", "first_seen": 1795400000, "last_seen": 1795732800 },
+          { "ip": "192.0.2.42", "hostname": "workstation-02.example", "mac": "00:00:5E:00:53:42", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.89, "open_ports": [22], "liveness_via": "ARP", "first_seen": 1795400000, "last_seen": 1795732800 }
+        ],
+        "virtual": [
+          { "ip": "198.51.100.11", "hostname": "proxy-edge.container.example", "mac": "02:42:00:00:02:11", "vendor": "Container Bridge", "runtime": "Docker bridge", "segment": "laa", "rtt_ms": 0.24, "open_ports": [80, 443, 8443] },
+          { "ip": "198.51.100.12", "hostname": "metrics-db.container.example", "mac": "02:42:00:00:02:12", "vendor": "Container Bridge", "runtime": "Docker bridge", "segment": "laa", "rtt_ms": 0.29, "open_ports": [5432, 9090] },
+          { "ip": "198.51.100.24", "hostname": "vm-runner.example", "mac": "02:42:00:00:02:24", "vendor": "Virtual MAC (Docker / VM)", "runtime": "KVM virtio", "segment": "laa", "rtt_ms": 0.51, "open_ports": [22, 8080] }
+        ],
+        "snapshot_diff": {
+          "baseline_id": "snap-20261126-1800",
+          "current_id": "snap-20261126-2240",
+          "captured_at": "2026-11-26T22:40:00Z",
+          "added": ["198.51.100.24 (vm-runner.example) · 02:42:00:00:02:24 · ports 22, 8080"],
+          "removed": ["192.0.2.39 (bench-node.example) · 00:00:5E:00:53:39"],
+          "changed": ["192.0.2.10 (nas-01.example) · ports 22, 443, 445 → 22, 443, 445, 9100"]
+        }
+      },
+      "whiskers": [
+        { "label": "gw-core.example", "minMs": 0.31, "avgMs": 0.42, "maxMs": 0.78, "lossPct": 0 },
+        { "label": "nas-01.example", "minMs": 0.51, "avgMs": 0.68, "maxMs": 1.12, "lossPct": 0 },
+        { "label": "switch-core.example", "minMs": 0.44, "avgMs": 0.54, "maxMs": 0.89, "lossPct": 0 },
+        { "label": "edge-ap.example", "minMs": 0.85, "avgMs": 1.15, "maxMs": 1.94, "lossPct": 0 }
+      ]
+    },
+    "subnet-scan": {
+      "job_id": "job-demo-subnet-03",
+      "tool": "recipe_lan_radar",
+      "target": "198.51.100.0/24",
+      "status": "OK",
+      "duration_ms": 112,
+      "summary": "Cross-VLAN TCP liveness sweep found 4 reachable hosts on 198.51.100.0/24.",
+      "created_at": "2026-11-26T22:42:00Z",
+      "data": {
+        "cidr": "198.51.100.0/24",
+        "tcp_probe": true,
+        "hosts": [
+          { "ip": "198.51.100.1", "hostname": "vlan-gw.example", "method": "TCP 443", "rtt_ms": 1.24, "open_ports": [22, 443], "segment": "routed" },
+          { "ip": "198.51.100.11", "hostname": "proxy-edge.example", "method": "TCP 443", "rtt_ms": 1.56, "open_ports": [80, 443, 8443], "segment": "routed" },
+          { "ip": "198.51.100.12", "hostname": "metrics-db.example", "method": "TCP RST", "rtt_ms": 1.48, "open_ports": [5432, 9090], "segment": "routed" },
+          { "ip": "198.51.100.44", "hostname": "app.edge.example", "method": "TCP 443", "rtt_ms": 9.12, "open_ports": [443], "segment": "routed" }
+        ]
+      },
+      "whiskers": [
+        { "label": "198.51.100.1", "minMs": 0.9, "avgMs": 1.24, "maxMs": 1.8, "lossPct": 0 },
+        { "label": "198.51.100.11", "minMs": 1.1, "avgMs": 1.56, "maxMs": 2.1, "lossPct": 0 },
+        { "label": "198.51.100.12", "minMs": 1.0, "avgMs": 1.48, "maxMs": 2.0, "lossPct": 0 },
+        { "label": "198.51.100.44", "minMs": 7.8, "avgMs": 9.12, "maxMs": 11.4, "lossPct": 0 }
+      ]
+    },
+    "ping": {
+      "job_id": "job-demo-ping-04",
+      "tool": "ping",
+      "target": "1.1.1.1",
+      "status": "OK",
+      "duration_ms": 14,
+      "summary": "4/4 replies received from 1.1.1.1 (min 12.1 ms, avg 14.2 ms, max 19.8 ms).",
+      "created_at": "2026-11-26T22:45:00Z",
+      "whiskers": [{ "label": "1.1.1.1", "minMs": 12.1, "avgMs": 14.2, "maxMs": 19.8, "lossPct": 0 }],
+      "data": {
+        "target": "1.1.1.1", "packets_sent": 4, "packets_received": 4, "packet_loss_percent": 0, "min_rtt_ms": 12.1, "avg_rtt_ms": 14.2, "max_rtt_ms": 19.8,
+        "results": [
+          { "sequence": 1, "response_time_ms": 12.1, "ttl": 57, "success": true },
+          { "sequence": 2, "response_time_ms": 12.6, "ttl": 57, "success": true },
+          { "sequence": 3, "response_time_ms": 12.3, "ttl": 57, "success": true },
+          { "sequence": 4, "response_time_ms": 19.8, "ttl": 57, "success": true }
+        ]
+      }
+    },
+    "multi-ping": {
+      "job_id": "job-demo-mping-05",
+      "tool": "recipe_diff_ping",
+      "target": "1.1.1.1",
+      "status": "OK",
+      "duration_ms": 14,
+      "summary": "All 4 path hops reachable with 0% loss; average end-to-end latency 14.2 ms.",
+      "created_at": "2026-11-26T22:45:00Z",
+      "whiskers": [
+        { "label": "[1] Local Adapter", "segment": "Host NIC", "hostname": "workstation.example", "minMs": 0.12, "avgMs": 0.18, "maxMs": 0.31, "lossPct": 0 },
+        { "label": "[2] Gateway (192.0.2.1)", "segment": "LAN Gateway", "hostname": "gw-core.example", "minMs": 0.41, "avgMs": 0.82, "maxMs": 1.45, "lossPct": 0 },
+        { "label": "[3] ISP Transit", "segment": "ISP Core", "hostname": "core-transit.example.net", "minMs": 7.9, "avgMs": 9.27, "maxMs": 13.4, "lossPct": 0 },
+        { "label": "[4] Destination", "segment": "Destination", "hostname": "one.one.one.one", "minMs": 12.1, "avgMs": 14.2, "maxMs": 19.8, "lossPct": 0 }
+      ]
+    },
+    "traceroute": {
+      "job_id": "job-demo-trace-06",
+      "tool": "traceroute",
+      "target": "203.0.113.8",
+      "status": "OK",
+      "duration_ms": 29,
+      "summary": "Reached 203.0.113.8 via TCP 443 in 5 hops (2 silent transit routers flowing, 14.2 ms final hop).",
+      "created_at": "2026-11-26T22:46:00Z",
+      "data": {
+        "target": "203.0.113.8", "resolved_ip": "203.0.113.8", "probe_mode": "TCP 443", "reached_destination": true, "silent_transit_hops": 2, "dest_loss_pct": 0,
+        "hops": [
+          { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "rtt_ms": [0.48, 0.82, 1.16], "avg_rtt_ms": 0.82, "best_ms": 0.48, "worst_ms": 1.16, "loss_pct": 0, "timed_out": false },
+          { "hop": 2, "ip": "*", "hostname": "", "timed_out": true, "silent": true, "loss_pct": 100 },
+          { "hop": 3, "ip": "*", "hostname": "", "timed_out": true, "silent": true, "loss_pct": 100 },
+          {
+            "hop": 4, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "avg_rtt_ms": 9.27, "best_ms": 7.9, "worst_ms": 13.4, "loss_pct": 0, "timed_out": false,
+            "responders": [
+              { "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "probe_rtts": [7.9, 9.2, null], "avg_rtt_ms": 8.55 },
+              { "ip": "198.51.100.2", "hostname": "edge-02.transit.example.net", "probe_rtts": [null, null, 13.4], "avg_rtt_ms": 13.4 }
+            ]
+          },
+          { "hop": 5, "ip": "203.0.113.8", "hostname": "edge.example", "rtt_ms": [12.1, 14.2, 16.3], "avg_rtt_ms": 14.2, "best_ms": 12.1, "worst_ms": 16.3, "loss_pct": 0, "timed_out": false }
+        ]
+      },
+      "whiskers": [
+        { "hop": 1, "label": "1: 192.0.2.1", "segment": "LAN Gateway", "hostname": "gw-core.example", "minMs": 0.41, "avgMs": 0.82, "maxMs": 1.45, "lossPct": 0 },
+        { "hop": 2, "label": "2: *", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
+        { "hop": 3, "label": "3: *", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
+        { "hop": 4, "label": "4: 198.51.100.1", "segment": "Transit Peering", "hostname": "edge-01.transit.example.net", "minMs": 7.9, "avgMs": 9.27, "maxMs": 13.4, "lossPct": 0 },
+        { "hop": 5, "label": "5: 203.0.113.8", "segment": "Destination", "hostname": "edge.example", "minMs": 12.1, "avgMs": 14.2, "maxMs": 19.8, "lossPct": 0 }
+      ]
+    },
+    "path-autopsy": {
+      "job_id": "job-demo-autopsy-07",
+      "tool": "recipe_path_autopsy",
+      "target": "198.51.100.44",
+      "status": "WARN",
+      "duration_ms": 78,
+      "summary": "Reached 198.51.100.44 via TCP 443 over 6 hops; Hop 6 peak 64.2 ms with 5% loss, path MTU 1420 B.",
+      "created_at": "2026-11-26T21:58:00Z",
+      "data": {
+        "probe_mode": "TCP 443", "path_mtu": 1420, "reached": true, "silent_transit_hops": 3, "dest_loss_pct": 5,
+        "mtu": { "discovered_mtu": 1420, "wireguard_safe_mtu": 1340, "blackhole_detected": false, "probe_mode": "ICMP DF" },
+        "mtr": {
+          "target": "198.51.100.44", "probe_mode": "TCP 443", "cycles": 20, "reached": true, "silent_transit_hops": 3, "dest_loss_pct": 5,
+          "hops": [
+            { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "rtt_ms": [0.31, 0.45, 0.82], "loss_pct": 0, "best_ms": 0.31, "avg_ms": 0.45, "worst_ms": 0.82, "stdev_ms": 0.14 },
+            { "hop": 2, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
+            { "hop": 3, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
+            { "hop": 4, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
+            { "hop": 5, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "rtt_ms": [6.8, 8.1, 11.4], "loss_pct": 0, "best_ms": 6.8, "avg_ms": 8.1, "worst_ms": 11.4, "stdev_ms": 1.2 },
+            { "hop": 6, "ip": "198.51.100.44", "hostname": "app.edge.example", "rtt_ms": [18.2, 28.4, 64.2], "loss_pct": 5, "best_ms": 18.2, "avg_ms": 28.4, "worst_ms": 64.2, "stdev_ms": 11.8 }
+          ]
+        }
+      },
+      "whiskers": [
+        { "hop": 1, "label": "Hop 1 (192.0.2.1)", "segment": "LAN Gateway", "hostname": "gw-core.example", "minMs": 0.31, "avgMs": 0.45, "maxMs": 0.82, "lossPct": 0 },
+        { "hop": 2, "label": "Hop 2 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
+        { "hop": 3, "label": "Hop 3 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
+        { "hop": 4, "label": "Hop 4 (*)", "silent": true, "minMs": 0, "avgMs": 0, "maxMs": 0, "lossPct": 100 },
+        { "hop": 5, "label": "Hop 5 (198.51.100.1)", "segment": "Transit Peering", "hostname": "edge-01.transit.example.net", "minMs": 6.8, "avgMs": 8.1, "maxMs": 11.4, "lossPct": 0 },
+        { "hop": 6, "label": "Hop 6 (198.51.100.44)", "segment": "Destination", "hostname": "app.edge.example", "minMs": 18.2, "avgMs": 28.4, "maxMs": 64.2, "lossPct": 5 }
+      ]
+    },
+    "port-scan": {
+      "job_id": "job-demo-ports-08",
+      "tool": "tcp_port_scan",
+      "target": "192.0.2.10",
+      "status": "OK",
+      "duration_ms": 34,
+      "summary": "4 open TCP ports found on 192.0.2.10: 22, 443, 445, 9100.",
+      "created_at": "2026-11-26T22:47:00Z",
+      "data": {
+        "target": "192.0.2.10",
+        "open_count": 4,
+        "open_ports": [
+          { "port": 22, "service": "ssh", "state": "open", "latency_ms": 0.62 },
+          { "port": 443, "service": "https", "state": "open", "latency_ms": 0.74 },
+          { "port": 445, "service": "smb", "state": "open", "latency_ms": 0.81 },
+          { "port": 9100, "service": "metrics", "state": "open", "latency_ms": 0.68 }
+        ]
+      }
+    },
+    "upnp": {
+      "job_id": "job-demo-upnp-09",
+      "tool": "mdns_ssdp_discover",
+      "target": "ssdp",
+      "status": "OK",
+      "duration_ms": 58,
+      "summary": "Discovered 2 UPnP/SSDP devices on the local network.",
+      "created_at": "2026-11-26T22:48:00Z",
+      "data": {
+        "protocol": "ssdp",
+        "services": [
+          { "protocol": "ssdp", "friendly_name": "Core Edge Gateway", "manufacturer": "Example Networks", "model_name": "EGW-400", "host": "gw-core.example", "ip": "192.0.2.1", "location": "http://192.0.2.1:5000/rootDesc.xml", "service_type": "urn:schemas-upnp-org:device:InternetGatewayDevice:1" },
+          { "protocol": "ssdp", "friendly_name": "Storage NAS-01", "manufacturer": "Example Storage", "model_name": "NAS-4B", "host": "nas-01.example", "ip": "192.0.2.10", "location": "http://192.0.2.10:8200/rootDesc.xml", "service_type": "urn:schemas-upnp-org:device:MediaServer:1" }
+        ]
+      }
+    },
+    "bonjour": {
+      "job_id": "job-demo-bonjour-10",
+      "tool": "mdns_ssdp_discover",
+      "target": "mdns",
+      "status": "OK",
+      "duration_ms": 52,
+      "summary": "Discovered 3 Bonjour/mDNS advertised services.",
+      "created_at": "2026-11-26T22:49:00Z",
+      "data": {
+        "protocol": "mdns",
+        "services": [
+          { "protocol": "mdns", "service_type": "_ssh._tcp.local", "name": "nas-01", "host": "nas-01.example", "ip": "192.0.2.10", "port": 22 },
+          { "protocol": "mdns", "service_type": "_smb._tcp.local", "name": "nas-01", "host": "nas-01.example", "ip": "192.0.2.10", "port": 445 },
+          { "protocol": "mdns", "service_type": "_https._tcp.local", "name": "gw-core", "host": "gw-core.example", "ip": "192.0.2.1", "port": 443 }
+        ]
+      }
+    },
+    "dns": {
+      "job_id": "job-demo-dns-11",
+      "tool": "local_dns_query",
+      "target": "example.com",
+      "status": "OK",
+      "duration_ms": 14,
+      "summary": "AUTO sweep completed 7 record types for example.com (6 answers across A, AAAA, MX, NS, TXT, SOA).",
+      "created_at": "2026-11-26T22:50:00Z",
+      "data": {
+        "status": 0, "statusMessage": "NOERROR", "truncated": false, "authenticatedData": true, "checkingDisabled": false,
+        "resolver": "192.0.2.1:53", "query_duration_ms": 14.2,
+        "question": [
+          { "name": "example.com.", "type": 1, "typeName": "A" },
+          { "name": "example.com.", "type": 28, "typeName": "AAAA" },
+          { "name": "example.com.", "type": 5, "typeName": "CNAME" },
+          { "name": "example.com.", "type": 15, "typeName": "MX" },
+          { "name": "example.com.", "type": 2, "typeName": "NS" },
+          { "name": "example.com.", "type": 16, "typeName": "TXT" },
+          { "name": "example.com.", "type": 6, "typeName": "SOA" }
+        ],
+        "answer": [
+          { "name": "example.com.", "type": 1, "typeName": "A", "TTL": 300, "data": "93.184.216.34", "raw_text": "example.com.\t300\tIN\tA\t93.184.216.34" },
+          { "name": "example.com.", "type": 28, "typeName": "AAAA", "TTL": 300, "data": "2001:db8::34", "raw_text": "example.com.\t300\tIN\tAAAA\t2001:db8::34" },
+          { "name": "example.com.", "type": 15, "typeName": "MX", "TTL": 3600, "data": "10 mail.example.com.", "raw_text": "example.com.\t3600\tIN\tMX\t10 mail.example.com." },
+          { "name": "example.com.", "type": 2, "typeName": "NS", "TTL": 86400, "data": "ns1.example.com.", "raw_text": "example.com.\t86400\tIN\tNS\tns1.example.com." },
+          { "name": "example.com.", "type": 16, "typeName": "TXT", "TTL": 300, "data": "v=spf1 -all", "raw_text": "example.com.\t300\tIN\tTXT\t\"v=spf1 -all\"" },
+          { "name": "example.com.", "type": 6, "typeName": "SOA", "TTL": 3600, "data": "ns1.example.com. hostmaster.example.com. 2026112601 7200 900 1209600 300", "raw_text": "example.com.\t3600\tIN\tSOA\tns1.example.com. hostmaster.example.com. 2026112601 7200 900 1209600 300", "parsed_soa": { "mname": "ns1.example.com.", "rname": "hostmaster.example.com.", "serial": 2026112601, "refresh": 7200, "retry": 900, "expire": 1209600, "min_ttl": 300 } }
+        ],
+        "record_timings": [
+          { "type_name": "A", "duration_ms": 3.4, "answer_count": 1, "status": 0 },
+          { "type_name": "AAAA", "duration_ms": 3.9, "answer_count": 1, "status": 0 },
+          { "type_name": "CNAME", "duration_ms": 2.8, "answer_count": 0, "status": 0 },
+          { "type_name": "MX", "duration_ms": 4.2, "answer_count": 1, "status": 0 },
+          { "type_name": "NS", "duration_ms": 3.6, "answer_count": 1, "status": 0 },
+          { "type_name": "TXT", "duration_ms": 4.8, "answer_count": 1, "status": 0 },
+          { "type_name": "SOA", "duration_ms": 4.1, "answer_count": 1, "status": 0 }
+        ]
+      }
+    },
+    "split-dns": {
+      "job_id": "job-demo-sdns-12",
+      "tool": "recipe_diff_dns",
+      "target": "api.example.com",
+      "status": "OK",
+      "duration_ms": 15,
+      "summary": "Local router DNS (3.8 ms) and public DoH (11.4 ms) agree on 203.0.113.44.",
+      "created_at": "2026-11-26T22:51:00Z",
+      "dns_comparisons": [
+        { "resolver": "Local Router DNS (A)", "latency_ms": 3.8, "answers": ["203.0.113.44"], "status": "MATCH", "match": true },
+        { "resolver": "Public DoH (A)", "latency_ms": 11.4, "answers": ["203.0.113.44"], "status": "MATCH", "match": true },
+        { "resolver": "System Resolver", "latency_ms": 2.9, "answers": ["203.0.113.44", "2001:db8::44"], "status": "OK", "match": true }
+      ]
+    },
+    "http-tls": {
+      "job_id": "job-demo-http-13",
+      "tool": "recipe_diff_http",
+      "target": "https://api.example.com/health",
+      "status": "OK",
+      "duration_ms": 39,
+      "summary": "HTTP 200 OK in 38.6 ms; TLSv1.3 certificate valid for 74 days.",
+      "created_at": "2026-11-26T22:52:00Z",
+      "waterfall": [
+        { "label": "DNS Lookup", "startMs": 0, "durationMs": 4.1 },
+        { "label": "TCP Connect", "startMs": 4.1, "durationMs": 7.4 },
+        { "label": "TLS Handshake", "startMs": 11.5, "durationMs": 14.2 },
+        { "label": "First Byte", "startMs": 25.7, "durationMs": 12.9 },
+        { "label": "Total", "startMs": 0, "durationMs": 38.6, "isTotal": true }
+      ],
+      "tls_health": { "valid": true, "subject": "api.example.com", "issuer": "Example Trust Root CA", "days_remaining": 74, "not_after": "2027-02-08T00:00:00Z", "hostname_match": true, "protocol": "TLSv1.3", "cipher": "TLS_AES_256_GCM_SHA384" }
+    },
+    "whois": {
+      "job_id": "job-demo-whois-14",
+      "tool": "whois_query",
+      "target": "example.net",
+      "status": "OK",
+      "duration_ms": 42,
+      "summary": "example.net registered under IANA Reserved Domains.",
+      "created_at": "2026-11-26T22:53:00Z",
+      "data": { "domain": "example.net", "registrar": "IANA Reserved Domains", "status": "reserved", "created_date": "1995-08-31T04:00:00Z", "expiry_date": "2027-08-13T04:00:00Z", "name_servers": ["a.iana-servers.net", "b.iana-servers.net"] }
+    },
+    "wol": {
+      "job_id": "job-demo-wol-15",
+      "tool": "recipe_wake_verify",
+      "target": "192.0.2.42",
+      "status": "OK",
+      "duration_ms": 4200,
+      "summary": "Wake packet sent to 00:00:5E:00:53:42; device responded online in 4.2 s (0.89 ms ping).",
+      "created_at": "2026-11-26T22:54:00Z",
+      "waterfall": [
+        { "label": "Send Wake Packet", "startMs": 0, "durationMs": 12 },
+        { "label": "Device Boot / Link", "startMs": 12, "durationMs": 4180 },
+        { "label": "Confirm Online", "startMs": 4192, "durationMs": 8 },
+        { "label": "Total", "startMs": 0, "durationMs": 4200, "isTotal": true }
+      ],
+      "data": { "mac": "00:00:5E:00:53:42", "broadcast_ip": "192.0.2.255", "verified": true }
+    },
+    "ip-calc": {
+      "job_id": "job-demo-ipcalc-16",
+      "tool": "ip_subnet_calc",
+      "target": "192.0.2.0/24",
+      "status": "OK",
+      "duration_ms": 1,
+      "summary": "192.0.2.0/24 (IPv4, 254 usable hosts) split into 4 /26 subnets.",
+      "created_at": "2026-11-26T22:55:00Z",
+      "data": {
+        "input": "192.0.2.0/24", "canonical_cidr": "192.0.2.0/24", "version": "IPv4", "prefix_len": 24,
+        "ip_address": "192.0.2.0", "network_address": "192.0.2.0", "broadcast_address": "192.0.2.255",
+        "netmask": "255.255.255.0", "wildcard_mask": "0.0.0.255", "first_usable": "192.0.2.1", "last_usable": "192.0.2.254",
+        "total_addresses": "256", "usable_hosts": "254", "ip_class": "Class C", "scope": "Documentation (RFC 5737)",
+        "binary_netmask": "11111111.11111111.11111111.00000000", "integer_ip": "3221225984", "hex_ip": "0xC0000200", "reverse_dns_zone": "2.0.192.in-addr.arpa.",
+        "subnets": [
+          { "index": 1, "cidr": "192.0.2.0/26", "network": "192.0.2.0", "broadcast": "192.0.2.63", "first_usable": "192.0.2.1", "last_usable": "192.0.2.62", "usable_hosts": "62", "pct_of_parent": 25 },
+          { "index": 2, "cidr": "192.0.2.64/26", "network": "192.0.2.64", "broadcast": "192.0.2.127", "first_usable": "192.0.2.65", "last_usable": "192.0.2.126", "usable_hosts": "62", "pct_of_parent": 25 },
+          { "index": 3, "cidr": "192.0.2.128/26", "network": "192.0.2.128", "broadcast": "192.0.2.191", "first_usable": "192.0.2.129", "last_usable": "192.0.2.190", "usable_hosts": "62", "pct_of_parent": 25 },
+          { "index": 4, "cidr": "192.0.2.192/26", "network": "192.0.2.192", "broadcast": "192.0.2.255", "first_usable": "192.0.2.193", "last_usable": "192.0.2.254", "usable_hosts": "62", "pct_of_parent": 25 }
+        ]
+      }
     }
   }
 }

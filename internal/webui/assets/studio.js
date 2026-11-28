@@ -3,73 +3,41 @@
 
   const THEME_KEY = "netutils_theme", DENSITY_KEY = "netutils_density";
   const THEMES = { white: 1, paper: 1, dark: 1, "dark-paper": 1 };
-  const CHECKS = {
-    recipe_diff_ping: { goal: "path", label: "Multi-Point Ping", groupLabel: "Path & Ping", placeholder: "1.1.1.1", hint: "Compare latency from local adapter, gateway, ISP, and destination." },
-    ping: { goal: "path", label: "Standard Ping", groupLabel: "Path & Ping", placeholder: "1.1.1.1", hint: "Measure round-trip latency and packet loss to one target." },
-    recipe_path_autopsy: { goal: "path", label: "Full Path Autopsy", groupLabel: "Path & Ping", placeholder: "198.51.100.44", hint: "Trace hops, packet loss, jitter, and path packet size limit." },
-    mtr_path_quality: { goal: "path", label: "Hop-by-Hop Latency & Loss", groupLabel: "Path & Ping", placeholder: "198.51.100.44", hint: "Measure packet loss and latency spikes at each hop." },
-    traceroute: { goal: "path", label: "Network Route Trace", groupLabel: "Path & Ping", placeholder: "203.0.113.8", hint: "Show every router hop along the path." },
-    mtu_path_probe: { goal: "path", label: "Path Packet Size Limit", groupLabel: "Path & Ping", placeholder: "1.1.1.1", hint: "Find largest packet size supported without fragmentation." },
-    recipe_diff_http: { goal: "web", label: "Website & TLS Health Check", groupLabel: "Web & DNS", placeholder: "https://api.example.com/health", hint: "Measure page timing phases and verify TLS certificate health." },
-    http_ping: { goal: "web", label: "Website Timing Breakdown", groupLabel: "Web & DNS", placeholder: "https://api.example.com/health", hint: "Time DNS lookup, TCP connect, TLS handshake, and first byte." },
-    tls_certificate_check: { goal: "web", label: "TLS Certificate & Expiry", groupLabel: "Web & DNS", placeholder: "api.example.com", hint: "Inspect certificate chain, issuer, cipher, and days remaining." },
-    recipe_diff_dns: { goal: "web", label: "Split DNS Check", groupLabel: "Web & DNS", placeholder: "api.example.com", hint: "Compare local router DNS answers against public resolvers." },
-    split_dns_audit: { goal: "web", label: "Full Split DNS Comparison", groupLabel: "Web & DNS", placeholder: "api.example.com", hint: "Check A and AAAA parity across local and encrypted resolvers." },
-    resolve_hostname: { goal: "web", label: "System DNS Lookup", groupLabel: "Web & DNS", placeholder: "api.example.com", hint: "Resolve a hostname using the system resolver." },
-    local_dns_query: { goal: "web", label: "Local Router DNS Lookup", groupLabel: "Web & DNS", placeholder: "api.example.com", hint: "Query your local DNS server directly." },
-    remote_dns_query: { goal: "web", label: "Public Encrypted DNS Lookup", groupLabel: "Web & DNS", placeholder: "api.example.com", hint: "Query a public DNS-over-HTTPS resolver." },
-    dns_reverse_batch: { goal: "web", label: "Reverse IP Name Lookup", groupLabel: "Web & DNS", placeholder: "192.0.2.1,192.0.2.10", hint: "Look up hostnames for comma-separated IP addresses." },
-    whois_query: { goal: "web", label: "Domain Registration Lookup", groupLabel: "Web & DNS", placeholder: "example.net", hint: "Retrieve domain registrar and registration status." },
-    tcp_port_scan: { goal: "ports", label: "Open TCP Ports", groupLabel: "Ports & Host", placeholder: "192.0.2.10", hint: "Check which TCP service ports accept connections.", ports: true },
-    recipe_host_card: { goal: "ports", label: "Device Summary Card", groupLabel: "Ports & Host", placeholder: "192.0.2.10", hint: "Combine ping, DNS, TLS, and open ports for one device.", ports: true },
-    snmp_switch_port: { goal: "ports", label: "Switch Port Status", groupLabel: "Ports & Host", placeholder: "192.0.2.14", hint: "Read link speed and error counters from a switch." },
-    mac_vendor_lookup: { goal: "ports", label: "Hardware Vendor Lookup", groupLabel: "Ports & Host", placeholder: "00:00:5E:00:53:10", hint: "Identify the manufacturer from a device MAC address." },
-    recipe_wake_verify: { goal: "wake", label: "Wake & Confirm Online", groupLabel: "Wake", placeholder: "192.0.2.42 (optional if MAC set)", hint: "Send a Wake packet and verify device responds online.", mac: true, targetOptional: true },
-    wol_wake: { goal: "wake", label: "Send Wake Packet", groupLabel: "Wake", placeholder: "00:00:5E:00:53:42", hint: "Send a Wake-on-LAN magic packet to a device MAC.", mac: true, targetOptional: true },
-    recipe_lan_radar: { goal: "lan", label: "Local Network Radar", groupLabel: "Local Network (LAN)", placeholder: "192.0.2.0/24 (optional)", hint: "Discover local hardware, containers, and VMs.", targetOptional: true },
-    recipe_diff_snapshot: { goal: "lan", label: "Network Changes vs. Baseline", groupLabel: "Local Network (LAN)", placeholder: "snapshot ID (optional)", hint: "Compare current devices and ports against a baseline.", targetOptional: true },
-    arp_neighbor_sweep: { goal: "lan", label: "Connected Devices Sweep", groupLabel: "Local Network (LAN)", placeholder: "192.0.2.0/24 (optional)", hint: "List active devices visible on the local subnet.", targetOptional: true },
-    mdns_ssdp_discover: { goal: "lan", label: "Local Service Discovery", groupLabel: "Local Network (LAN)", placeholder: "192.0.2.0/24 (optional)", hint: "Find advertised local mDNS and SSDP services.", targetOptional: true },
-    render_run_digest: { goal: "history", label: "Recent Activity Summary", groupLabel: "History", placeholder: "30d (optional)", hint: "Summarize recent health and problem counts.", targetOptional: true, allowSavedDest: false }
-  };
+  const activeMcpTool = (id, optMode) => { const m = optMode !== undefined ? optMode : ($("cmdModeSelect") ? $("cmdModeSelect").value : ""); return (id === "wol" && m === "wol_only") ? "wol_wake" : id === "ping" ? (m === "tcp" ? "tcp_port_scan" : m === "http" ? "http_ping" : "ping") : (getToolMeta(id).mcpTool || id); };
+  const TOOL_EXTRA = { "local-network": { lan: 1, optional: 1 }, "subnet-scan": { lan: 1 }, traceroute: { trace: 1 }, "path-autopsy": { trace: 1 }, "port-scan": { ports: 1 }, upnp: { optional: 1 }, bonjour: { optional: 1 }, "http-tls": { httpCompare: 1 }, wol: { mac: 1, optional: 1 }, "ip-calc": { ipCalc: 1, optional: 1 } };
+  const BACKEND_LABELS = { network_info: "Network Info", ip_subnet_calc: "IP Calculator", recipe_diff_ping: "Multi-Point Ping", ping: "Ping", recipe_path_autopsy: "Path Autopsy", mtr_path_quality: "MTR Path Quality", traceroute: "Traceroute", mtu_path_probe: "Path MTU Probe", recipe_diff_http: "Website & TLS", http_ping: "HTTP Timing", tls_certificate_check: "TLS Certificate", recipe_diff_dns: "Split DNS", split_dns_audit: "Split DNS Audit", resolve_hostname: "System DNS", local_dns_query: "DNS Lookup", remote_dns_query: "DoH Lookup", dns_reverse_batch: "Reverse PTR", whois_query: "Whois", tcp_port_scan: "Port Scanner", recipe_host_card: "Host Card", snmp_switch_port: "Switch Port", mac_vendor_lookup: "MAC Vendor", recipe_wake_verify: "Wake & Verify", wol_wake: "Wake on LAN", recipe_lan_radar: "Local Network", recipe_diff_snapshot: "Baseline Diff", arp_neighbor_sweep: "ARP Sweep", mdns_ssdp_discover: "Service Discovery", render_run_digest: "Run Digest" };
 
   const state = {
-    mode: "locked", deadboltEnabled: true, activeTab: "checks", goalFilter: "path", lanSegment: "all", historyRange: "30d", userSelectedRange: false,
-    demoSnapshot: null, demoJobsById: {}, lastRun: null, destinationsLoaded: false, liveJobSeq: 0, wsReqSeq: 0,
-    lanData: { physical: [], virtual: [] }, snapshotDiff: null, savedBaseline: null, lastSummary: null
+    mode: "locked", deadboltEnabled: true, activeTool: "info", viewMode: "split", desktopViewMode: "split", narrowViewMode: "list", userViewMode: false,
+    lanSegment: "all", historyRange: "30d", userSelectedRange: false, demoSnapshot: null, demoJobsById: {},
+    lastRun: null, infoPayload: null, destinationsLoaded: false, liveJobSeq: 0, wsReqSeq: 0,
+    lanData: { physical: [], virtual: [] }, snapshotDiff: null, savedBaseline: null, lastSummary: null,
+    autoFilledTarget: "", runningRuns: new Map(), toolOutcomes: new Map()
   };
 
   const $ = (id) => document.getElementById(id);
   const on = (id, ev, fn) => { const n = $(id); if (n) n.addEventListener(ev, fn); };
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = String(text); return n; };
-  const getCheckMeta = (id) => CHECKS[id] || { goal: "path", label: id || "Check", placeholder: "1.1.1.1", hint: "Enter a host, IP, or URL." };
-  const getCheckLabel = (id) => getCheckMeta(id).label;
+  const chartsApi = () => globalScope.NetUtilsCharts || globalScope.NetutilsCharts || null;
+  const resultsApi = () => globalScope.NetUtilsResults || globalScope.NetutilsResults || null;
+  const destsApi = () => globalScope.NetUtilsDestinations || globalScope.NetutilsDestinations || null;
+  const railApi = () => globalScope.NetUtilsRail || null;
+  const inspectorApi = () => globalScope.NetUtilsInspector || null;
+  const homeViewsApi = () => globalScope.NetUtilsHomeViews || globalScope.NetutilsHomeViews || null;
   const progressApi = () => globalScope.NetUtilsStudioProgress || null;
-  const beginProgress = (opts) => { const api = progressApi(); return api && typeof api.beginRun === "function" ? api.beginRun(opts) : null; };
-  const cancelProgress = (surface, silent) => { const api = progressApi(); if (api && typeof api.cancelSurface === "function") api.cancelSurface(surface, silent); };
-  const isAbortError = (err, token) => { const api = progressApi(); return Boolean((api && typeof api.isAbortError === "function" && api.isAbortError(err, token)) || (err && err.name === "AbortError") || (token && token.signal && token.signal.aborted)); };
-  const describeCheckHint = (tool, target) => { const api = progressApi(); return api && typeof api.describeCheckHint === "function" ? api.describeCheckHint(tool, target) : "Running diagnostic check..."; };
+  const getToolMeta = (id) => Object.assign({ id, label: BACKEND_LABELS[id] || id || "Check", placeholder: "1.1.1.1", modes: [], hasCommandBar: id !== "info" && id !== "watcher" }, TOOL_EXTRA[id] || {}, (railApi() && railApi().getToolMeta ? railApi().getToolMeta(id) : null) || {});
+  const getCheckLabel = (id) => BACKEND_LABELS[id] || getToolMeta(id).label || id || "Check";
   const announce = (msg) => { const l = $("a11yAnnouncer"); if (l && msg) { l.textContent = ""; globalScope.setTimeout(() => { l.textContent = String(msg); }, 20); } };
   const storeVal = (s, k, v) => { try { if (v === undefined) return s.getItem(k) || ""; if (v) s.setItem(k, v); else s.removeItem(k); } catch (_) {} return ""; };
-  const badgeVariant = (raw) => /^(OK|UP|HEALTHY|PASS|MATCH|UNLOCKED|OPEN)$/i.test(String(raw || "").trim()) ? "nominal" : /^(WARN|WARNING|DEGRADED|RUNNING|DEMO)$/i.test(String(raw || "").trim()) ? "warn" : /^(FAIL|ERROR|DOWN|ALERT|LOCKED|MISMATCH)$/i.test(String(raw || "").trim()) ? "fault" : "nominal";
-  const setStatusPill = (p, txt, st) => { if (!p) return; const u = String(txt || "IDLE").toUpperCase(); p.textContent = u; p.setAttribute("data-variant", "status"); p.setAttribute("data-state", st || badgeVariant(u)); };
+  const CALM_STATUS = { OK: "Healthy", HEALTHY: "Healthy", FAIL: "Failed", FAILED: "Failed", ERROR: "Error", WARN: "Warning", WARNING: "Warning", RUNNING: "Running", CANCELLED: "Cancelled", IDLE: "Ready" };
+  const badgeVariant = (raw) => { const s = String(raw || "").trim().replace(/^\[|\]$/g, ""); return /^(OK|UP|HEALTHY|PASS|MATCH|UNLOCKED|OPEN)$/i.test(s) ? "nominal" : /^(WARN|WARNING|DEGRADED|RUNNING|DEMO)$/i.test(s) ? "warn" : /^(FAIL|FAILED|ERROR|DOWN|ALERT|LOCKED|MISMATCH)$/i.test(s) ? "fault" : /^(CANCELLED)$/i.test(s) ? "muted" : "nominal"; };
+  const setStatusPill = (p, txt, st) => { if (!p) return; const raw = String(txt || "Ready").trim().replace(/^\[|\]$/g, ""); p.textContent = p.id === "deadboltPill" ? raw.toUpperCase() : (CALM_STATUS[raw.toUpperCase()] || raw); p.setAttribute("data-variant", "status"); p.setAttribute("data-state", st || badgeVariant(raw)); };
   const fmtTime = (iso) => { const ms = iso ? Date.parse(iso) : NaN; return Number.isFinite(ms) ? new Date(ms).toISOString().replace("T", " ").slice(0, 16) + "Z" : (iso || "—"); };
   const fmtMsText = (ms) => { const n = Number(ms); return !Number.isFinite(n) ? "—" : n >= 1000 ? (n / 1000).toFixed(2) + " s" : (n >= 10 ? n.toFixed(1) : n.toFixed(2)) + " ms"; };
   const syncValidity = (inp, msg) => { if (!inp) return true; const err = inp.getAttribute("data-error") ? $(inp.getAttribute("data-error")) : null; inp.setCustomValidity(msg || ""); inp.setAttribute("aria-invalid", msg ? "true" : "false"); if (err) err.textContent = msg || ""; return !msg; };
   const wireRequired = (inp, msg) => { if (!inp) return; inp.addEventListener("input", () => { if (!inp.required || inp.value.trim()) syncValidity(inp, ""); }); inp.addEventListener("blur", () => { if (inp.required && !inp.value.trim()) syncValidity(inp, msg); }); };
   const wireSegmented = (id, attr, fn) => { const g = $(id); if (g) g.addEventListener("click", (ev) => { const b = ev.target.closest("[" + attr + "]"); if (!b) return; g.querySelectorAll("[" + attr + "]").forEach((x) => { const act = x === b; x.setAttribute("aria-pressed", act ? "true" : "false"); x.classList.toggle("is-active", act); }); fn(b.getAttribute(attr)); }); };
 
-  function populateCheckSelect(goalFilter, preferredTool) {
-    const sel = $("checkSelect"); if (!sel) return;
-    const goal = goalFilter || state.goalFilter || "path", frag = document.createDocumentFragment();
-    Object.keys(CHECKS).forEach((id) => { const c = CHECKS[id]; if (c.goal === goal) { const o = document.createElement("option"); o.value = id; o.textContent = c.label; frag.appendChild(o); } });
-    sel.replaceChildren(frag); if (preferredTool && Array.from(sel.options).some((o) => o.value === preferredTool)) sel.value = preferredTool;
-  }
-  function setGoalFilter(goal, preferredTool) {
-    const valid = goal === "web" || goal === "ports" || goal === "wake" ? goal : "path"; state.goalFilter = valid;
-    document.querySelectorAll("#goalFilterGroup [data-goal]").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-goal") === valid ? "true" : "false"));
-    populateCheckSelect(valid, preferredTool); syncCheckContext();
-  }
   function syncThemeDom(theme) {
     const next = THEMES[theme] ? theme : "white"; document.documentElement.dataset.theme = next;
     const meta = document.querySelector('meta[name="color-scheme"]'); if (meta) meta.setAttribute("content", next === "dark" || next === "dark-paper" ? "dark" : "light");
@@ -82,25 +50,26 @@
     document.querySelectorAll("#densityToggle [data-density]").forEach((b) => { const act = b.getAttribute("data-density") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); });
     storeVal(globalScope.localStorage, DENSITY_KEY, next);
   }
-  const syncResponsiveNav = () => { document.documentElement.dataset.effectiveNav = (globalScope.matchMedia ? globalScope.matchMedia("(max-width: 699px)").matches : globalScope.innerWidth < 700) ? "n4" : "n3"; };
-
+  const isNativePopover = () => typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover");
   const clearPopoverPos = (pop) => { if (!pop) return; Object.assign(pop.style, { position: "", margin: "", inset: "", top: "", left: "" }); pop.style.removeProperty("position-anchor"); };
-  function clampAppearancePopover() {
-    const pop = $("appearancePopover"), btn = $("appearanceBtn"); if (!pop || !btn) return;
+  function clampPopover(btn, pop, alignEnd) {
+    if (!pop || !btn) return;
     clearPopoverPos(pop);
     const rect = pop.getBoundingClientRect(), trig = btn.getBoundingClientRect(), pad = 8;
     const anchored = typeof globalScope.CSS !== "undefined" && typeof globalScope.CSS.supports === "function" && globalScope.CSS.supports("position-area", "block-end");
-    const vw = globalScope.innerWidth || document.documentElement.clientWidth || 1024, vh = globalScope.innerHeight || document.documentElement.clientHeight || 768;
+    const vw = globalScope.innerWidth || 1024, vh = globalScope.innerHeight || 768;
     if (anchored && rect.right <= vw - pad && rect.left >= pad && rect.bottom <= vh - pad && rect.top >= pad) return;
     const rawTop = trig.bottom + 6 + rect.height <= vh - pad ? trig.bottom + 6 : Math.max(pad, trig.top - rect.height - 6);
+    const rawLeft = alignEnd ? trig.right - rect.width : trig.left;
     pop.style.setProperty("position-anchor", "none");
-    Object.assign(pop.style, { position: "fixed", margin: "0", inset: "auto", top: Math.round(Math.min(Math.max(pad, rawTop), Math.max(pad, vh - rect.height - pad))) + "px", left: Math.round(Math.min(Math.max(pad, trig.right - rect.width), Math.max(pad, vw - rect.width - pad))) + "px" });
+    Object.assign(pop.style, { position: "fixed", margin: "0", inset: "auto", top: Math.round(Math.min(Math.max(pad, rawTop), Math.max(pad, vh - rect.height - pad))) + "px", left: Math.round(Math.min(Math.max(pad, rawLeft), Math.max(pad, vw - rect.width - pad))) + "px" });
   }
-  function closeAppearancePopover() {
-    const pop = $("appearancePopover"), btn = $("appearanceBtn"); if (!pop) return;
-    if (typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover")) { try { if (pop.matches(":popover-open")) pop.hidePopover(); } catch (_) {} return; }
+  function closePopover(btnId, popId) {
+    const pop = $(popId), btn = $(btnId); if (!pop) return;
+    if (isNativePopover()) { try { if (pop.matches(":popover-open")) pop.hidePopover(); } catch (_) {} return; }
     pop.classList.remove("is-open"); clearPopoverPos(pop); if (btn) btn.setAttribute("aria-expanded", "false");
   }
+  const closeAllPopovers = () => { closePopover("appearanceBtn", "appearancePopover"); closePopover("demoBadgeBtn", "demoModePopover"); };
 
   async function apiFetch(url, opts) {
     const cfg = opts || {}, headers = { Accept: "application/json" }, req = { method: cfg.method || "GET", headers, credentials: "same-origin" };
@@ -111,113 +80,86 @@
     if ((res.status === 401 || res.status === 403) && !cfg.skipAuthRedirect && state.mode === "live") enterLockedMode("Session expired. Re-enter operator passphrase.");
     return { res, data };
   }
+  function abortAllRunning() { state.runningRuns.forEach((e) => { try { e.controller.abort(); } catch (_) {} if (e.timerId) globalScope.clearInterval(e.timerId); }); state.runningRuns.clear(); if (railApi()) railApi().setRunningTools(new Set()); }
+  function purgeLockedDOM() {
+    if (railApi()) { if (railApi().closeDrawer) railApi().closeDrawer(); if (railApi().closeOptionsPopover) railApi().closeOptionsPopover(); }
+    if (inspectorApi()) inspectorApi().close();
+    ["railDrawer", "inspectorSheet", "jobDrawer", "savedDestsDialog"].forEach((id) => { const d = $(id); if (d && (d.open || d.hasAttribute("open"))) { if (typeof d.close === "function") d.close(); else d.removeAttribute("open"); } });
+    ["runToolLedgerHost", "watchlistBody", "jobArchiveBody", "infoPathStrip", "infoQuickProbes", "infoSubnetGrid", "infoInterfacesWrap", "runResultTableHead", "runResultTableBody"].forEach((id) => { if ($(id)) $(id).replaceChildren(); });
+    if ($("runToolLedgerHost")) $("runToolLedgerHost").hidden = true; if ($("snapshotDiffPanel")) $("snapshotDiffPanel").hidden = true;
+  }
   function setStudioModeUI(mode, deadboltEnabled) {
     state.mode = mode; state.deadboltEnabled = Boolean(deadboltEnabled);
-    if (mode === "locked") { state.destinationsLoaded = false; state.lastRun = null; state.liveJobSeq += 1; state.wsReqSeq += 1; closeAppearancePopover(); cancelProgress("main", true); cancelProgress("drawer", true); }
-    if (globalScope.NetutilsDestinations) globalScope.NetutilsDestinations.setMode(mode);
-    $("lockGateSection").hidden = mode !== "locked"; $("studioMain").hidden = mode === "locked"; $("demoBanner").hidden = mode !== "demo";
-    if ($("mobileNavDock")) $("mobileNavDock").hidden = mode === "locked";
-    const nav = document.querySelector(".topbar-tabs-nav"); if (nav) nav.hidden = mode === "locked";
-    const cfg = mode === "demo" ? ["DEMO", "warn", "Live Mode", "live"] : mode === "locked" ? ["LOCKED", "fault", "Demo", "demo"] : state.deadboltEnabled ? ["UNLOCKED", "ok", "Lock", "lock"] : ["OPEN", "ok", "Demo", "demo"];
-    setStatusPill($("deadboltPill"), cfg[0], cfg[1]); $("lockModeBtn").textContent = cfg[2]; $("lockModeBtn").setAttribute("data-action", cfg[3]);
+    if (mode === "locked") {
+      state.destinationsLoaded = false; state.lastRun = null; state.infoPayload = null; state.liveJobSeq += 1; state.wsReqSeq += 1;
+      state.lanData = { physical: [], virtual: [] }; state.snapshotDiff = null; state.savedBaseline = null; state.lastSummary = null;
+      state.toolOutcomes.clear(); abortAllRunning(); closeAllPopovers();
+      if (progressApi()) { progressApi().cancelSurface("main", true); progressApi().cancelSurface("drawer", true); }
+      purgeLockedDOM();
+    } else if (mode !== "demo") closePopover("demoBadgeBtn", "demoModePopover");
+    if (destsApi()) destsApi().setMode(mode);
+    $("lockGateSection").hidden = mode !== "locked"; $("studioMain").hidden = mode === "locked";
+    if ($("deadboltPill")) $("deadboltPill").hidden = mode === "demo"; if ($("demoBadgeBtn")) $("demoBadgeBtn").hidden = mode !== "demo";
+    if ($("railToggleBtn")) $("railToggleBtn").hidden = mode === "locked";
+    const isStaticDemo = Boolean(globalScope.NETUTILS_STATIC_DEMO === true), cfg = mode === "demo" ? ["DEMO", "warn", "Live Mode", "live"] : mode === "locked" ? ["LOCKED", "fault", "Demo", "demo"] : state.deadboltEnabled ? ["UNLOCKED", "ok", "Lock", "lock"] : ["OPEN", "ok", "Demo", "demo"];
+    setStatusPill($("deadboltPill"), cfg[0], cfg[1]); if ($("lockModeBtn")) { $("lockModeBtn").hidden = mode === "demo"; $("lockModeBtn").textContent = cfg[2]; $("lockModeBtn").setAttribute("data-action", cfg[3]); }
+    if ($("exitDemoLink") && mode === "demo" && isStaticDemo) { $("exitDemoLink").textContent = "Back to Overview"; $("exitDemoLink").setAttribute("href", "../"); }
   }
-  function enterLockedMode(msg) { setStudioModeUI("locked", true); if (!msg) { const form = $("unlockForm"); if (form) form.reset(); } syncValidity($("passphraseInput"), msg || ""); announce(msg || "Network studio locked."); }
-
+  function enterLockedMode(msg) { setStudioModeUI("locked", true); if (!msg && $("unlockForm")) $("unlockForm").reset(); syncValidity($("passphraseInput"), msg || ""); announce(msg || "Network studio locked."); }
   function renderSummary(summary) {
     const s = summary || state.lastSummary || {}; state.lastSummary = s;
     const total = Number(s.total_targets ?? 0), hasSched = s.cron_health_pct !== null && s.cron_health_pct !== undefined && total > 0;
     const pct = Number(s.cron_health_pct), clamped = hasSched && Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
     $("kpiUptimeVal").textContent = hasSched ? clamped.toFixed(1) + "%" : "—";
-    $("kpiUptimeProgress").setAttribute("aria-valuenow", String(Math.round(clamped)));
-    $("kpiUptimeBar").setAttribute("width", String(clamped));
+    $("kpiUptimeProgress").setAttribute("aria-valuenow", String(Math.round(clamped))); $("kpiUptimeBar").setAttribute("width", String(clamped));
     const card = $("kpiUptimeCard"); if (card) { if (hasSched) card.setAttribute("data-state", clamped >= 95 ? "ok" : clamped >= 80 ? "warn" : "fault"); else card.removeAttribute("data-state"); }
-    $("kpiUptimeMeta").textContent = hasSched ? ((s.healthy_targets ?? 0) + " / " + total + " checks healthy") : "No scheduled checks yet";
-    const alerts = Number(s.active_alerts ?? 0), dests = globalScope.NetutilsDestinations ? globalScope.NetutilsDestinations.getDestinations() : [];
-    $("kpiProblemsVal").textContent = String(alerts);
-    $("kpiProblemsMeta").textContent = alerts > 0 ? "Targets needing attention" : "All targets healthy";
+    $("kpiUptimeMeta").textContent = hasSched ? ((s.healthy_targets ?? 0) + " of " + total + " targets healthy") : "No scheduled checks yet";
+    const alerts = Number(s.active_alerts ?? 0), dests = destsApi() ? destsApi().getDestinations() : [];
+    $("kpiProblemsVal").textContent = String(alerts); $("kpiProblemsMeta").textContent = alerts > 0 ? "Targets needing attention" : "All targets healthy";
     $("kpiDestinationsVal").textContent = String(state.destinationsLoaded ? dests.length : Number(s.saved_destinations ?? 0));
     $("kpiDestinationsMeta").textContent = state.destinationsLoaded ? (dests.filter((d) => d.pinned).length + " pinned · " + dests.filter((d) => d.monitor_enabled).length + " monitored") : "Saved check targets";
     const usedMb = Number(s.archive_mb), maxMb = Number(s.archive_max_mb || 256), jobCount = Number(s.retained_jobs ?? 0);
     $("kpiHistorySizeVal").textContent = Number.isFinite(usedMb) ? usedMb.toFixed(1) + " MB of " + Math.round(maxMb) + " MB" : "—";
     $("kpiHistorySizeMeta").textContent = jobCount + (jobCount === 1 ? " saved run (30d limit)" : " saved runs (30d limit)");
   }
-
-  const renderTableRows = (tbodyEl, items, rowSpec) => globalScope.NetutilsResults.renderTableRows(tbodyEl, items, rowSpec);
-  const makeSvgBar = (rttMs) => globalScope.NetutilsResults.makeSvgBar(rttMs);
-  const isHostChanged = (h) => { const d = state.snapshotDiff; if (!d) return false; const all = [].concat(d.added || [], d.changed || []).join(" ").toLowerCase(); return Boolean((h.ip && all.includes(String(h.ip).toLowerCase())) || (h.hostname && all.includes(String(h.hostname).toLowerCase()))); };
+  const renderTableRows = (tbodyEl, items, rowSpec) => resultsApi().renderTableRows(tbodyEl, items, rowSpec);
+  const bindDialogDismiss = (dlg) => resultsApi().bindDialogDismiss(dlg);
   function upsertBaselineOption(id, selectNow) {
     const sel = $("baselineSelect"), clean = String(id || "").trim(); if (!sel || !clean || clean === "custom" || clean === "current") return;
     if (!Array.from(sel.options).some((o) => o.value === clean)) { const o = document.createElement("option"); o.value = clean; o.textContent = clean; sel.insertBefore(o, sel.lastElementChild); }
-    if (selectNow || !sel.value) { sel.value = clean; $("customBaselineWrap").hidden = sel.value !== "custom"; }
+    if (selectNow || !sel.value) { sel.value = clean; if ($("customBaselineWrap")) $("customBaselineWrap").hidden = sel.value !== "custom"; }
   }
   const getSelectedBaseline = () => { const sel = $("baselineSelect"); return !sel ? "" : sel.value === "custom" ? ($("baselineInput") ? $("baselineInput").value.trim() : "") : sel.value; };
   const deriveLanCidr = () => { const re = /^(?:\d{1,3}\.){3}\d{1,3}\/(?:[0-9]|[12]\d|3[0-2])$/, lq = ($("lanFilterInput") ? $("lanFilterInput").value : "").trim(), tq = ($("targetInput") ? $("targetInput").value : "").trim(); return re.test(lq) ? lq : (re.test(tq) ? tq : ""); };
-  function ingestLanData(lan) {
-    const src = lan || {}; state.lanData = { physical: Array.isArray(src.physical) ? src.physical : [], virtual: Array.isArray(src.virtual) ? src.virtual : [] };
-    if (src.snapshot_diff) state.snapshotDiff = src.snapshot_diff; upsertBaselineOption(src.baseline_id, false); applyLanFilters();
-  }
-  const isLaaMac = (mac) => { const c = String(mac || "").replace(/[:.-]/g, ""), b = c.length >= 2 ? parseInt(c.slice(0, 2), 16) : NaN; return Number.isFinite(b) && (b & 0x02) !== 0; };
-  const isVirtualHost = (h, isV) => Boolean(isV || (h && (h.segment === "laa" || isLaaMac(h.mac))));
-  function formatLanRuntimeVendor(h, isV) {
-    const rt = String((h && h.runtime) || "").trim(), vn = String((h && h.vendor) || "").trim(); if (!isV) return vn || "—";
-    const rtGen = !rt || /laa|virtual/i.test(rt), vnGen = !vn || /locally administered|laa|virtual/i.test(vn);
-    return (!rtGen && vnGen) ? rt + " · Virtual MAC" : (!rtGen && !vnGen && rt.toLowerCase() !== vn.toLowerCase()) ? rt + " · " + vn : "Virtual MAC (Docker / VM)";
-  }
 
-  function applyLanFilters() {
-    const q = ($("lanFilterInput") ? $("lanFilterInput").value : "").trim().toLowerCase(), onlyChg = state.lanSegment === "changed";
-    const matches = (h) => (!q || [h.ip, h.hostname, h.mac, h.vendor, h.runtime, h.open_ports].join(" ").toLowerCase().includes(q)) && (!onlyChg || isHostChanged(h));
-    const showUaa = state.lanSegment === "all" || state.lanSegment === "uaa" || onlyChg, showLaa = state.lanSegment === "all" || state.lanSegment === "laa" || onlyChg;
-    const phys = showUaa ? state.lanData.physical.filter(matches) : [], virt = showLaa ? state.lanData.virtual.filter(matches) : [];
-    const mkBtn = (lbl, act, h) => { const b = el("button", "va-btn va-btn-xs va-btn-ghost", lbl); b.type = "button"; b.dataset.lanAction = act; b.dataset.ip = h.ip || ""; b.dataset.mac = h.mac || ""; b.dataset.name = h.hostname || h.ip || ""; b.dataset.seg = h.segment || "uaa"; return b; };
-    const spec = (isV) => (h) => {
-      const rtt = el("div", "rtt-cell"), acts = el("div", "row-actions");
-      if (h.rtt_ms !== undefined) rtt.append(makeSvgBar(h.rtt_ms), el("span", "tabular-nums", Number(h.rtt_ms).toFixed(2) + " ms")); else rtt.append(el("span", "", "—"));
-      if (Array.isArray(h.open_ports) && h.open_ports.length) rtt.append(el("span", "card-meta", " · [" + h.open_ports.join(", ") + "]"));
-      acts.append(mkBtn("Ping", "ping", h), mkBtn("Check Ports", "ports", h)); if (h.mac && !isVirtualHost(h, isV)) acts.append(mkBtn("Wake", "wake", h)); acts.append(mkBtn("Save", "save", h));
-      return { cells: [["IP Address", h.ip, "tabular-nums"], ["Device Name", (h.hostname || "—") + (isHostChanged(h) ? " (Changed)" : "")], ["MAC Address", h.mac || "—", "tabular-nums"], [isV ? "Runtime / Vendor" : "Vendor", formatLanRuntimeVendor(h, isV)], ["Response & Open Ports", rtt], ["Actions", acts]] };
-    };
-    renderTableRows($("lanPhysicalBody"), phys, spec(false)); renderTableRows($("lanVirtualBody"), virt, spec(true));
-    $("lanPhysicalCount").textContent = phys.length + (phys.length === 1 ? " device" : " devices"); $("lanVirtualCount").textContent = virt.length + (virt.length === 1 ? " device" : " devices");
-    document.querySelector('[data-segment-section="uaa"]').hidden = !showUaa || phys.length === 0; document.querySelector('[data-segment-section="laa"]').hidden = !showLaa || virt.length === 0;
-    const empty = phys.length + virt.length === 0; $("lanEmptyState").hidden = !empty; $("lanTableWrap").hidden = empty;
-    if (empty) $("lanEmptyMessage").textContent = q || state.lanSegment !== "all" ? "No local network devices match the active filter." : "No devices discovered yet. Click Scan Network to inspect your LAN.";
-  }
-
+  function ingestLanData(lan) { const src = lan || {}; state.lanData = { physical: Array.isArray(src.physical) ? src.physical : [], virtual: Array.isArray(src.virtual) ? src.virtual : [] }; if (src.snapshot_diff) state.snapshotDiff = src.snapshot_diff; upsertBaselineOption(src.baseline_id, false); }
   function renderSnapshotDiff(diff) {
-    const d = diff || {}; state.snapshotDiff = d; $("snapshotDiffPanel").hidden = false;
-    upsertBaselineOption(d.baseline_id, false); upsertBaselineOption(d.current_id, false); $("snapshotDiffMeta").textContent = (d.baseline_id || "baseline") + " → " + (d.current_id || "current");
+    const d = diff || {}; state.snapshotDiff = d; $("snapshotDiffPanel").hidden = false; upsertBaselineOption(d.baseline_id, false); upsertBaselineOption(d.current_id, false);
+    $("snapshotDiffMeta").textContent = (d.baseline_id || "baseline") + " → " + (d.current_id || "current");
     [["diffAddedList", "diffAddedCount", d.added], ["diffRemovedList", "diffRemovedCount", d.removed], ["diffChangedList", "diffChangedCount", d.changed]].forEach(([lId, cId, raw]) => {
       const list = Array.isArray(raw) ? raw : [], frag = document.createDocumentFragment(); $(cId).textContent = String(list.length);
       if (!list.length) frag.appendChild(el("li", "diff-item-empty", "None"));
       list.forEach((item) => frag.appendChild(el("li", "diff-item", typeof item === "string" ? item : JSON.stringify(item)))); $(lId).replaceChildren(frag);
     });
-    applyLanFilters();
   }
-
   const syncHistoryRangeUI = (range) => document.querySelectorAll("#historyRangeGroup [data-range]").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-range") === range ? "true" : "false"));
   const plainHysteresis = (raw) => { const s = String(raw || "").trim(), l = s.toLowerCase(); return !s || /^0\/2\b/.test(l) ? "Healthy" : /^1\/2\b/.test(l) ? "1 failed check" : (/^2\/2\b/.test(l) || l === "alert active") ? "Alerting" : s; };
-
   function renderHistory(cronData, jobsOverride) {
     const cron = cronData || {}, jobs = Array.isArray(jobsOverride) ? jobsOverride : (Array.isArray(cron.jobs) ? cron.jobs : []), ts = Array.isArray(cron.timeseries) ? cron.timeseries : [], wl = Array.isArray(cron.watchlist) ? cron.watchlist : [];
     const sampleCount = Number(cron.summary && cron.summary.sample_count ? cron.summary.sample_count : (ts.reduce((a, b) => a + Number(b.total_count || 0), 0) || jobs.length));
     $("historyWarmupBanner").hidden = !(Boolean(cron.warmup) || sampleCount < 10);
     $("historyWarmupText").textContent = sampleCount + (sampleCount === 1 ? " check run" : " check runs") + (wl.length === 0 ? " saved — enable 5-minute monitoring on any destination for continuous uptime tracking." : " saved — multi-day uptime trends build as daily history is recorded.");
     $("historySampleMeta").textContent = sampleCount + (sampleCount === 1 ? " check" : " checks") + " · " + state.historyRange;
-    if (globalScope.NetutilsCharts) globalScope.NetutilsCharts.renderHistoryTimeline($("historyTimelineHost"), ts);
+    if (chartsApi() && chartsApi().renderHistoryTimeline) chartsApi().renderHistoryTimeline($("historyTimelineHost"), ts);
     const note = ($("historyTimelineHost") && $("historyTimelineHost").dataset ? $("historyTimelineHost").dataset.scaleNote || "" : "").trim();
     if ($("historyScaleNote")) { $("historyScaleNote").hidden = !note; $("historyScaleNote").textContent = note; }
     $("watchlistEmptyState").hidden = wl.length > 0; $("watchlistTableWrap").hidden = wl.length === 0;
     renderTableRows($("watchlistBody"), wl, (w) => {
       const pill = el("span", "va-pill", String(w.health || "OK").toUpperCase()), wrap = el("div", "uptime-strip-cell"), segs = el("span", "uptime-segments"); setStatusPill(pill, pill.textContent);
       const rowHist = Array.isArray(w.recent_statuses) && w.recent_statuses.length ? w.recent_statuses.slice(-8) : [pill.textContent], cnt = Math.max(6, rowHist.length), pad = Math.max(0, cnt - rowHist.length);
-      for (let i = 0; i < cnt; i += 1) {
-        const seg = el("span", "uptime-seg");
-        if (i < pad) seg.setAttribute("data-state", "empty"); else { const st = String(rowHist[i - pad] || "OK").toUpperCase(); seg.setAttribute("data-state", /^(FAIL|ERROR)$/.test(st) ? "fail" : /^(WARN|WARNING)$/.test(st) ? "warn" : "ok"); }
-        segs.appendChild(seg);
-      }
-      const statusLabel = plainHysteresis(w.hysteresis), rtt = (w.avg_ms !== undefined ? Number(w.avg_ms).toFixed(1) : "—") + " / " + (w.max_ms !== undefined ? Number(w.max_ms).toFixed(1) : "—") + " ms";
-      wrap.append(segs, el("span", "tabular-nums card-meta", w.uptime_pct !== undefined ? (Number(w.uptime_pct).toFixed(1) + "% · " + statusLabel) : statusLabel));
+      for (let i = 0; i < cnt; i += 1) { const seg = el("span", "uptime-seg"); if (i < pad) seg.setAttribute("data-state", "empty"); else { const st = String(rowHist[i - pad] || "OK").toUpperCase(); seg.setAttribute("data-state", /^(FAIL|ERROR)$/.test(st) ? "fail" : /^(WARN|WARNING)$/.test(st) ? "warn" : "ok"); } segs.appendChild(seg); }
+      const rtt = (w.avg_ms !== undefined ? Number(w.avg_ms).toFixed(1) : "—") + " / " + (w.max_ms !== undefined ? Number(w.max_ms).toFixed(1) : "—") + " ms";
+      wrap.append(segs, el("span", "tabular-nums card-meta", w.uptime_pct !== undefined ? (Number(w.uptime_pct).toFixed(1) + "% · " + plainHysteresis(w.hysteresis)) : plainHysteresis(w.hysteresis)));
       return { cells: [["Destination", w.target], ["Check", getCheckLabel(w.check)], ["Status", pill], ["Uptime & Trend", wrap], ["Avg / Peak Time", rtt, "tabular-nums"], ["Last Checked", fmtTime(w.last_tick), "tabular-nums"]] };
     });
     $("jobArchiveEmpty").hidden = jobs.length > 0; $("jobArchiveTableWrap").hidden = jobs.length === 0;
@@ -228,55 +170,172 @@
     });
     $("jobArchiveCount").textContent = jobs.length + (jobs.length === 1 ? " run" : " runs");
   }
+  function syncInspectorOverview(viewMode, narrow) {
+    const insp = inspectorApi(), pane = $("rowInspectorPane"); if (!insp) return;
+    if (narrow || viewMode !== "split") { if (pane && pane.dataset.overview === "1" && typeof insp.close === "function") insp.close(); return; }
+    if (!(pane && !pane.hidden && pane.dataset.overview === "0") && state.lastRun && typeof insp.openOverview === "function") {
+      const vis = globalScope.NetUtilsVisuals || globalScope.NetutilsVisuals, s = vis && typeof vis.buildDefaultOverviewSpec === "function" ? vis.buildDefaultOverviewSpec(state.lastRun) : null;
+      if (s) insp.openOverview({ isOverview: true, title: s.title, subtitle: s.subtitle, narrative: s.narrative || "", overviewRows: s.overview || [], detailRows: s.details || [], rawData: s.raw !== undefined ? s.raw : state.lastRun });
+    }
+  }
+  const isStandaloneChart = (t) => { const c = chartsApi(); return Boolean(c && typeof c.isStandaloneChartTool === "function" ? c.isStandaloneChartTool(t) : (t === "ping" || t === "render_run_digest")); };
+  const applyViewDom = (next) => { state.viewMode = next; if ($("workspaceSplitBody")) $("workspaceSplitBody").setAttribute("data-view", next); document.querySelectorAll("#viewModeGroup [data-view-mode]").forEach((b) => { const act = b.getAttribute("data-view-mode") === next; b.classList.toggle("is-active", act); b.setAttribute("aria-pressed", act ? "true" : "false"); }); };
+  function setViewMode(mode, force) {
+    const charts = chartsApi(), mcp = activeMcpTool(state.activeTool), narrow = (globalScope.innerWidth || 1200) < 900;
+    const splitBtn = document.querySelector('#viewModeGroup [data-view-mode="split"]'), chartBtn = document.querySelector('#viewModeGroup [data-view-mode="chart"]');
+    const isChartFree = Boolean(charts && typeof charts.isChartFreeTool === "function" ? charts.isChartFreeTool(mcp) : (mcp === "whois_query" || mcp === "wol_wake" || mcp === "ip_subnet_calc")), hasStandaloneChart = isStandaloneChart(mcp);
+    if (splitBtn) splitBtn.hidden = narrow; if (chartBtn) chartBtn.hidden = !hasStandaloneChart; if ($("viewModeGroup")) $("viewModeGroup").hidden = isChartFree;
+    if (force && !isChartFree && mode) { if (narrow) { if (mode !== "split") state.narrowViewMode = mode; } else state.desktopViewMode = mode; }
+    let next = isChartFree ? "list" : (mode || (narrow ? (state.narrowViewMode || "list") : (state.desktopViewMode || "split")));
+    if (!isChartFree && !hasStandaloneChart && next === "chart") { next = narrow ? "list" : "split"; if (!narrow) state.desktopViewMode = "split"; }
+    if (narrow && next === "split") next = "list";
+    applyViewDom(next); syncInspectorOverview(next, narrow); if (charts && charts.refreshAll) charts.refreshAll();
+  }
+  function renderInfoPanel(infoObj) {
+    state.infoPayload = infoObj || null;
+    if (homeViewsApi() && homeViewsApi().renderInfoDashboard) homeViewsApi().renderInfoDashboard(infoObj, { onRefresh: (cidr) => loadLiveInfo(cidr), onSubnetChange: (cidr) => loadLiveInfo(cidr), onPivot: handleInspectorPivot });
+    if (resultsApi() && resultsApi().updateTelemetryFooter) resultsApi().updateTelemetryFooter(infoObj, null, "info");
+  }
+  async function loadLiveInfo(subnetCidr) {
+    if (state.mode === "demo") { const s = state.demoSnapshot && state.demoSnapshot.tool_samples && state.demoSnapshot.tool_samples.info; if (s) renderInfoPanel(s); return; }
+    if (state.mode === "live") { const r = await apiFetch("./api/info" + (subnetCidr ? "?subnet_cidr=" + encodeURIComponent(subnetCidr) : "")); if (r.res.ok) renderInfoPanel(r.data); }
+  }
+  function syncActiveRunUI() {
+    const active = state.runningRuns.get(state.activeTool), btn = $("runCheckBtn"), lbl = $("runCheckLabel"), timer = $("cmdRunTimer"), card = $("runProgressCard");
+    if (btn) btn.setAttribute("aria-busy", "false");
+    if (!active) { if (lbl) lbl.textContent = getToolMeta(state.activeTool).runButtonLabel || "Run Check"; if (timer) timer.hidden = true; if (card && (!progressApi() || !progressApi().isActive || !progressApi().isActive("main"))) card.hidden = true; return; }
+    const elapsed = ((Date.now() - active.startMs) / 1000).toFixed(1) + "s", setTxt = (id, v) => { if ($(id)) $(id).textContent = v; };
+    if (lbl) lbl.textContent = "Stop"; if (timer) { timer.hidden = false; timer.textContent = elapsed; } if (card) card.hidden = false;
+    setTxt("runProgressLabel", "Running " + getToolMeta(state.activeTool).label); setTxt("runProgressHint", progressApi() ? progressApi().describeCheckHint(active.toolName, active.target) : "Running check…"); setTxt("runProgressTimer", elapsed);
+  }
+  function syncToolInputs(toolId) {
+    const meta = getToolMeta(toolId), modeSel = $("cmdModeSelect"), targetEl = $("targetInput");
+    if (modeSel) { const modes = Array.isArray(meta.modes) ? meta.modes : [], frag = document.createDocumentFragment(); modes.forEach((m) => { const o = document.createElement("option"); o.value = m.value; o.textContent = m.label; frag.appendChild(o); }); modeSel.replaceChildren(frag); modeSel.hidden = modes.length === 0; }
+    if (targetEl) {
+      targetEl.placeholder = meta.placeholder || "1.1.1.1"; const cur = targetEl.value.trim();
+      if (!cur || cur === state.autoFilledTarget) { targetEl.value = meta.defaultTarget || ""; state.autoFilledTarget = meta.defaultTarget || ""; }
+      targetEl.required = !meta.optional && !(meta.mac && $("wakeMacInput") && $("wakeMacInput").value.trim()); if (!targetEl.required) syncValidity(targetEl, "");
+    }
+    const extraFlags = [["portsWrap", Boolean(meta && meta["ports"])], ["traceMaxHopsWrap", Boolean(meta && meta["trace"])], ["wakeMacWrap", Boolean(meta && meta["mac"])], ["ipCalcOptsWrap", Boolean(meta && meta["ipCalc"])], ["lanOptsWrap", Boolean(meta && meta["lan"])], ["httpCompareWrap", Boolean(meta && meta["httpCompare"])]];
+    extraFlags.forEach(([id, show]) => { if ($(id)) $(id).hidden = !show; });
+    if ($("cmdExtraRow")) $("cmdExtraRow").hidden = !extraFlags.some(([, show]) => show);
+    if ($("customPortsWrap")) $("customPortsWrap").hidden = !meta.ports || (($("portsPresetSelect") && $("portsPresetSelect").value !== "custom") && (!modeSel || modeSel.value !== "custom"));
+    if ($("customBaselineWrap")) $("customBaselineWrap").hidden = !$("baselineSelect") || $("baselineSelect").value !== "custom";
+    if ($("cmdMaxHopsInput") && !$("cmdMaxHopsInput").value) $("cmdMaxHopsInput").value = "30";
+  }
+
+  function selectTool(toolId, opts) {
+    const meta = getToolMeta(toolId), id = meta.id || "info", hasCmd = id !== "info" && id !== "watcher", skipAuto = Boolean(opts && opts.skipAutoDemo);
+    state.activeTool = id; state.lastRun = null;
+    if (railApi()) { railApi().setActive(id); if (railApi().closeOptionsPopover) railApi().closeOptionsPopover(); }
+    if (inspectorApi()) { if (inspectorApi().clearOverview) inspectorApi().clearOverview(); inspectorApi().close(); }
+    if (globalScope.location.hash !== "#tool=" + id && globalScope.history && globalScope.history.replaceState) { try { globalScope.history.replaceState(null, "", "#tool=" + encodeURIComponent(id)); } catch (_) {} }
+    $("pinnedBarCard").hidden = !hasCmd; $("commandBarCard").hidden = !hasCmd; $("infoViewSection").hidden = id !== "info"; $("watcherViewSection").hidden = id !== "watcher"; $("checkResultCard").hidden = !hasCmd;
+    if (id === "info") {
+      if (!(opts && opts.skipAutoLoad)) { if (state.mode === "demo") renderInfoPanel(state.demoSnapshot && state.demoSnapshot.tool_samples && state.demoSnapshot.tool_samples.info); else loadLiveInfo(); }
+    } else if (id === "watcher") {
+      if (state.mode === "demo") applyDemoRange(state.historyRange); else loadLiveWorkspace();
+      if (chartsApi() && chartsApi().refreshInContainer) chartsApi().refreshInContainer($("watcherViewSection"));
+      if (resultsApi() && resultsApi().updateTelemetryFooter) resultsApi().updateTelemetryFooter(null, null, "watcher");
+    } else {
+      syncToolInputs(id); syncActiveRunUI(); setViewMode();
+      if (!skipAuto) {
+        if (state.mode === "demo") { const sample = (state.demoSnapshot && state.demoSnapshot.tool_samples && state.demoSnapshot.tool_samples[id]) || buildDemoOutcome(buildToolRequest(id).tool, $("targetInput").value.trim()); if (sample && resultsApi()) resultsApi().renderOutcome(sample, true); }
+        else if (state.toolOutcomes.has(id) && resultsApi()) resultsApi().renderOutcome(state.toolOutcomes.get(id), true);
+        else if (resultsApi() && resultsApi().clearMainOutcome) resultsApi().clearMainOutcome(id);
+      }
+    }
+    if (opts && opts.focusTarget && $("targetInput") && hasCmd) $("targetInput").focus();
+  }
+  function ensureRunSurfaceVisible(tool) {
+    if (tool === "network_info") { if (state.activeTool !== "info") selectTool("info", { skipAutoDemo: true, skipAutoLoad: true }); return "info"; }
+    const compat = { "subnet-scan": { recipe_lan_radar: 1 }, bonjour: { mdns_ssdp_discover: 1 }, ping: { ping: 1, tcp_port_scan: 1, http_ping: 1 } };
+    if (compat[state.activeTool] && compat[state.activeTool][tool]) return state.activeTool;
+    const targetTool = railApi() && railApi().resolveToolIdForMCP ? railApi().resolveToolIdForMCP(tool) : (state.activeTool === "info" || state.activeTool === "watcher" ? "ping" : state.activeTool);
+    if (state.activeTool === "info" || state.activeTool === "watcher" || (targetTool && targetTool !== state.activeTool)) selectTool(targetTool || "ping", { skipAutoDemo: true });
+    return state.activeTool;
+  }
+
+  function buildToolRequest(toolId) {
+    const mode = $("cmdModeSelect") ? $("cmdModeSelect").value : "", t = ($("targetInput") ? $("targetInput").value : "").trim(), isMac = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i;
+    const hops = Math.min(30, Math.max(1, parseInt(($("cmdMaxHopsInput") && $("cmdMaxHopsInput").value) || "30", 10) || 30));
+    const lanCidr = t || deriveLanCidr(), baseCidr = lanCidr ? { cidr: lanCidr } : {}, mac = ($("wakeMacInput") ? $("wakeMacInput").value : "").trim() || (isMac.test(t) ? t : "");
+    const preset = $("portsPresetSelect") ? $("portsPresetSelect").value : "", ports = (preset === "custom" || mode === "custom") ? $("customPortsInput").value.trim() : (preset || mode || "common");
+    const cmp = ($("httpCompareInput") ? $("httpCompareInput").value : "").split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
+    const sup = ($("ipSupernetInput") ? $("ipSupernetInput").value : "").split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
+    const superCidrs = sup.length ? sup : (mode === "supernet" && t ? t.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean) : []);
+    const ipArgs = {}; if (t && mode !== "supernet") ipArgs.cidr = t;
+    const sp = parseInt(($("ipSplitPrefixInput") && $("ipSplitPrefixInput").value) || "", 10); if (sp > 0) ipArgs.split_prefix = sp;
+    const sc = parseInt(($("ipSubnetsCountInput") && $("ipSubnetsCountInput").value) || "", 10); if (sc > 0) ipArgs.subnets_count = sc;
+    if (superCidrs.length) ipArgs.supernet_cidrs = superCidrs;
+    const map = {
+      traceroute: { tool: "traceroute", target: t, args: { target: t, protocol: mode || "auto", max_hops: hops } },
+      "path-autopsy": { tool: "recipe_path_autopsy", target: t, args: { target: t, max_hops: hops } },
+      ping: mode === "tcp" ? { tool: "tcp_port_scan", target: t, args: { target: t, ports: "80,443" } } : mode === "http" ? { tool: "http_ping", target: t, args: { url: /^https?:\/\//i.test(t) ? t : "https://" + t } } : { tool: "ping", target: t, args: { target: t } },
+      "multi-ping": { tool: "recipe_diff_ping", target: t, args: { target: t } },
+      dns: { tool: mode === "AUTO_REMOTE" ? "remote_dns_query" : "local_dns_query", target: t, args: { domain: t, record_type: mode === "AUTO_REMOTE" ? "AUTO" : (mode || "AUTO") } },
+      "local-network": mode === "arp_passive" || mode === "arp_active" ? { tool: "arp_neighbor_sweep", target: lanCidr, args: Object.assign({ active_probe: mode === "arp_active", resolve_ptr: true }, baseCidr) } : { tool: "recipe_lan_radar", target: lanCidr, args: Object.assign({ active_arp: true, resolve_ptr: true, discover_services: true, netbios: true }, baseCidr) },
+      "subnet-scan": { tool: "recipe_lan_radar", target: t, args: { cidr: t, active_arp: mode === "tcp_fused", resolve_ptr: true, discover_services: true, tcp_probe: true, netbios: true } },
+      "port-scan": { tool: "tcp_port_scan", target: t, args: { target: t, ports: ports || "common" } },
+      upnp: { tool: "mdns_ssdp_discover", target: mode || "ssdp", args: { protocol: mode || "ssdp" } },
+      bonjour: { tool: "mdns_ssdp_discover", target: mode || "mdns", args: { protocol: mode || "mdns" } },
+      "split-dns": { tool: mode === "audit" ? "split_dns_audit" : "recipe_diff_dns", target: t, args: { domain: t } },
+      "http-tls": mode === "tls_only" ? { tool: "tls_certificate_check", target: t, args: { domain: t.replace(/^https?:\/\//i, "").split("/")[0] } } : mode === "http_only" ? { tool: "http_ping", target: t, args: { url: t } } : { tool: "recipe_diff_http", target: t, args: Object.assign({ url: t }, cmp.length ? { compare_urls: cmp } : {}) },
+      whois: { tool: "whois_query", target: t, args: { domain: t } },
+      wol: mode === "wol_only" ? { tool: "wol_wake", target: mac || t, args: { mac: mac || t } } : { tool: "recipe_wake_verify", target: (!isMac.test(t) ? t : "") || mac, args: Object.assign({ mac }, t && !isMac.test(t) ? { target: t } : {}) },
+      "ip-calc": { tool: "ip_subnet_calc", target: mode === "supernet" ? "" : (t || sup.join(", ")), args: ipArgs }
+    };
+    return map[toolId] || { tool: toolId, target: t, args: t ? { target: t } : {} };
+  }
 
   function buildDemoOutcome(tool, target, extra) {
     const snap = state.demoSnapshot || {}, jobs = (snap.cron && snap.cron.jobs) || [], tgt = target || (extra && extra.mac) || (snap.default_targets && snap.default_targets[tool]) || "1.1.1.1";
     const tpl = (tool === "recipe_diff_ping" && snap.default_run) || (snap.tool_runs && snap.tool_runs[tool]) || jobs.find((j) => j.tool === tool) || snap.default_run || {};
-    return { job_id: "job-demo-" + Date.now().toString(36), tool, target: tgt, status: tpl.status || "OK", duration_ms: tpl.duration_ms || 14,
-      summary: tpl.summary || (getCheckLabel(tool) + " completed for " + tgt + "."), created_at: new Date().toISOString(), expires_at: tpl.expires_at || "2026-12-26T23:00:00Z",
-      waterfall: tpl.waterfall, whiskers: tpl.whiskers, tls_health: tpl.tls_health, dns_comparisons: tpl.dns_comparisons, data: tpl.data,
-      lan_inventory: tool === "recipe_lan_radar" ? snap.lan_inventory : null, snapshot_diff: tool === "recipe_diff_snapshot" && snap.lan_inventory ? snap.lan_inventory.snapshot_diff : null };
+    return { job_id: "job-demo-" + Date.now().toString(36), tool, target: tgt, status: tpl.status || "OK", duration_ms: tpl.duration_ms || 14, summary: tpl.summary || (getCheckLabel(tool) + " completed for " + tgt + "."), created_at: new Date().toISOString(), expires_at: tpl.expires_at || "2026-12-26T23:00:00Z", waterfall: tpl.waterfall, whiskers: tpl.whiskers, tls_health: tpl.tls_health, dns_comparisons: tpl.dns_comparisons, data: tpl.data, lan_inventory: tool === "recipe_lan_radar" ? snap.lan_inventory : null, snapshot_diff: tool === "recipe_diff_snapshot" && snap.lan_inventory ? snap.lan_inventory.snapshot_diff : null };
   }
-
-  function failActiveRun(msg, seq) {
-    if (seq != null && seq !== state.liveJobSeq) return;
-    const txt = msg || "Check failed."; setStatusPill($("runStatusBadge"), "[FAIL]", "fault");
-    if ($("runResultDuration")) $("runResultDuration").textContent = "—";
-    if ($("runResultSummary")) $("runResultSummary").textContent = txt; announce(txt);
-  }
+  const clearRunSubBadges = () => { ["runResultProto", "runResultCount"].forEach((id) => { const n = $(id); if (n) { n.textContent = ""; n.hidden = true; } }); };
+  function failActiveRun(msg, seq) { if (seq != null && seq !== state.liveJobSeq) return; const txt = msg || "Check failed."; clearRunSubBadges(); setStatusPill($("runStatusBadge"), "Failed", "fault"); if ($("runResultDuration")) $("runResultDuration").textContent = "—"; if ($("runResultSummary")) $("runResultSummary").textContent = txt; announce(txt); }
   function setCalmCancelled(surface, runSeq) {
-    if (surface === "drawer") { const sum = $("jobDrawerSummary"); if (sum) sum.textContent = "Run cancelled by operator."; return announce("Run cancelled by operator."); }
+    if (surface === "drawer") { if ($("jobDrawerSummary")) $("jobDrawerSummary").textContent = "Run cancelled by operator."; return announce("Run cancelled by operator."); }
     if (runSeq != null && runSeq !== state.liveJobSeq) return;
-    state.liveJobSeq += 1; setStatusPill($("runStatusBadge"), "[CANCELLED]", "muted");
+    state.liveJobSeq += 1; clearRunSubBadges(); setStatusPill($("runStatusBadge"), "Cancelled", "muted");
     if ($("runResultDuration")) $("runResultDuration").textContent = "Cancelled";
     if ($("runResultSummary")) $("runResultSummary").textContent = "Run cancelled by operator."; announce("Run cancelled by operator.");
   }
+  function finishToolRun(toolId, expectedEntry) {
+    const entry = state.runningRuns.get(toolId); if (!entry || (expectedEntry && entry !== expectedEntry)) return;
+    if (entry.timerId) globalScope.clearInterval(entry.timerId);
+    state.runningRuns.delete(toolId); if (railApi()) railApi().setRunningTools(new Set(state.runningRuns.keys()));
+    if (state.activeTool === toolId) syncActiveRunUI();
+  }
 
-  async function executeRun(payload, triggerBtn, opts) {
-    if (opts && opts.focusResult && globalScope.NetutilsResults) globalScope.NetutilsResults.beginRunFocus(payload.tool, payload.target, state.mode === "live");
+  async function executeRun(payload, opts) {
+    const toolId = (opts && opts.toolId) || state.activeTool, skipStore = Boolean(opts && opts.skipStoreOutcome);
+    state.liveJobSeq += 1; if (progressApi() && typeof progressApi().cancelSurface === "function") progressApi().cancelSurface("main", true);
     if (state.mode === "demo") {
       const out = buildDemoOutcome(payload.tool, payload.target, payload.args); state.demoJobsById[out.job_id] = out;
-      if (globalScope.NetutilsResults) globalScope.NetutilsResults.renderOutcome(out, true); announce("Completed " + getCheckLabel(payload.tool) + "."); return out;
+      if (!skipStore) { state.toolOutcomes.set(toolId, out); if (state.activeTool === toolId && resultsApi()) resultsApi().renderOutcome(out, true); }
+      announce("Completed " + getCheckLabel(payload.tool) + "."); return out;
     }
-    const runSeq = ++state.liveJobSeq, btn = triggerBtn || $("runCheckBtn");
-    const prog = beginProgress({
-      surface: "main", tool: payload.tool, target: payload.target, label: "Running " + getCheckLabel(payload.tool),
-      hint: describeCheckHint(payload.tool, payload.target), triggerBtn: btn,
-      runningLabel: (opts && opts.runningLabel) || (payload.tool === "recipe_lan_radar" ? "Scanning…" : "Running…"),
-      onCancel: () => { if (runSeq === state.liveJobSeq) state.liveJobSeq += 1; }
-    });
-    if (!prog && btn) btn.setAttribute("aria-busy", "true");
-    setStatusPill($("runStatusBadge"), "[RUNNING]", "warn"); announce("Running " + getCheckLabel(payload.tool) + "...");
+    if (state.mode !== "live") return null; const existing = state.runningRuns.get(toolId); if (existing) { try { existing.controller.abort(); } catch (_) {} finishToolRun(toolId, existing); }
+    const controller = typeof globalScope.AbortController === "function" ? new globalScope.AbortController() : { signal: undefined, abort() {} };
+    const startMs = Date.now(), entry = { controller, startMs, toolName: payload.tool, target: payload.target, timerId: 0 };
+    entry.timerId = globalScope.setInterval(() => { if (state.activeTool !== toolId) return; const t = ((Date.now() - startMs) / 1000).toFixed(1) + "s"; if ($("cmdRunTimer")) $("cmdRunTimer").textContent = t; if ($("runProgressTimer")) $("runProgressTimer").textContent = t; }, 100);
+    state.runningRuns.set(toolId, entry); if (railApi()) railApi().setRunningTools(new Set(state.runningRuns.keys()));
+    if (state.activeTool === toolId) { syncActiveRunUI(); clearRunSubBadges(); setStatusPill($("runStatusBadge"), "Running", "warn"); }
+    announce("Running " + getCheckLabel(payload.tool) + "...");
     try {
-      const r = await apiFetch("./api/run", { method: "POST", bodyObj: Object.assign({ style: "json" }, payload), signal: prog ? prog.signal : undefined });
-      if (isAbortError(null, prog) || runSeq !== state.liveJobSeq || state.mode !== "live") return null;
-      if (!r.res.ok) { failActiveRun((r.data && (r.data.error || r.data.message)) || "Check failed.", runSeq); return null; }
-      if (globalScope.NetutilsResults) globalScope.NetutilsResults.renderOutcome(r.data, true);
+      const r = await apiFetch("./api/run", { method: "POST", bodyObj: Object.assign({ style: "json" }, payload), signal: controller.signal });
+      if (state.mode !== "live" || state.runningRuns.get(toolId) !== entry) return null;
+      if (controller.signal && controller.signal.aborted) { if (state.activeTool === toolId) setCalmCancelled("main"); return null; }
+      if (!r.res.ok) { if (state.activeTool === toolId) failActiveRun((r.data && (r.data.error || r.data.message)) || "Check failed."); return null; }
+      if (!skipStore) { state.toolOutcomes.set(toolId, r.data); if (state.activeTool === toolId && resultsApi()) resultsApi().renderOutcome(r.data, true); }
       announce("Completed " + getCheckLabel(payload.tool) + "."); loadLiveWorkspace(); return r.data;
     } catch (err) {
-      if (isAbortError(err, prog)) return null;
-      if (state.mode === "live") failActiveRun("Network error while running check.", runSeq); return null;
-    } finally { if (prog) prog.finish(); else if (btn) btn.setAttribute("aria-busy", "false"); }
+      if (state.mode !== "live" || state.runningRuns.get(toolId) !== entry) return null;
+      if (err && err.name === "AbortError") { if (state.activeTool === toolId) setCalmCancelled("main"); return null; }
+      if (state.activeTool === toolId) failActiveRun("Network error while running check."); return null;
+    } finally { finishToolRun(toolId, entry); }
   }
 
   function applyDemoRange(range) {
@@ -286,48 +345,28 @@
     const jobs = (snap.cron.jobs || []).filter((j) => { const t = Date.parse(j.created_at || ""); return !Number.isFinite(t) || !Number.isFinite(refMs) || (refMs - t) <= maxAge; });
     renderHistory({ warmup: snap.cron.warmup, strip: snap.cron.strip, watchlist: snap.cron.watchlist, timeseries: ts, summary: snap.summary }, jobs);
   }
-
   async function loadLiveWorkspace() {
-    const wsSeq = ++state.wsReqSeq, runSnapshot = state.liveJobSeq;
+    const wsSeq = ++state.wsReqSeq;
     const [cronPair, jobsPair] = await Promise.all([apiFetch("./api/cron?period=30d&range=" + encodeURIComponent(state.userSelectedRange ? state.historyRange : "auto")), apiFetch("./api/jobs")]);
     if (wsSeq !== state.wsReqSeq || state.mode !== "live") return;
-    if (globalScope.NetutilsDestinations) await globalScope.NetutilsDestinations.refresh();
+    if (destsApi()) await destsApi().refresh();
     if (wsSeq !== state.wsReqSeq || state.mode !== "live") return;
     const cronRes = cronPair.data || {}, jobsRes = jobsPair.data, jobs = Array.isArray(jobsRes) ? jobsRes : (jobsRes && Array.isArray(jobsRes.jobs) ? jobsRes.jobs : (cronRes.jobs || []));
     if (cronRes.range && !state.userSelectedRange) { state.historyRange = cronRes.range; syncHistoryRangeUI(state.historyRange); }
     renderSummary(cronRes.summary || (jobsRes && jobsRes.summary) || { retained_jobs: jobs.length }); renderHistory(cronRes, jobs);
-    if (cronRes.lan_inventory) ingestLanData(cronRes.lan_inventory); else applyLanFilters();
-    if (jobs.length > 0 && !state.lastRun && state.liveJobSeq === runSnapshot && jobs[0].job_id) {
-      const d = await apiFetch("./api/jobs/" + encodeURIComponent(jobs[0].job_id) + "?style=json");
-      if (state.liveJobSeq === runSnapshot && wsSeq === state.wsReqSeq && !state.lastRun && state.mode === "live" && d.res.ok && globalScope.NetutilsResults) globalScope.NetutilsResults.renderOutcome(d.data, true);
+    if (cronRes.lan_inventory) ingestLanData(cronRes.lan_inventory);
+  }
+
+  function handleInspectorPivot(action, spec) {
+    const s = spec || {};
+    if (action === "save") { if (destsApi()) destsApi().openAddModal({ name: s.defaultName || s.pivotTarget || "", target: s.pivotTarget || "", mac: s.pivotMAC || "" }); return; }
+    if (action === "wol") {
+      selectTool("wol"); state.autoFilledTarget = ""; if ($("targetInput") && s.pivotTarget) $("targetInput").value = s.pivotTarget; if ($("wakeMacInput") && s.pivotMAC) $("wakeMacInput").value = s.pivotMAC;
+      syncToolInputs("wol"); if ($("wakeMacInput") && !$("wakeMacInput").value.trim()) $("wakeMacInput").focus(); else executeRun(buildToolRequest("wol"), { toolId: "wol" }); return;
     }
+    selectTool(action); state.autoFilledTarget = ""; const tgt = (action === "ip-calc" || action === "subnet-scan") ? (s.pivotCIDR || s.pivotTarget) : s.pivotTarget;
+    if ($("targetInput") && tgt) $("targetInput").value = tgt; executeRun(buildToolRequest(action), { toolId: action });
   }
-
-  function setActiveTab(tabId, opts) {
-    const valid = tabId === "lan" || tabId === "history" ? tabId : "checks", map = { checks: "panelChecks", lan: "panelLan", history: "panelHistory" };
-    state.activeTab = valid;
-    document.querySelectorAll("#studioTabs [role='tab']").forEach((t) => { const onTab = t.getAttribute("data-tab") === valid; t.setAttribute("aria-selected", onTab ? "true" : "false"); t.setAttribute("tabindex", onTab ? "0" : "-1"); if (onTab && opts && opts.focusTab) t.focus(); });
-    document.querySelectorAll("#mobileNavDock [data-tab]").forEach((d) => d.setAttribute("aria-pressed", d.getAttribute("data-tab") === valid ? "true" : "false"));
-    Object.keys(map).forEach((k) => { const p = $(map[k]); if (p) { if (k === valid) p.removeAttribute("hidden"); else p.setAttribute("hidden", "until-found"); } });
-    if (globalScope.NetutilsCharts) globalScope.NetutilsCharts.refreshInContainer($(map[valid]));
-  }
-  function syncCheckContext() {
-    const meta = getCheckMeta($("checkSelect").value), targetEl = $("targetInput");
-    $("portsWrap").hidden = !meta.ports; $("wakeMacWrap").hidden = !meta.mac;
-    $("customPortsWrap").hidden = !meta.ports || $("portsPresetSelect").value !== "custom";
-    if ($("customBaselineWrap")) $("customBaselineWrap").hidden = $("baselineSelect").value !== "custom";
-    targetEl.placeholder = meta.placeholder; $("targetHint").textContent = meta.hint;
-    targetEl.required = !meta.targetOptional && !Boolean(meta.mac && $("wakeMacInput").value.trim());
-    if (!targetEl.required) syncValidity(targetEl, "");
-  }
-  function buildCheckPayload() {
-    const tool = $("checkSelect").value, meta = getCheckMeta(tool), mac = $("wakeMacInput").value.trim(), payload = { tool, target: $("targetInput").value.trim() };
-    if (meta.ports) payload.ports = $("portsPresetSelect").value === "custom" ? $("customPortsInput").value.trim() : $("portsPresetSelect").value;
-    if (meta.mac && mac) { payload.args = { mac }; if (!payload.target) payload.target = mac; }
-    return payload;
-  }
-  const bindDialogDismiss = (dlg) => globalScope.NetutilsResults.bindDialogDismiss(dlg);
-
   async function handleUnlockSubmit(ev) {
     ev.preventDefault(); const passInput = $("passphraseInput"), candidate = passInput.value.trim(), btn = $("unlockSubmitBtn");
     if (!syncValidity(passInput, candidate ? "" : "Enter the operator passphrase.")) return passInput.focus();
@@ -335,154 +374,125 @@
     try {
       const r = await apiFetch("./api/unlock", { method: "POST", bodyObj: { passphrase: candidate }, skipAuthRedirect: true });
       if (!r.res.ok || r.data.locked === true) { const msg = r.res.status === 429 || r.data.locked_out ? "Too many failed attempts. Try again shortly." : "Invalid operator passphrase."; syncValidity(passInput, msg); announce(msg); return passInput.focus(); }
-      const form = $("unlockForm"); if (form) form.reset(); syncValidity(passInput, ""); setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false);
-      announce("Network studio unlocked."); loadLiveWorkspace();
+      if ($("unlockForm")) $("unlockForm").reset(); syncValidity(passInput, ""); setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false);
+      announce("Network studio unlocked."); loadLiveWorkspace(); selectTool(initialToolFromHash());
     } catch (_) { syncValidity(passInput, "Unable to reach studio unlock endpoint."); } finally { btn.setAttribute("aria-busy", "false"); }
   }
-
-  function bindCheckAndLanEvents() {
-    ["checkSelect", "portsPresetSelect", "baselineSelect", "wakeMacInput"].forEach((id) => on(id, "change", syncCheckContext));
-    on("wakeMacInput", "input", syncCheckContext);
+  function bindCommandAndLanEvents() {
+    const syncModeSideEffects = (ev) => {
+      const src = ev && ev.target ? ev.target.id : "", mode = $("cmdModeSelect") ? $("cmdModeSelect").value : "";
+      if (state.activeTool === "port-scan" && src === "cmdModeSelect") { if ($("portsPresetSelect")) $("portsPresetSelect").value = ""; if ($("customPortsWrap")) $("customPortsWrap").hidden = mode !== "custom"; } else if ($("customPortsWrap")) $("customPortsWrap").hidden = (!$("portsPresetSelect") || $("portsPresetSelect").value !== "custom") && mode !== "custom";
+      if (state.activeTool === "wol" || state.activeTool === "ping") setViewMode();
+    };
+    on("portsPresetSelect", "change", syncModeSideEffects); on("cmdModeSelect", "change", syncModeSideEffects);
+    on("baselineSelect", "change", () => { if ($("customBaselineWrap")) $("customBaselineWrap").hidden = $("baselineSelect").value !== "custom"; });
+    on("wakeMacInput", "input", () => syncToolInputs(state.activeTool)); on("targetInput", "input", () => { state.autoFilledTarget = ""; });
+    const stopActive = () => { const cur = state.runningRuns.get(state.activeTool); if (!cur) return false; try { cur.controller.abort(); } catch (_) {} finishToolRun(state.activeTool, cur); setCalmCancelled("main"); return true; };
+    on("runCancelBtn", "click", stopActive);
     on("checkForm", "submit", (ev) => {
-      ev.preventDefault(); syncCheckContext(); const targetEl = $("targetInput"), payload = buildCheckPayload();
-      if (targetEl.required && !syncValidity(targetEl, targetEl.value.trim() ? "" : "Enter a destination host, IP, or URL.")) return targetEl.focus();
-      executeRun(payload, $("runCheckBtn"), { focusResult: globalScope.innerWidth < 820, runningLabel: "Running…" });
+      ev.preventDefault(); if (stopActive()) return;
+      const toolId = state.activeTool, targetEl = $("targetInput"), hasSupernet = toolId === "ip-calc" && $("ipSupernetInput") && $("ipSupernetInput").value.trim() !== "";
+      if (targetEl && targetEl.required && !hasSupernet && !syncValidity(targetEl, targetEl.value.trim() ? "" : "Enter a destination host, IP, or URL.")) return targetEl.focus();
+      executeRun(buildToolRequest(toolId), { toolId });
     });
-    wireSegmented("goalFilterGroup", "data-goal", (g) => setGoalFilter(g));
-    on("jumpToLanBtn", "click", () => { setActiveTab("lan"); globalScope.requestAnimationFrame(() => $("lanRadarBtn").focus()); });
-    on("archiveRunCheckBtn", "click", () => { setActiveTab("checks"); globalScope.requestAnimationFrame(() => $("targetInput").focus()); });
-    on("saveCurrentDestBtn", "click", () => { if (globalScope.NetutilsDestinations) globalScope.NetutilsDestinations.openEditor({ name: $("targetInput").value.trim(), target: $("targetInput").value.trim(), mac: $("wakeMacInput").value.trim(), default_check: $("checkSelect").value }); });
-    on("lanFilterInput", "input", applyLanFilters);
-    on("lanClearFiltersBtn", "click", () => {
-      $("lanFilterInput").value = ""; state.lanSegment = "all";
-      document.querySelectorAll("#lanSegmentGroup [data-segment]").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-segment") === "all" ? "true" : "false"));
-      applyLanFilters(); $("lanFilterInput").focus();
-    });
-    on("lanRadarBtn", "click", () => executeRun({ tool: "recipe_lan_radar", target: deriveLanCidr() }, $("lanRadarBtn"), { runningLabel: "Scanning…" }));
+    on("saveCurrentDestBtn", "click", () => { if (destsApi()) destsApi().openAddModal({ name: $("targetInput").value.trim(), target: $("targetInput").value.trim(), mac: ($("wakeMacInput") && $("wakeMacInput").value.trim()) || "", default_check: buildToolRequest(state.activeTool).tool }); });
     on("saveSnapshotBtn", "click", async () => {
       const snapId = "snap-" + new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
       if (state.mode === "demo") { state.savedBaseline = { id: snapId }; upsertBaselineOption(snapId, true); return announce("Saved network baseline " + snapId + "."); }
-      const cidr = deriveLanCidr(), out = await executeRun({ tool: "recipe_diff_snapshot", target: cidr, baseline: snapId, args: cidr ? { save_as: snapId, cidr } : { save_as: snapId } }, $("saveSnapshotBtn"));
-      if (!out) return; const diff = out.snapshot_diff || {}, savedId = (diff.current_id && diff.current_id !== "current" ? diff.current_id : diff.baseline_id) || snapId;
-      state.savedBaseline = { id: savedId }; upsertBaselineOption(savedId, true); announce("Saved network baseline " + savedId + ".");
+      const cidr = deriveLanCidr(), out = await executeRun({ tool: "recipe_diff_snapshot", target: cidr, baseline: snapId, args: cidr ? { save_as: snapId, cidr } : { save_as: snapId } }, { toolId: "snapshot", skipStoreOutcome: true });
+      if (out && out.snapshot_diff) { const savedId = out.snapshot_diff.current_id || out.snapshot_diff.baseline_id || snapId; state.savedBaseline = { id: savedId }; upsertBaselineOption(savedId, true); }
     });
-    on("diffSnapshotBtn", "click", () => {
+    on("diffSnapshotBtn", "click", async () => {
       const chosen = getSelectedBaseline();
       if (state.mode === "demo" && state.demoSnapshot && state.demoSnapshot.lan_inventory) {
-        const baseDiff = state.demoSnapshot.lan_inventory.snapshot_diff || {};
-        return renderSnapshotDiff(chosen && chosen !== baseDiff.baseline_id ? Object.assign({}, baseDiff, { baseline_id: chosen }) : baseDiff);
+        const baseDiff = state.demoSnapshot.lan_inventory.snapshot_diff || {}; renderSnapshotDiff(chosen && chosen !== baseDiff.baseline_id ? Object.assign({}, baseDiff, { baseline_id: chosen }) : baseDiff); return refreshLanView();
       }
       const baseline = chosen || (state.savedBaseline && state.savedBaseline.id) || "", cidr = deriveLanCidr();
-      if (!baseline) { $("snapshotDiffPanel").hidden = false; $("snapshotDiffMeta").textContent = "No baseline saved yet — click Save Baseline first."; return announce("Save a baseline first or choose a snapshot ID."); }
-      executeRun({ tool: "recipe_diff_snapshot", target: cidr, baseline, args: cidr ? { cidr } : undefined }, $("diffSnapshotBtn"));
+      if (!baseline) { $("snapshotDiffPanel").hidden = false; $("snapshotDiffMeta").textContent = "No baseline saved yet — click Save Baseline first."; return; }
+      const out = await executeRun({ tool: "recipe_diff_snapshot", target: cidr, baseline, args: cidr ? { cidr } : undefined }, { toolId: "snapshot", skipStoreOutcome: true });
+      if (out) { renderSnapshotDiff(out.snapshot_diff || out.data || out); refreshLanView(); }
     });
-    on("lanTableWrap", "click", (ev) => {
-      const btn = ev.target.closest("[data-lan-action]"); if (!btn) return;
-      const act = btn.dataset.lanAction, ip = btn.dataset.ip, mac = btn.dataset.mac, name = btn.dataset.name, seg = btn.dataset.seg;
-      if (act === "save") return globalScope.NetutilsDestinations.openEditor({ name, target: ip, mac, category: seg === "laa" ? "Containers" : "LAN", default_check: "ping" });
-      setActiveTab("checks"); setGoalFilter(act === "ports" ? "ports" : act === "wake" ? "wake" : "path", act === "ports" ? "tcp_port_scan" : act === "wake" ? "recipe_wake_verify" : "ping");
-      $("targetInput").value = ip; if (act === "wake") $("wakeMacInput").value = mac; syncCheckContext(); executeRun(buildCheckPayload(), btn, { focusResult: true });
-    });
+    on("lanFilterInput", "input", refreshLanView);
+    on("lanClearFiltersBtn", "click", () => { if ($("lanFilterInput")) $("lanFilterInput").value = ""; state.lanSegment = "all"; document.querySelectorAll("#lanSegmentGroup [data-segment]").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-segment") === "all" ? "true" : "false")); refreshLanView(); });
   }
-
-  function bindAppearancePopover() {
-    const btn = $("appearanceBtn"), pop = $("appearancePopover");
-    on("themeOptionGroup", "click", (ev) => { const opt = ev.target.closest("[data-theme-opt]"); if (opt) applyTheme(opt.getAttribute("data-theme-opt")); });
-    wireSegmented("densityToggle", "data-density", applyDensity);
-    if (!btn || !pop) return;
-    const isNative = typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover");
-    const isOpen = () => (isNative ? pop.matches(":popover-open") : pop.classList.contains("is-open"));
+  const refreshLanView = () => { const t = state.lastRun && state.lastRun.tool; if ((state.activeTool === "local-network" || state.activeTool === "subnet-scan") && (t === "recipe_lan_radar" || t === "arp_neighbor_sweep" || t === "subnet_scan") && resultsApi()) resultsApi().renderOutcome(state.lastRun, true, { keepInspector: true }); };
+  function wirePopoverPair(btnId, popId, alignEnd) {
+    const btn = $(btnId), pop = $(popId); if (!btn || !pop) return;
+    const isNative = isNativePopover(), isOpen = () => (isNative ? pop.matches(":popover-open") : pop.classList.contains("is-open")), clamp = () => clampPopover(btn, pop, alignEnd);
     if (!isNative) {
-      btn.addEventListener("click", () => { const open = !isOpen(); pop.classList.toggle("is-open", open); btn.setAttribute("aria-expanded", String(open)); if (open) clampAppearancePopover(); else clearPopoverPos(pop); });
-      document.addEventListener("click", (ev) => { const p = typeof ev.composedPath === "function" ? ev.composedPath() : [ev.target]; if (isOpen() && !p.includes(pop) && !p.includes(btn)) closeAppearancePopover(); });
+      btn.addEventListener("click", () => { const open = !isOpen(); pop.classList.toggle("is-open", open); btn.setAttribute("aria-expanded", String(open)); if (open) clamp(); else clearPopoverPos(pop); });
+      document.addEventListener("click", (ev) => { const p = typeof ev.composedPath === "function" ? ev.composedPath() : [ev.target]; if (isOpen() && !p.includes(pop) && !p.includes(btn)) closePopover(btnId, popId); });
     }
-    pop.addEventListener("toggle", (ev) => { const open = ev.newState === "open"; btn.setAttribute("aria-expanded", String(open)); if (open) globalScope.requestAnimationFrame(clampAppearancePopover); else clearPopoverPos(pop); });
-    document.addEventListener("keydown", (ev) => { if (ev.key !== "Escape" || !isOpen()) return; if (!isNative) closeAppearancePopover(); globalScope.requestAnimationFrame(() => btn.focus({ preventScroll: true })); });
-    globalScope.addEventListener("resize", () => { if (isOpen()) clampAppearancePopover(); });
+    pop.addEventListener("toggle", (ev) => { const open = ev.newState === "open"; btn.setAttribute("aria-expanded", String(open)); if (open) globalScope.requestAnimationFrame(clamp); else clearPopoverPos(pop); });
+    document.addEventListener("keydown", (ev) => { if (ev.key !== "Escape" || !isOpen()) return; if (!isNative) closePopover(btnId, popId); globalScope.requestAnimationFrame(() => btn.focus({ preventScroll: true })); });
+    globalScope.addEventListener("resize", () => { if (isOpen()) clamp(); });
+  }
+  function initAppearanceControls() {
+    on("themeOptionGroup", "click", (ev) => { const opt = ev.target.closest("[data-theme-opt]"); if (opt) applyTheme(opt.getAttribute("data-theme-opt")); });
+    wireSegmented("densityToggle", "data-density", applyDensity); wirePopoverPair("appearanceBtn", "appearancePopover", true); wirePopoverPair("demoBadgeBtn", "demoModePopover", false);
     globalScope.addEventListener("storage", (ev) => { if (ev.key === null || ev.key === THEME_KEY) syncThemeDom(storeVal(globalScope.localStorage, THEME_KEY) || "white"); if (ev.key === null || ev.key === DENSITY_KEY) applyDensity(storeVal(globalScope.localStorage, DENSITY_KEY) || "d2"); });
     globalScope.addEventListener("netutils-theme-changed", (ev) => { const next = ev && ev.detail && ev.detail.theme; if (THEMES[next] && next !== document.documentElement.dataset.theme) syncThemeDom(next); });
   }
-
+  function exitDemoMode(ev) {
+    if (ev) ev.preventDefault(); closeAllPopovers();
+    if (globalScope.NETUTILS_STATIC_DEMO === true) return globalScope.location.assign("../");
+    const u = new URL(globalScope.location.href);
+    if (u.searchParams.has("demo")) { u.searchParams.delete("demo"); return globalScope.location.assign("./" + u.search + u.hash); }
+    apiFetch("./api/status", { skipAuthRedirect: true }).then((r) => { if (!r.res.ok || r.data.locked === true) enterLockedMode(""); else { setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false); loadLiveWorkspace(); selectTool(initialToolFromHash()); } }).catch(() => globalScope.location.assign("./"));
+  }
   function bindGlobalEvents() {
-    bindAppearancePopover();
-    wireSegmented("lanSegmentGroup", "data-segment", (seg) => { state.lanSegment = seg; applyLanFilters(); });
+    initAppearanceControls();
+    wireSegmented("viewModeGroup", "data-view-mode", (m) => { state.userViewMode = true; setViewMode(m, true); });
+    wireSegmented("lanSegmentGroup", "data-segment", (seg) => { state.lanSegment = seg; refreshLanView(); });
     wireSegmented("historyRangeGroup", "data-range", (r) => { state.userSelectedRange = true; state.historyRange = r; if (state.mode === "demo") applyDemoRange(r); else loadLiveWorkspace(); });
     wireRequired($("passphraseInput"), "Enter the operator passphrase."); wireRequired($("targetInput"), "Enter a destination host, IP, or URL.");
-    on("unlockForm", "submit", handleUnlockSubmit);
-    on("lockModeBtn", "click", async () => {
-      closeAppearancePopover(); const act = $("lockModeBtn").getAttribute("data-action");
-      if (act === "live") globalScope.location.assign("./"); else if (act === "demo") globalScope.location.assign("?demo=1");
-      else if (act === "lock") { try { await apiFetch("./api/lock", { method: "POST", skipAuthRedirect: true }); } finally { enterLockedMode(""); } }
-    });
-    const jumpHistory = (secId) => { setActiveTab("history"); globalScope.requestAnimationFrame(() => { if (globalScope.NetutilsResults) globalScope.NetutilsResults.focusTargetSection($(secId)); }); };
-    on("kpiUptimeCard", "click", () => jumpHistory("cronHealthCard")); on("kpiProblemsCard", "click", () => jumpHistory("cronHealthCard")); on("kpiHistoryCard", "click", () => jumpHistory("jobArchiveCard"));
-    on("kpiDestinationsCard", "click", () => {
-      closeAppearancePopover(); const d = globalScope.NetutilsDestinations ? globalScope.NetutilsDestinations.getDestinations() : [];
-      if (globalScope.NetutilsDestinations) { if (!d.length) globalScope.NetutilsDestinations.openEditor({}); else globalScope.NetutilsDestinations.openManager(); }
-    });
+    on("unlockForm", "submit", handleUnlockSubmit); on("exitDemoLink", "click", exitDemoMode);
+    on("lockModeBtn", "click", async () => { closeAllPopovers(); const act = $("lockModeBtn").getAttribute("data-action"); if (act === "live") exitDemoMode(); else if (act === "demo") globalScope.location.assign("?demo=1"); else if (act === "lock") { try { await apiFetch("./api/lock", { method: "POST", skipAuthRedirect: true }); } finally { enterLockedMode(""); } } });
+    const jumpWatcher = (secId) => { selectTool("watcher"); globalScope.requestAnimationFrame(() => { if (resultsApi()) resultsApi().focusTargetSection($(secId)); }); };
+    on("kpiUptimeCard", "click", () => jumpWatcher("cronHealthCard")); on("kpiProblemsCard", "click", () => jumpWatcher("cronHealthCard")); on("kpiHistoryCard", "click", () => jumpWatcher("jobArchiveCard"));
+    on("kpiDestinationsCard", "click", () => { closeAllPopovers(); if (destsApi()) { if (!destsApi().getDestinations().length) destsApi().openEditor({}); else destsApi().openManager(); } });
+    on("archiveRunCheckBtn", "click", () => selectTool("ping", { focusTarget: true }));
     on("refreshHistoryBtn", "click", () => { if (state.mode === "demo") applyDemoRange(state.historyRange); else loadLiveWorkspace(); announce("History refreshed."); });
-    on("jobArchiveBody", "click", (ev) => { const row = ev.target.closest("tr[data-job-id]"); if (row && globalScope.NetutilsResults) globalScope.NetutilsResults.openJobDrawer(row.getAttribute("data-job-id")); });
-    document.addEventListener("click", (ev) => { const vb = ev.target.closest('[data-qe-view="chart"]'); if (vb && globalScope.NetutilsCharts) globalScope.NetutilsCharts.refreshInContainer(vb.closest(".va-figure-card")); });
-    [$("studioTabs"), $("mobileNavDock")].forEach((n) => { if (n) n.addEventListener("click", (ev) => { const b = ev.target.closest("[data-tab]"); if (b) setActiveTab(b.getAttribute("data-tab")); }); });
-    [["panelChecks", "checks"], ["panelLan", "lan"], ["panelHistory", "history"]].forEach(([id, tab]) => on(id, "beforematch", () => setActiveTab(tab)));
+    on("jobArchiveBody", "click", (ev) => { const row = ev.target.closest("tr[data-job-id]"); if (row && resultsApi()) resultsApi().openJobDrawer(row.getAttribute("data-job-id")); });
+    document.addEventListener("click", (ev) => { const vb = ev.target.closest('[data-qe-view="chart"]'); if (vb && chartsApi() && chartsApi().refreshInContainer) chartsApi().refreshInContainer(vb.closest(".va-figure-card")); });
+    globalScope.addEventListener("resize", () => setViewMode());
+    globalScope.addEventListener("hashchange", () => { if (state.mode !== "locked") selectTool(initialToolFromHash()); });
   }
-
+  function initialToolFromHash() { const m = String(globalScope.location.hash || "").match(/tool=([a-z0-9-]+)/i); return m && ((railApi() && railApi().byId && railApi().byId[m[1]]) || TOOL_EXTRA[m[1]] || m[1] === "info" || m[1] === "watcher") ? m[1] : "info"; }
   function hydrateDemoSnapshot(snap) {
-    state.demoSnapshot = snap || {}; if (snap.banner) $("demoBannerText").textContent = snap.banner; setStudioModeUI("demo", false);
-    if (globalScope.NetutilsDestinations) globalScope.NetutilsDestinations.setDestinations(snap.destinations || []); renderSummary(snap.summary);
-    if (snap.default_run) { state.demoJobsById[snap.default_run.job_id] = snap.default_run; if (globalScope.NetutilsResults) globalScope.NetutilsResults.renderOutcome(snap.default_run, true); }
-    if (snap.lan_inventory) ingestLanData(snap.lan_inventory);
+    state.demoSnapshot = snap || {}; if (snap.banner && $("demoBannerText")) $("demoBannerText").textContent = snap.banner; setStudioModeUI("demo", false);
+    if (destsApi()) destsApi().setDestinations(snap.destinations || []); renderSummary(snap.summary); if (snap.lan_inventory) ingestLanData(snap.lan_inventory);
     if (!state.userSelectedRange) { state.historyRange = (snap && snap.cron && snap.cron.warmup) ? "24h" : ((snap && snap.cron && snap.cron.range) || "30d"); syncHistoryRangeUI(state.historyRange); }
-    applyDemoRange(state.historyRange);
+    applyDemoRange(state.historyRange); selectTool(initialToolFromHash());
   }
-
   async function init() {
-    setGoalFilter("path", "recipe_diff_ping"); syncResponsiveNav();
     applyTheme(document.documentElement.dataset.theme || storeVal(globalScope.localStorage, THEME_KEY) || "white");
     applyDensity(storeVal(globalScope.localStorage, DENSITY_KEY) || document.documentElement.dataset.density || "d2");
-    if (globalScope.matchMedia) globalScope.matchMedia("(max-width: 699px)").addEventListener("change", syncResponsiveNav);
-    globalScope.addEventListener("resize", syncResponsiveNav);
-    globalScope.NetUtilsStudio = { apiFetch, beginProgress, cancelProgress, isAbortError, describeCheckHint, setCalmCancelled, applyTheme, applyDensity, setActiveTab };
-    if (globalScope.NetutilsResults) globalScope.NetutilsResults.init({
-      getCheckLabel, renderTableRows, setStatusPill, badgeVariant, fmtTime, fmtMsText, bindDialogDismiss, ingestLanData, renderSnapshotDiff,
-      beginProgress, cancelProgress, isAbortError, describeCheckHint, setCalmCancelled, setActiveTab,
-      onMainRunRendered: (run) => { state.lastRun = run; state.liveJobSeq += 1; },
-      loadJobById: async (jobId) => {
-        if (state.mode === "demo") { const list = (state.demoSnapshot && state.demoSnapshot.cron && state.demoSnapshot.cron.jobs) || []; return state.demoJobsById[jobId] || list.find((i) => i.job_id === jobId) || state.demoSnapshot.default_run; }
-        const r = await apiFetch("./api/jobs/" + encodeURIComponent(jobId) + "?style=json"); return r.res.ok ? r.data : null;
-      },
-      runAgainForCompare: async (past, runOpts) => {
-        if (state.mode === "demo") { const f = buildDemoOutcome(past.tool, past.target); f.duration_ms = Math.max(1, Math.round(Number(past.duration_ms || 14) * 0.85)); if (Array.isArray(f.whiskers)) f.whiskers = f.whiskers.map((w) => Object.assign({}, w, { avgMs: Number((Number(w.avgMs || 0) * 0.88).toFixed(2)) })); return f; }
-        try {
-          const r = await apiFetch("./api/run", { method: "POST", bodyObj: { tool: past.tool, target: past.target, style: "json" }, signal: runOpts && runOpts.signal });
-          if (isAbortError(null, runOpts)) return null;
-          if (r.res.ok) { loadLiveWorkspace(); return r.data; } return null;
-        } catch (err) { if (isAbortError(err, runOpts)) return null; throw err; }
-      }
+    globalScope.NetUtilsStudio = { apiFetch, setCalmCancelled, applyTheme, applyDensity, selectTool, ensureRunSurfaceVisible };
+    if (railApi()) railApi().init({ onSelect: selectTool, bindDialogDismiss });
+    if (inspectorApi()) inspectorApi().init({ bindDialogDismiss, onPivot: handleInspectorPivot });
+    if (resultsApi()) resultsApi().init({
+      getCheckLabel, renderTableRows, setStatusPill, badgeVariant, fmtTime, fmtMsText, bindDialogDismiss, ingestLanData, renderSnapshotDiff, ensureRunSurfaceVisible, renderInfoOutcome: renderInfoPanel,
+      getActiveTool: () => state.activeTool, getInfoPayload: () => state.infoPayload, getWatcherSummary: () => state.lastSummary,
+      getLanState: () => ({ segment: state.lanSegment, query: ($("lanFilterInput") ? $("lanFilterInput").value : "").trim(), snapshotDiff: state.snapshotDiff, lanData: state.lanData }),
+      onMainRunRendered: (run, opts) => { state.lastRun = run; state.liveJobSeq += 1; const narrow = (globalScope.innerWidth || 1200) < 900; if (state.viewMode === "chart" && !isStandaloneChart(run && run.tool)) { const next = narrow ? "list" : "split"; if (narrow) state.narrowViewMode = next; else state.desktopViewMode = next; applyViewDom(next); } if (!(opts && opts.keepInspector)) syncInspectorOverview(state.viewMode, narrow); },
+      loadJobById: async (jobId) => { if (state.mode === "demo") { const list = (state.demoSnapshot && state.demoSnapshot.cron && state.demoSnapshot.cron.jobs) || []; return state.demoJobsById[jobId] || list.find((i) => i.job_id === jobId) || state.demoSnapshot.default_run; } const r = await apiFetch("./api/jobs/" + encodeURIComponent(jobId) + "?style=json"); return r.res.ok ? r.data : null; },
+      runAgainForCompare: async (past, runOpts) => { if (state.mode === "demo") { const f = buildDemoOutcome(past.tool, past.target); f.duration_ms = Math.max(1, Math.round(Number(past.duration_ms || 14) * 0.85)); return f; } try { const r = await apiFetch("./api/run", { method: "POST", bodyObj: { tool: past.tool, target: past.target, style: "json" }, signal: runOpts && runOpts.signal }); return r.res.ok ? r.data : null; } catch (err) { if (err && err.name === "AbortError") return null; throw err; } }
     });
-    if (globalScope.NetutilsDestinations) globalScope.NetutilsDestinations.init({
+    if (destsApi()) destsApi().init({
       apiFetch, announce, getCheckLabel, renderTableRows, wireRequired, syncValidity, bindDialogDismiss, runDemoTool: buildDemoOutcome,
-      getCheckCatalog: () => Object.keys(CHECKS).map((id) => Object.assign({ id }, CHECKS[id])),
-      onBeforeRun: (tool, target, isAsync) => { const runSeq = ++state.liveJobSeq; if (globalScope.NetutilsResults) globalScope.NetutilsResults.beginRunFocus(tool, target, isAsync); return runSeq; },
+      getCheckCatalog: () => Object.keys(BACKEND_LABELS).map((id) => ({ id, label: BACKEND_LABELS[id], groupLabel: "Checks", allowSavedDest: id !== "render_run_digest" })),
+      onBeforeRun: (tool, target, isAsync) => { if (state.runningRuns.size) { abortAllRunning(); syncActiveRunUI(); } const runSeq = ++state.liveJobSeq; if (resultsApi()) resultsApi().beginRunFocus(tool, target, isAsync); return runSeq; },
       onRunCancelled: (runSeq, surface) => { if (surface !== "drawer" && (runSeq == null || runSeq === state.liveJobSeq)) state.liveJobSeq += 1; },
-      onFocusSection: (sec) => { setActiveTab("checks"); globalScope.requestAnimationFrame(() => { if (globalScope.NetutilsResults) globalScope.NetutilsResults.focusTargetSection(sec); }); },
-      onLiveWorkspaceRefresh: () => { if (state.mode === "live") loadLiveWorkspace(); },
-      onSelectPinned: (d) => {
-        const m = getCheckMeta(d.default_check);
-        if (m.goal === "path" || m.goal === "web" || m.goal === "ports" || m.goal === "wake") {
-          setGoalFilter(m.goal, d.default_check); $("targetInput").value = d.target || ""; $("wakeMacInput").value = d.mac || ""; syncCheckContext(); executeRun(buildCheckPayload(), null, { focusResult: true });
-        } else executeRun({ tool: d.default_check || "recipe_diff_ping", target: d.target || "" }, null, { focusResult: true });
-      },
-      onSelectWakeMac: (d) => { $("wakeMacInput").value = d.mac || ""; if (!$("targetInput").value.trim()) $("targetInput").value = d.target || ""; syncCheckContext(); announce("Selected MAC for " + d.name + "."); },
-      onShowOutcome: (out, dest, runSeq) => { if (runSeq != null && runSeq !== state.liveJobSeq) return; if (globalScope.NetutilsResults) globalScope.NetutilsResults.renderOutcome(out, true); },
-      onRunError: (msg, runSeq) => { failActiveRun(msg, runSeq); }, onDestinationsChanged: () => { state.destinationsLoaded = true; renderSummary(state.lastSummary); }
+      onFocusSection: (sec) => { if (resultsApi()) resultsApi().focusTargetSection(sec); }, onLiveWorkspaceRefresh: () => { if (state.mode === "live") loadLiveWorkspace(); },
+      onSelectPinned: (d) => { const tid = ensureRunSurfaceVisible(d.default_check || "recipe_diff_ping"); state.autoFilledTarget = ""; if ($("targetInput") && tid !== "info") $("targetInput").value = d.target || ""; executeRun({ tool: d.default_check || "recipe_diff_ping", target: d.target || "", args: d.mac ? { mac: d.mac } : undefined }, { toolId: tid }); },
+      onSelectWakeMac: (d) => { if ($("wakeMacInput")) $("wakeMacInput").value = d.mac || ""; if ($("targetInput") && !$("targetInput").value.trim()) $("targetInput").value = d.target || ""; announce("Selected MAC for " + d.name + "."); },
+      onShowOutcome: (out, dest, runSeq) => { if (runSeq != null && runSeq !== state.liveJobSeq) return; if (resultsApi()) resultsApi().renderOutcome(out, true); },
+      onRunError: (msg, runSeq) => failActiveRun(msg, runSeq), onDestinationsChanged: () => { state.destinationsLoaded = true; renderSummary(state.lastSummary); }
     });
-    bindCheckAndLanEvents(); bindGlobalEvents(); syncCheckContext();
-    if (new URLSearchParams(globalScope.location.search).get("demo") === "1" || globalScope.NETUTILS_STATIC_DEMO === true) {
-      if (globalScope.NETUTILS_DEMO_SNAPSHOT) return hydrateDemoSnapshot(globalScope.NETUTILS_DEMO_SNAPSHOT);
-      try { let res = await globalScope.fetch("./api/demo_snapshot", { headers: { Accept: "application/json" } }); if (!res.ok) res = await globalScope.fetch("./demo_snapshots/demo_snapshot.json", { headers: { Accept: "application/json" } }); hydrateDemoSnapshot(await res.json()); } catch (_) { announce("Unable to load sample workspace data."); } return;
-    }
-    try { const r = await apiFetch("./api/status", { skipAuthRedirect: true }); if (!r.res.ok || r.data.locked === true) return enterLockedMode(""); setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false); loadLiveWorkspace(); } catch (_) { enterLockedMode(""); }
+    bindCommandAndLanEvents(); bindGlobalEvents();
+    if (new URLSearchParams(globalScope.location.search).get("demo") === "1" || globalScope.NETUTILS_STATIC_DEMO === true) { const pre = globalScope.__DEMO_SNAPSHOT__ || globalScope.NETUTILS_DEMO_SNAPSHOT; if (pre) return hydrateDemoSnapshot(pre); try { let res = await globalScope.fetch("./api/demo_snapshot", { headers: { Accept: "application/json" } }); if (!res.ok) res = await globalScope.fetch("./demo_snapshots/demo_snapshot.json", { headers: { Accept: "application/json" } }); hydrateDemoSnapshot(await res.json()); } catch (_) { announce("Unable to load sample workspace data."); } return; }
+    try { const r = await apiFetch("./api/status", { skipAuthRedirect: true }); if (!r.res.ok || r.data.locked === true) return enterLockedMode(""); setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false); loadLiveWorkspace(); selectTool(initialToolFromHash()); } catch (_) { enterLockedMode(""); }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })(typeof window !== "undefined" ? window : globalThis);

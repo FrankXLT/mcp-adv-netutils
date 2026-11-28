@@ -13,19 +13,19 @@
   const QUICKSTARTS = {
     stdio: {
       cmd: "docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio",
-      caption: "Runs all 33 network check, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required.",
+      caption: "Runs all 35 network check, utility, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required.",
     },
     http: {
       cmd: "./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data",
-      caption: "Starts Network Studio (/web), Saved Destinations, 30-day history, 5-minute monitoring, and remote/LAN MCP doorways.",
+      caption: "Starts Operator Studio (/web), Saved Destinations, 30-day history, 5-minute monitoring, and remote/LAN MCP doorways.",
     },
     compose: {
       cmd: "docker compose up -d",
-      caption: "Launches the single compact container with persistent /data history, 5-minute monitoring, and Network Studio (/web).",
+      caption: "Launches the single compact container with persistent /data history, 5-minute monitoring, and Operator Studio (/web).",
     },
   };
   const MCP_TOOL_CATALOG_META = {
-    total: 33,
+    total: 35,
     featuredTool: "manage_saved_destinations",
     featuredDetail: "list | save | delete | run with TargetGuard validation and automatic dest_<id> cron watchlist synchronization",
   };

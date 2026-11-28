@@ -27,9 +27,7 @@ func TestTracerouteHelperProcess(t *testing.T) {
 	if os.Getenv("GO_WANT_HELPER_PROCESS") != "1" {
 		return
 	}
-
-	args := os.Args
-	sepIdx := -1
+	args, sepIdx := os.Args, -1
 	for i, arg := range args {
 		if arg == "--" {
 			sepIdx = i
@@ -40,48 +38,46 @@ func TestTracerouteHelperProcess(t *testing.T) {
 		fmt.Fprintln(os.Stderr, "missing -- separator")
 		os.Exit(2)
 	}
-
 	cmdArgs := args[sepIdx+1:]
 	isICMP := len(cmdArgs) > 0 && cmdArgs[0] == "-I"
 	if isICMP {
 		cmdArgs = cmdArgs[1:]
 	}
-	// Expect: -n -q 2 -w <timeout> -m <maxHops> -- <target>
-	if len(cmdArgs) != 9 || cmdArgs[0] != "-n" || cmdArgs[1] != "-q" || cmdArgs[2] != "2" || cmdArgs[3] != "-w" || cmdArgs[5] != "-m" || cmdArgs[7] != "--" {
+	// Expect: -n -q 3 -w <timeout> -m <maxHops> -- <target>
+	if len(cmdArgs) != 9 || cmdArgs[0] != "-n" || cmdArgs[1] != "-q" || cmdArgs[2] != "3" || cmdArgs[3] != "-w" || cmdArgs[5] != "-m" || cmdArgs[7] != "--" {
 		fmt.Fprintf(os.Stderr, "unexpected args: %v\n", args[sepIdx+1:])
 		os.Exit(2)
 	}
 	target := cmdArgs[8]
-
 	switch os.Getenv("TRACEROUTE_TEST_MODE") {
 	case "normal":
-		fmt.Printf("traceroute to %s (%s), 20 hops max, 60 byte packets\n", target, target)
+		fmt.Printf("traceroute to %s (%s), 30 hops max, 60 byte packets\n", target, target)
 		fmt.Println(" 1  192.168.1.1  0.500 ms  1.000 ms  1.500 ms")
 		fmt.Println(" 2  * * *")
 		fmt.Println(" 3  * 10.0.0.3  2.500 ms  3.500 ms")
 		fmt.Println(" 4  10.0.0.4  4.000 ms  10.0.0.5  6.000 ms")
 		fmt.Println(" 5  10.0.0.6  5.000 ms")
 		fmt.Println("    10.0.0.7  7.000 ms")
-		fmt.Println(" 6  127.0.0.1  0.250 ms  0.350 ms")
+		fmt.Println(" 6  127.0.0.1  0.250 ms  0.300 ms  0.350 ms")
 		os.Exit(0)
 	case "icmp_unreached_udp_ok":
-		fmt.Printf("traceroute to %s (%s), 20 hops max, 60 byte packets\n", target, target)
-		fmt.Println(" 1  192.168.1.1  1.000 ms  1.200 ms")
+		fmt.Printf("traceroute to %s (%s), 30 hops max, 60 byte packets\n", target, target)
+		fmt.Println(" 1  192.168.1.1  1.000 ms  1.200 ms  1.400 ms")
 		fmt.Println(" 2  * * *")
 		if isICMP {
 			os.Exit(1)
 		}
-		fmt.Printf(" 3  %s  2.000 ms  3.000 ms\n", target)
+		fmt.Printf(" 3  %s  2.000 ms  2.500 ms  3.000 ms\n", target)
 		fmt.Println(" 4  * * *")
 		os.Exit(0)
 	case "many_hops":
-		fmt.Printf("traceroute to %s (%s), 20 hops max, 60 byte packets\n", target, target)
+		fmt.Printf("traceroute to %s (%s), 30 hops max, 60 byte packets\n", target, target)
 		for i := 1; i <= 14; i++ {
 			fmt.Printf(" %d  10.0.1.%d  1.000 ms\n", i, i)
 		}
 		os.Exit(0)
 	case "exit1_with_hops":
-		fmt.Printf("traceroute to %s (%s), 20 hops max, 60 byte packets\n", target, target)
+		fmt.Printf("traceroute to %s (%s), 30 hops max, 60 byte packets\n", target, target)
 		fmt.Println(" 1  192.168.1.1  1.000 ms")
 		fmt.Println(" 2  * * *")
 		os.Exit(1)
@@ -100,10 +96,7 @@ func helperCommandContext(mode string) func(ctx context.Context, name string, ar
 	return func(ctx context.Context, _ string, arg ...string) *exec.Cmd {
 		cs := append([]string{"-test.run=TestTracerouteHelperProcess", "--"}, arg...)
 		cmd := exec.CommandContext(ctx, os.Args[0], cs...)
-		cmd.Env = append(os.Environ(),
-			"GO_WANT_HELPER_PROCESS=1",
-			"TRACEROUTE_TEST_MODE="+mode,
-		)
+		cmd.Env = append(os.Environ(), "GO_WANT_HELPER_PROCESS=1", "TRACEROUTE_TEST_MODE="+mode)
 		return cmd
 	}
 }
@@ -111,22 +104,19 @@ func helperCommandContext(mode string) func(ctx context.Context, name string, ar
 func TestExecuteTargetValidation(t *testing.T) {
 	guard, err := security.NewTargetGuard(nil, nil)
 	require.NoError(t, err)
-
 	tests := []struct {
-		name      string
-		target    string
-		guard     *security.TargetGuard
-		targetErr error
+		name, target string
+		guard        *security.TargetGuard
+		targetErr    error
 	}{
-		{name: "empty", target: "", guard: nil, targetErr: security.ErrTargetInvalid},
-		{name: "whitespace", target: "   ", guard: nil, targetErr: security.ErrTargetInvalid},
-		{name: "leading_dash", target: "-n", guard: nil, targetErr: security.ErrTargetInvalid},
-		{name: "leading_dash_padded", target: " --help", guard: guard, targetErr: security.ErrTargetInvalid},
-		{name: "url_slash", target: "127.0.0.1/24", guard: guard, targetErr: security.ErrTargetInvalid},
-		{name: "metadata_ipv4_blocked", target: "169.254.169.254", guard: guard, targetErr: security.ErrTargetDenied},
-		{name: "metadata_ipv6_blocked", target: "fd00:ec2::254", guard: guard, targetErr: security.ErrTargetDenied},
+		{"empty", "", nil, security.ErrTargetInvalid},
+		{"whitespace", "   ", nil, security.ErrTargetInvalid},
+		{"leading_dash", "-n", nil, security.ErrTargetInvalid},
+		{"leading_dash_padded", " --help", guard, security.ErrTargetInvalid},
+		{"url_slash", "127.0.0.1/24", guard, security.ErrTargetInvalid},
+		{"metadata_ipv4_blocked", "169.254.169.254", guard, security.ErrTargetDenied},
+		{"metadata_ipv6_blocked", "fd00:ec2::254", guard, security.ErrTargetDenied},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			_, execErr := Execute(context.Background(), TracerouteParams{Target: tc.target}, tc.guard)
@@ -134,7 +124,6 @@ func TestExecuteTargetValidation(t *testing.T) {
 			assert.True(t, errors.Is(execErr, tc.targetErr), "expected %v, got %v", tc.targetErr, execErr)
 		})
 	}
-
 	t.Run("nil_context", func(t *testing.T) {
 		//nolint:staticcheck // intentionally testing nil context guard
 		_, execErr := Execute(nil, TracerouteParams{Target: "127.0.0.1"}, guard)
@@ -145,7 +134,6 @@ func TestExecuteTargetValidation(t *testing.T) {
 func TestExecuteParsingAndFlagProtection(t *testing.T) {
 	guard, err := security.NewTargetGuard([]string{"127.0.0.0/8"}, nil)
 	require.NoError(t, err)
-
 	deps := execDeps{
 		lookPath:       func(string) (string, error) { return "/usr/bin/traceroute", nil },
 		commandContext: helperCommandContext("normal"),
@@ -159,62 +147,32 @@ func TestExecuteParsingAndFlagProtection(t *testing.T) {
 			return nil, errors.New("no PTR")
 		},
 	}
-
-	maxHops := 10
-	timeout := 1
-	res, err := executeWithDeps(context.Background(), TracerouteParams{
-		Target:  "127.0.0.1",
-		MaxHops: &maxHops,
-		Timeout: &timeout,
-	}, guard, deps)
+	maxHops, timeout := 10, 1
+	res, err := executeWithDeps(context.Background(), TracerouteParams{Target: "127.0.0.1", MaxHops: &maxHops, Timeout: &timeout}, guard, deps)
 	require.NoError(t, err)
-
-	assert.Equal(t, "127.0.0.1", res.Target)
-	assert.Equal(t, "127.0.0.1", res.ResolvedIP)
+	assert.Equal(t, []string{"127.0.0.1", "127.0.0.1"}, []string{res.Target, res.ResolvedIP})
 	assert.Equal(t, 10, res.MaxHops)
 	assert.True(t, res.ReachedDestination)
 	require.Len(t, res.Hops, 6)
 
-	// Hop 1: normal with PTR hostname trimmed of trailing dot
-	assert.Equal(t, 1, res.Hops[0].Hop)
-	assert.Equal(t, "192.168.1.1", res.Hops[0].IP)
-	assert.Equal(t, "gw.home.arpa", res.Hops[0].Hostname)
-	assert.False(t, res.Hops[0].TimedOut)
+	assert.Equal(t, []any{1, "192.168.1.1", "gw.home.arpa", false}, []any{res.Hops[0].Hop, res.Hops[0].IP, res.Hops[0].Hostname, res.Hops[0].TimedOut})
 	assert.InDelta(t, 1.0, res.Hops[0].AvgRTTMs, 0.001)
+	require.Len(t, res.Hops[0].Responders, 1)
+	assert.Equal(t, "gw.home.arpa", res.Hops[0].Responders[0].Hostname)
+	require.Len(t, res.Hops[0].Probes, 3)
 
-	// Hop 2: * * *
-	assert.Equal(t, 2, res.Hops[1].Hop)
-	assert.Equal(t, "*", res.Hops[1].IP)
-	assert.True(t, res.Hops[1].TimedOut)
-
-	// Hop 3: partial timeout (* 10.0.0.3 2.500 ms 3.500 ms)
-	assert.Equal(t, 3, res.Hops[2].Hop)
-	assert.Equal(t, "10.0.0.3", res.Hops[2].IP)
-	assert.False(t, res.Hops[2].TimedOut)
+	assert.Equal(t, []any{2, "*", true}, []any{res.Hops[1].Hop, res.Hops[1].IP, res.Hops[1].TimedOut})
 	assert.Equal(t, []float64{2.5, 3.5}, res.Hops[2].RTTMs)
 	assert.InDelta(t, 3.0, res.Hops[2].AvgRTTMs, 0.001)
-
-	// Hop 4: multi-IP line (10.0.0.4 + 10.0.0.5)
-	assert.Equal(t, 4, res.Hops[3].Hop)
-	assert.Equal(t, "10.0.0.4", res.Hops[3].IP)
-	assert.Equal(t, []float64{4.0, 6.0}, res.Hops[3].RTTMs)
+	assert.Equal(t, []any{"10.0.0.4", []float64{4.0, 6.0}}, []any{res.Hops[3].IP, res.Hops[3].RTTMs})
 	assert.InDelta(t, 5.0, res.Hops[3].AvgRTTMs, 0.001)
-
-	// Hop 5: continuation line merged
-	assert.Equal(t, 5, res.Hops[4].Hop)
-	assert.Equal(t, "10.0.0.6", res.Hops[4].IP)
-	assert.Equal(t, []float64{5.0, 7.0}, res.Hops[4].RTTMs)
+	assert.Equal(t, []any{"10.0.0.6", []float64{5.0, 7.0}}, []any{res.Hops[4].IP, res.Hops[4].RTTMs})
 	assert.InDelta(t, 6.0, res.Hops[4].AvgRTTMs, 0.001)
-
-	// Hop 6: destination reached
-	assert.Equal(t, 6, res.Hops[5].Hop)
-	assert.Equal(t, "127.0.0.1", res.Hops[5].IP)
+	assert.Equal(t, []any{6, "127.0.0.1"}, []any{res.Hops[5].Hop, res.Hops[5].IP})
 }
 
 func TestExecuteBoundedConcurrentPTRLookups(t *testing.T) {
-	var current atomic.Int32
-	var maxSeen atomic.Int32
-
+	var current, maxSeen atomic.Int32
 	deps := execDeps{
 		lookPath:       func(string) (string, error) { return "/usr/bin/traceroute", nil },
 		commandContext: helperCommandContext("many_hops"),
@@ -230,17 +188,14 @@ func TestExecuteBoundedConcurrentPTRLookups(t *testing.T) {
 			deadline, ok := ctx.Deadline()
 			assert.True(t, ok)
 			assert.LessOrEqual(t, time.Until(deadline), 1100*time.Millisecond)
-
 			time.Sleep(20 * time.Millisecond)
 			current.Add(-1)
 			return []string{"hop-" + strings.ReplaceAll(addr, ".", "-") + ".local."}, nil
 		},
 	}
-
 	res, err := executeWithDeps(context.Background(), TracerouteParams{Target: "127.0.0.1"}, nil, deps)
 	require.NoError(t, err)
 	require.Len(t, res.Hops, 14)
-
 	assert.LessOrEqual(t, maxSeen.Load(), int32(ptrConcurrencyLimit))
 	assert.GreaterOrEqual(t, maxSeen.Load(), int32(2))
 	for i, hop := range res.Hops {
@@ -249,13 +204,13 @@ func TestExecuteBoundedConcurrentPTRLookups(t *testing.T) {
 }
 
 func TestExecuteWaitErrorHandling(t *testing.T) {
-	baseDeps := execDeps{
+	base := execDeps{
 		lookPath:     func(string) (string, error) { return "/usr/bin/traceroute", nil },
 		lookupIPAddr: func(context.Context, string) ([]net.IPAddr, error) { return nil, nil },
 		lookupAddr:   func(context.Context, string) ([]string, error) { return nil, errors.New("none") },
 	}
 	t.Run("exit1_with_parsed_hops_succeeds", func(t *testing.T) {
-		deps := baseDeps
+		deps := base
 		deps.commandContext = helperCommandContext("exit1_with_hops")
 		res, err := executeWithDeps(context.Background(), TracerouteParams{Target: "127.0.0.1"}, nil, deps)
 		require.NoError(t, err)
@@ -263,14 +218,14 @@ func TestExecuteWaitErrorHandling(t *testing.T) {
 		assert.False(t, res.ReachedDestination)
 	})
 	t.Run("exit1_with_no_hops_fails", func(t *testing.T) {
-		deps := baseDeps
+		deps := base
 		deps.commandContext = helperCommandContext("exit1_no_hops")
 		_, err := executeWithDeps(context.Background(), TracerouteParams{Target: "127.0.0.1"}, nil, deps)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "traceroute failed")
 	})
 	t.Run("canceled_context_fails", func(t *testing.T) {
-		deps := baseDeps
+		deps := base
 		deps.commandContext = helperCommandContext("sleep")
 		ctx, cancel := context.WithTimeout(context.Background(), 80*time.Millisecond)
 		defer cancel()
@@ -280,103 +235,64 @@ func TestExecuteWaitErrorHandling(t *testing.T) {
 	})
 }
 
-func TestHandleTracerouteRejectsInvalidTarget(t *testing.T) {
+func TestHandleTracerouteAndResponseJSONSchema(t *testing.T) {
 	req := mcp.CallToolRequest{Params: mcp.CallToolParams{Name: "traceroute", Arguments: map[string]any{"target": "-h"}}}
 	_, err := HandleTraceroute(context.Background(), req)
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, security.ErrTargetInvalid))
-}
 
-func TestTracerouteResponseJSONSchema(t *testing.T) {
 	res := TracerouteResponse{
-		Target: "127.0.0.1", ResolvedIP: "127.0.0.1", MaxHops: 15,
+		Target: "127.0.0.1", ResolvedIP: "127.0.0.1", Protocol: "auto", MaxHops: 30,
 		Hops:      []HopResult{{Hop: 1, IP: "127.0.0.1", RTTMs: []float64{0.5}, AvgRTTMs: 0.5}},
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 	}
-	b, err := json.Marshal(res)
-	require.NoError(t, err)
+	b, mErr := json.Marshal(res)
+	require.NoError(t, mErr)
 	assert.Contains(t, string(b), `"target":"127.0.0.1"`)
 }
 
-func TestExecutePinsResolvedIPToCommand(t *testing.T) {
-	t.Run("passes resolved IP to traceroute binary instead of hostname", func(t *testing.T) {
-		var capturedTargetArg string
-		baseCmd := helperCommandContext("normal")
-		deps := execDeps{
-			lookPath: func(string) (string, error) { return "/usr/bin/traceroute", nil },
-			commandContext: func(ctx context.Context, name string, arg ...string) *exec.Cmd {
-				if len(arg) > 0 {
-					capturedTargetArg = arg[len(arg)-1]
-				}
-				return baseCmd(ctx, name, arg...)
-			},
-			lookupIPAddr: func(_ context.Context, host string) ([]net.IPAddr, error) {
-				assert.Equal(t, "pinned.example", host)
-				return []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}, nil
-			},
-			lookupAddr: func(context.Context, string) ([]string, error) { return nil, errors.New("no PTR") },
-		}
+func capturedExecDeps(lookup func(context.Context, string) ([]net.IPAddr, error), capturedArg *string, cmdCalled *bool) execDeps {
+	return execDeps{
+		lookPath: func(string) (string, error) { return "/usr/bin/traceroute", nil },
+		commandContext: func(ctx context.Context, name string, arg ...string) *exec.Cmd {
+			if cmdCalled != nil {
+				*cmdCalled = true
+			}
+			if capturedArg != nil && len(arg) > 0 {
+				*capturedArg = arg[len(arg)-1]
+			}
+			return helperCommandContext("normal")(ctx, name, arg...)
+		},
+		lookupIPAddr: lookup,
+		lookupAddr:   func(context.Context, string) ([]string, error) { return nil, errors.New("no PTR") },
+	}
+}
 
+func TestExecutePinsResolvedIPToCommand(t *testing.T) {
+	t.Run("passes resolved IP instead of hostname", func(t *testing.T) {
+		var captured string
+		deps := capturedExecDeps(func(_ context.Context, host string) ([]net.IPAddr, error) {
+			assert.Equal(t, "pinned.example", host)
+			return []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}, nil
+		}, &captured, nil)
 		res, err := executeWithDeps(context.Background(), TracerouteParams{Target: "pinned.example"}, nil, deps)
 		require.NoError(t, err)
-		assert.Equal(t, "127.0.0.1", capturedTargetArg)
-		assert.Equal(t, "pinned.example", res.Target)
-		assert.Equal(t, "127.0.0.1", res.ResolvedIP)
+		assert.Equal(t, []string{"127.0.0.1", "pinned.example", "127.0.0.1"}, []string{captured, res.Target, res.ResolvedIP})
 		assert.True(t, res.ReachedDestination)
 	})
-
-	t.Run("blocks hostname resolving to metadata IP before spawning command", func(t *testing.T) {
-		var cmdCalled bool
-		deps := execDeps{
-			lookPath: func(string) (string, error) { return "/usr/bin/traceroute", nil },
-			commandContext: func(ctx context.Context, name string, arg ...string) *exec.Cmd {
-				cmdCalled = true
-				return helperCommandContext("normal")(ctx, name, arg...)
-			},
-			lookupIPAddr: func(_ context.Context, _ string) ([]net.IPAddr, error) {
-				return []net.IPAddr{{IP: net.ParseIP("169.254.169.254")}}, nil
-			},
-			lookupAddr: func(context.Context, string) ([]string, error) { return nil, errors.New("no PTR") },
-		}
-
-		_, err := executeWithDeps(context.Background(), TracerouteParams{Target: "rebind.example"}, nil, deps)
-		require.Error(t, err)
-		assert.ErrorIs(t, err, security.ErrTargetDenied)
-		assert.False(t, cmdCalled)
-	})
-
 	for _, tc := range []struct {
-		name    string
-		ips     []net.IPAddr
-		wantIP  string
-		wantErr error
+		name, wantIP string
+		ips          []net.IPAddr
+		wantErr      error
 	}{
-		{
-			name:   "prefers IPv4 over IPv6 when dual-stack lookup returns IPv6 first",
-			ips:    []net.IPAddr{{IP: net.ParseIP("2001:db8::1")}, {IP: net.ParseIP("198.51.100.1")}},
-			wantIP: "198.51.100.1",
-		},
-		{
-			name:    "blocks mixed valid IPv6 and metadata IPv4 before spawning command",
-			ips:     []net.IPAddr{{IP: net.ParseIP("2001:db8::1")}, {IP: net.ParseIP("169.254.169.254")}},
-			wantErr: security.ErrTargetDenied,
-		},
+		{"prefers IPv4 over IPv6", "198.51.100.1", []net.IPAddr{{IP: net.ParseIP("2001:db8::1")}, {IP: net.ParseIP("198.51.100.1")}}, nil},
+		{"blocks metadata IPv4 before spawn", "", []net.IPAddr{{IP: net.ParseIP("2001:db8::1")}, {IP: net.ParseIP("169.254.169.254")}}, security.ErrTargetDenied},
+		{"blocks rebind metadata IP", "", []net.IPAddr{{IP: net.ParseIP("169.254.169.254")}}, security.ErrTargetDenied},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var capturedArg string
 			var cmdCalled bool
-			deps := execDeps{
-				lookPath: func(string) (string, error) { return "/usr/bin/traceroute", nil },
-				commandContext: func(ctx context.Context, name string, arg ...string) *exec.Cmd {
-					cmdCalled = true
-					if len(arg) > 0 {
-						capturedArg = arg[len(arg)-1]
-					}
-					return helperCommandContext("normal")(ctx, name, arg...)
-				},
-				lookupIPAddr: func(context.Context, string) ([]net.IPAddr, error) { return tc.ips, nil },
-				lookupAddr:   func(context.Context, string) ([]string, error) { return nil, errors.New("no PTR") },
-			}
+			deps := capturedExecDeps(func(context.Context, string) ([]net.IPAddr, error) { return tc.ips, nil }, &capturedArg, &cmdCalled)
 			res, err := executeWithDeps(context.Background(), TracerouteParams{Target: "dualstack.example"}, nil, deps)
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
@@ -391,78 +307,27 @@ func TestExecutePinsResolvedIPToCommand(t *testing.T) {
 }
 
 func TestValidateAndResolveTargetNilGuardFailClosed(t *testing.T) {
-	errLookup := func(context.Context, string) ([]net.IPAddr, error) {
-		return nil, errors.New("nxdomain")
+	errLookup := func(context.Context, string) ([]net.IPAddr, error) { return nil, errors.New("nxdomain") }
+	emptyLookup := func(context.Context, string) ([]net.IPAddr, error) { return nil, nil }
+	rejected := []string{
+		"0177.0.0.1", "0251.0376.0251.0376", "0x7f000001", "0xa9.0xfe.0xa9.0xfe", "2130706433",
+		"2852039166", "127.1", "169.254.43518", "169.254.169.254.", "[169.254.169.254]",
+		"[::1]", "169.254.169.254:80", "::ffff:0251.0376.0251.0376", "foo..bar",
 	}
-	emptyLookup := func(context.Context, string) ([]net.IPAddr, error) {
-		return nil, nil
-	}
-
-	rejectedTargets := []string{
-		"0177.0.0.1",
-		"0251.0376.0251.0376",
-		"0x7f000001",
-		"0xa9.0xfe.0xa9.0xfe",
-		"2130706433",
-		"2852039166",
-		"127.1",
-		"169.254.43518",
-		"169.254.169.254.",
-		"[169.254.169.254]",
-		"[::1]",
-		"169.254.169.254:80",
-		"::ffff:0251.0376.0251.0376",
-		"foo..bar",
-	}
-
-	for _, target := range rejectedTargets {
-		for _, tc := range []struct {
-			name   string
-			lookup func(context.Context, string) ([]net.IPAddr, error)
-		}{
-			{name: "lookup_error", lookup: errLookup},
-			{name: "lookup_empty", lookup: emptyLookup},
-		} {
-			t.Run(target+"/"+tc.name, func(t *testing.T) {
-				var cmdCalled bool
-				deps := execDeps{
-					lookPath: func(string) (string, error) { return "/usr/bin/traceroute", nil },
-					commandContext: func(ctx context.Context, name string, arg ...string) *exec.Cmd {
-						cmdCalled = true
-						return helperCommandContext("normal")(ctx, name, arg...)
-					},
-					lookupIPAddr: tc.lookup,
-					lookupAddr:   func(context.Context, string) ([]string, error) { return nil, errors.New("no PTR") },
-				}
-
-				_, err := executeWithDeps(context.Background(), TracerouteParams{Target: target}, nil, deps)
-				require.Error(t, err)
-				assert.ErrorIs(t, err, security.ErrTargetInvalid)
-				assert.False(t, cmdCalled)
-			})
+	for _, target := range rejected {
+		for _, lookup := range []func(context.Context, string) ([]net.IPAddr, error){errLookup, emptyLookup} {
+			var cmdCalled bool
+			deps := capturedExecDeps(lookup, nil, &cmdCalled)
+			_, err := executeWithDeps(context.Background(), TracerouteParams{Target: target}, nil, deps)
+			require.ErrorIs(t, err, security.ErrTargetInvalid)
+			assert.False(t, cmdCalled)
 		}
 	}
-
-	validHostnames := []string{
-		"mock.example",
-		"123.example.com",
-		"0x1.example.com",
-		"localhost",
-	}
-	for _, host := range validHostnames {
-		t.Run("valid_hostname_fallback/"+host, func(t *testing.T) {
-			deps := execDeps{
-				lookPath:       func(string) (string, error) { return "/usr/bin/traceroute", nil },
-				commandContext: helperCommandContext("normal"),
-				lookupIPAddr:   emptyLookup,
-				lookupAddr:     func(context.Context, string) ([]string, error) { return nil, errors.New("no PTR") },
-			}
-
-			res, err := executeWithDeps(context.Background(), TracerouteParams{Target: host}, nil, deps)
-			require.NoError(t, err)
-			assert.Equal(t, host, res.Target)
-			assert.Empty(t, res.ResolvedIP)
-		})
+	for _, host := range []string{"mock.example", "123.example.com", "0x1.example.com", "localhost"} {
+		res, err := executeWithDeps(context.Background(), TracerouteParams{Target: host}, nil, capturedExecDeps(emptyLookup, nil, nil))
+		require.NoError(t, err)
+		assert.Equal(t, host, res.Target)
+		assert.Empty(t, res.ResolvedIP)
 	}
 }
 
@@ -499,7 +364,6 @@ func TestValidateAndResolveTargetGuardPrefersIPv4(t *testing.T) {
 			}
 		}
 	}()
-
 	origPreferGo, origDial := net.DefaultResolver.PreferGo, net.DefaultResolver.Dial
 	net.DefaultResolver.PreferGo = true
 	net.DefaultResolver.Dial = func(ctx context.Context, network, _ string) (net.Conn, error) {
@@ -510,13 +374,11 @@ func TestValidateAndResolveTargetGuardPrefersIPv4(t *testing.T) {
 		<-done
 		net.DefaultResolver.PreferGo, net.DefaultResolver.Dial = origPreferGo, origDial
 	})
-
 	guard, err := security.NewTargetGuard(nil, nil)
 	require.NoError(t, err)
 	target, resolvedIP, err := validateAndResolveTarget(context.Background(), "dualstack.example", guard, nil)
 	require.NoError(t, err)
-	assert.Equal(t, "dualstack.example", target)
-	assert.Equal(t, "198.51.100.1", resolvedIP)
+	assert.Equal(t, []string{"dualstack.example", "198.51.100.1"}, []string{target, resolvedIP})
 }
 
 func TestExecuteFallbackCascade(t *testing.T) {
@@ -529,12 +391,12 @@ func TestExecuteFallbackCascade(t *testing.T) {
 		{"fast_icmp_hit", "normal", "icmp", func(net.IP) *probe.MTRResult { return nil }, 1, 0, 6},
 		{"icmp_to_tcp_trim", "exit1_no_hops", "tcp_443", func(ip net.IP) *probe.MTRResult {
 			return &probe.MTRResult{ProbeMode: "tcp_443", Reached: true, Hops: []probe.MTRHop{
-				{Hop: 1, IP: "192.168.1.1", Sent: 2, Received: 2, AvgMs: 1.5}, {Hop: 2, IP: "*", Sent: 2},
-				{Hop: 3, IP: ip.String(), Sent: 2, Received: 2, AvgMs: 4}, {Hop: 4, IP: "*", Sent: 2},
+				{Hop: 1, IP: "192.168.1.1", Sent: 3, Received: 3, AvgMs: 1.5}, {Hop: 2, IP: "*", Sent: 3},
+				{Hop: 3, IP: ip.String(), Sent: 3, Received: 3, AvgMs: 4}, {Hop: 4, IP: "*", Sent: 3},
 			}}
 		}, 1, 1, 3},
 		{"tcp_to_udp", "icmp_unreached_udp_ok", "udp", func(net.IP) *probe.MTRResult {
-			return &probe.MTRResult{ProbeMode: "tcp_443", Hops: []probe.MTRHop{{Hop: 1, IP: "192.168.1.1", Sent: 2, Received: 1, AvgMs: 1}}}
+			return &probe.MTRResult{ProbeMode: "tcp_443", Hops: []probe.MTRHop{{Hop: 1, IP: "192.168.1.1", Sent: 3, Received: 1, AvgMs: 1}}}
 		}, 2, 1, 3},
 	}
 	for _, tc := range tests {
@@ -555,8 +417,7 @@ func TestExecuteFallbackCascade(t *testing.T) {
 			assert.Equal(t, []int{tc.wantCLI, tc.wantTCP, tc.wantHops}, []int{cliCalls, tcpCalls, len(res.Hops)})
 			assert.Equal(t, tc.wantMode, res.ProbeMode)
 			assert.True(t, res.ReachedDestination && res.Hops[1].Silent)
-			assert.Equal(t, "Gateway", res.Hops[0].Segment)
-			assert.Equal(t, "Destination", res.Hops[tc.wantHops-1].Segment)
+			assert.Equal(t, []string{"Gateway", "Destination"}, []string{res.Hops[0].Segment, res.Hops[tc.wantHops-1].Segment})
 			assert.Equal(t, 1, res.SilentTransitHops)
 			assert.Equal(t, 0.0, res.DestLossPct)
 		})
@@ -614,11 +475,10 @@ func TestExecuteCancelAfterCLIExitAndDestLossEdges(t *testing.T) {
 			assert.Nil(t, res)
 		})
 	}
-
 	assert.Equal(t, 100.0, computeDestLossPct([]HopResult{{RTTMs: []float64{1, 2}}}, false))
 	assert.Equal(t, 0.0, computeDestLossPct(nil, true))
 	assert.Equal(t, 100.0, computeDestLossPct([]HopResult{{IP: "*"}}, true))
-	assert.Equal(t, 50.0, computeDestLossPct([]HopResult{{RTTMs: []float64{1.5}}}, true))
-	assert.Equal(t, 0.0, computeDestLossPct([]HopResult{{RTTMs: []float64{1.0, 2.0}}}, true))
+	assert.InDelta(t, 100.0*2.0/3.0, computeDestLossPct([]HopResult{{RTTMs: []float64{1.5}}}, true), 1e-6)
+	assert.InDelta(t, 100.0/3.0, computeDestLossPct([]HopResult{{RTTMs: []float64{1.0, 2.0}}}, true), 1e-6)
 	assert.Equal(t, 0.0, computeDestLossPct([]HopResult{{RTTMs: []float64{1.0, 2.0, 3.0}}}, true))
 }

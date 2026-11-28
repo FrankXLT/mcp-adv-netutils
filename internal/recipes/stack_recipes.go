@@ -40,20 +40,24 @@ type HostCardData struct {
 	SNMP       *probe.SNMPResult           `json:"snmp,omitempty"`
 }
 
-// LANRadarParams configures LAN ARP discovery and mDNS/SSDP service enumeration.
+// LANRadarParams configures LAN ARP discovery, cross-VLAN TCP probing, NetBIOS, and mDNS/SSDP service enumeration.
 type LANRadarParams struct {
 	CIDR             string `json:"cidr,omitempty"`
 	ActiveARP        bool   `json:"active_arp,omitempty"`
 	ResolvePTR       bool   `json:"resolve_ptr,omitempty"`
 	DiscoverServices bool   `json:"discover_services,omitempty"`
+	TCPProbe         bool   `json:"tcp_probe,omitempty"`
+	NetBIOS          bool   `json:"netbios,omitempty"`
 }
 
-// LANRadarData separates physical UAA neighbors from virtual/Docker LAA neighbors and discovered services.
+// LANRadarData separates physical UAA neighbors from virtual/Docker LAA neighbors, routed TCP hosts, and discovered services.
 type LANRadarData struct {
 	CIDR             string                    `json:"cidr,omitempty"`
 	PhysicalUAA      []probe.ARPNeighbor       `json:"physical_uaa"`
 	VirtualLAA       []probe.ARPNeighbor       `json:"virtual_laa"`
 	Services         []probe.DiscoveredService `json:"services,omitempty"`
+	SubnetScans      []probe.SubnetHostProbe   `json:"subnet_scans,omitempty"`
+	Devices          []LANFusedDevice          `json:"devices,omitempty"`
 	DiscoveryWarning string                    `json:"discovery_warning,omitempty"`
 }
 
@@ -106,12 +110,13 @@ type WakeVerifyData struct {
 }
 
 const (
-	groupLabelPhysicalUAA = "[PHYSICAL - UAA]"
-	groupLabelVirtualLAA  = "[DOCKER/VM - LAA]"
-	defaultWakeWaitSec    = 15
-	maxWakeWaitSec        = 60
-	jitterWarnThresholdMs = 20.0
-	jitterSpreadWarnMs    = 50.0
+	groupLabelPhysicalUAA     = "[PHYSICAL - UAA]"
+	groupLabelVirtualLAA      = "[DOCKER/VM - LAA]"
+	defaultPathAutopsyMaxHops = 30
+	defaultWakeWaitSec        = 15
+	maxWakeWaitSec            = 60
+	jitterWarnThresholdMs     = 20.0
+	jitterSpreadWarnMs        = 50.0
 )
 
 // ExecuteHostCard assembles an L2-L7 host diagnostic card via resolver, ARP, ping, port scan, TLS, HTTP, and optional SNMP.
@@ -154,44 +159,9 @@ func ExecuteHostCard(ctx context.Context, deps Dependencies, params HostCardPara
 	}), nil
 }
 
-// ExecuteLANRadar runs ARP sweep and optional mDNS/SSDP discovery concurrently, grouping [PHYSICAL - UAA] before [DOCKER/VM - LAA].
+// ExecuteLANRadar runs ARP sweep with optional cross-VLAN TCP liveness, NetBIOS, and mDNS/SSDP discovery.
 func ExecuteLANRadar(ctx context.Context, deps Dependencies, params LANRadarParams) (*RecipeResult, error) {
-	if err := validateContext(ctx); err != nil {
-		return nil, err
-	}
-	started := time.Now()
-	var arpRes *probe.ARPSweepResult
-	var arpErr, discErr error
-	var discRes *probe.DiscoverResult
-	g, gctx := errgroup.WithContext(ctx)
-	goRun(g, func() {
-		arpRes, arpErr = probe.ExecuteARPSweep(gctx, probe.ARPSweepParams{CIDR: params.CIDR, ActiveProbe: params.ActiveARP, ResolvePTR: params.ResolvePTR}, deps.Guard, deps.dnsCfg())
-	})
-	if params.DiscoverServices {
-		goRun(g, func() {
-			discRes, discErr = probe.ExecuteMDNSSSDPDiscover(gctx, probe.DiscoverParams{Protocol: "both", TimeoutMS: 800}, deps.Guard)
-		})
-	}
-	_ = g.Wait()
-	if arpErr != nil {
-		return nil, fmt.Errorf("LAN ARP sweep failed: %w", arpErr)
-	}
-	phys, virt, rows, health := buildLANRadarRows(arpRes, discRes)
-	discWarn, status, services, notes := "", StatusOK, []probe.DiscoveredService(nil), []string(nil)
-	if discErr != nil {
-		discWarn, status, notes = discErr.Error(), StatusWARN, append(notes, "Service discovery warning: "+discErr.Error())
-	}
-	if discRes != nil {
-		services = discRes.Services
-	}
-	summary := fmt.Sprintf("LAN Radar: %d physical UAA, %d docker/VM LAA, %d service(s)", len(phys), len(virt), len(services))
-	return makeRecipeResult(&cardSpec{
-		ToolName: "lan_radar", Title: "LAN RADAR", Subtitle: "UAA Physical vs LAA Virtual", Target: firstNonEmpty(arpRes.CIDR, "local-arp"),
-		Status: status, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
-		Metrics: []ascii.MetricKV{{Label: "Physical UAA", Value: strconv.Itoa(len(phys))}, {Label: "Docker/VM LAA", Value: strconv.Itoa(len(virt))}, {Label: "Services", Value: strconv.Itoa(len(services))}},
-		Headers: []string{"Group", "IP", "MAC", "Vendor / Service"}, Rows: rows, HealthStates: health, Notes: notes,
-		RawData: LANRadarData{CIDR: arpRes.CIDR, PhysicalUAA: phys, VirtualLAA: virt, Services: services, DiscoveryWarning: discWarn},
-	}), nil
+	return executeLANRadar(ctx, deps, params)
 }
 
 // ExecutePathAutopsy diagnoses end-to-end path quality across DNS, ping, MTU/PMTUD, MTR quality, and traceroute.
@@ -204,6 +174,10 @@ func ExecutePathAutopsy(ctx context.Context, deps Dependencies, params PathAutop
 		return nil, err
 	}
 	started := time.Now()
+	maxHops := params.MaxHops
+	if maxHops <= 0 {
+		maxHops = defaultPathAutopsyMaxHops
+	}
 	data := PathAutopsyData{Target: cleanTarget, ResolvedIP: targetIP.String()}
 	var mtuErr, mtrErr, trErr error
 	g, gctx := errgroup.WithContext(ctx)
@@ -217,10 +191,10 @@ func ExecutePathAutopsy(ctx context.Context, deps Dependencies, params PathAutop
 		data.MTU, mtuErr = probe.ExecuteMTUProbe(gctx, probe.MTUProbeParams{Target: cleanTarget}, deps.Guard)
 	})
 	goRun(g, func() {
-		data.MTR, mtrErr = probe.ExecuteMTRQuality(gctx, probe.MTRParams{Target: cleanTarget, MaxHops: params.MaxHops, Cycles: params.Cycles}, deps.Guard)
+		data.MTR, mtrErr = probe.ExecuteMTRQuality(gctx, probe.MTRParams{Target: cleanTarget, MaxHops: maxHops, Cycles: params.Cycles}, deps.Guard)
 	})
 	goRun(g, func() {
-		data.Traceroute, trErr = traceroute.Execute(gctx, traceroute.TracerouteParams{Target: cleanTarget, MaxHops: intPtr(params.MaxHops)}, deps.Guard)
+		data.Traceroute, trErr = traceroute.Execute(gctx, traceroute.TracerouteParams{Target: cleanTarget, MaxHops: intPtr(maxHops)}, deps.Guard)
 	})
 	_ = g.Wait()
 
@@ -364,30 +338,6 @@ func buildHostCardSummary(data *HostCardData) ([]ascii.TableRow, []string, []flo
 		overall = StatusWARN
 	}
 	return rows, health, spark, overall, fmt.Sprintf("Host %s (%s): ping=%s, %d open port(s)", data.Target, data.ResolvedIP, pingSt, len(openPorts))
-}
-
-func buildLANRadarRows(arpRes *probe.ARPSweepResult, discRes *probe.DiscoverResult) ([]probe.ARPNeighbor, []probe.ARPNeighbor, []ascii.TableRow, []string) {
-	var phys, virt []probe.ARPNeighbor
-	var rows, virtRows []ascii.TableRow
-	var health, virtHealth []string
-	if arpRes != nil {
-		for i := range arpRes.Neighbors {
-			n := &arpRes.Neighbors[i]
-			if n.IsLAA {
-				virt, virtRows, virtHealth = append(virt, *n), append(virtRows, ascii.TableRow{Status: StatusINFO, Cells: []string{groupLabelVirtualLAA, n.IP, n.MAC, firstNonEmpty(n.Hostname, n.Vendor)}}), append(virtHealth, StatusINFO)
-			} else {
-				phys, rows, health = append(phys, *n), append(rows, ascii.TableRow{Status: StatusOK, Cells: []string{groupLabelPhysicalUAA, n.IP, n.MAC, firstNonEmpty(n.Hostname, n.Vendor)}}), append(health, StatusOK)
-			}
-		}
-	}
-	rows, health = append(rows, virtRows...), append(health, virtHealth...)
-	if discRes != nil {
-		for i := range discRes.Services {
-			s := &discRes.Services[i]
-			rows, health = append(rows, ascii.TableRow{Status: StatusINFO, Cells: []string{"[SERVICE - " + strings.ToUpper(s.Protocol) + "]", s.IP, ":" + strconv.Itoa(s.Port), firstNonEmpty(s.Name, s.ServiceType, s.Server)}}), append(health, StatusINFO)
-		}
-	}
-	return phys, virt, rows, health
 }
 
 func selectPathAutopsyHops(data *PathAutopsyData) ([]probe.MTRHop, bool) {

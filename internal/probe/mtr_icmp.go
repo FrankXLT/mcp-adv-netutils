@@ -3,6 +3,7 @@ package probe
 import (
 	"context"
 	"encoding/binary"
+	"fmt"
 	"net"
 	"os"
 	"sync"
@@ -15,6 +16,14 @@ import (
 )
 
 type (
+	icmpTransport struct {
+		conn     *icmp.PacketConn
+		p4       *ipv4.PacketConn
+		p6       *ipv6.PacketConn
+		isIPv4   bool
+		protoNum int
+		echoType icmp.Type
+	}
 	icmpProbeKey struct {
 		id, seq int
 	}
@@ -40,7 +49,8 @@ const icmpStaggerStep = 5 * time.Millisecond
 
 var icmpMTRBaseCounter atomic.Uint32
 
-func executeICMPMTR(ctx context.Context, targetIP net.IP, maxHops, cycles int, timeout time.Duration) (*MTRResult, bool) {
+func executeICMPMTR(ctx context.Context, targetIP net.IP, maxHops, cycles int, timeout time.Duration, fastFailCycle0 bool) (*MTRResult, bool) {
+	maxHops = clampMTRParam(maxHops, defaultMTRMaxHops, 1, maxMTRMaxHops)
 	tr, ok := openICMPTransport(targetIP)
 	if !ok {
 		return nil, false
@@ -73,31 +83,58 @@ func executeICMPMTR(ctx context.Context, targetIP net.IP, maxHops, cycles int, t
 			if !e.sent {
 				continue
 			}
-			accs[i].sent++
-			if !e.matched {
-				continue
-			}
-			if accs[i].ip == "" {
-				accs[i].ip = e.hopIP
-			}
-			accs[i].rttsMs = append(accs[i].rttsMs, e.rttMs)
-			if e.reached {
+			accs[i].record(cycle, e.hopIP, e.rttMs, e.matched, targetStr)
+			if e.matched && e.reached {
 				reached = true
 				activeMaxHops = min(activeMaxHops, i+1)
 			}
 		}
 		w.mu.Unlock()
-		if cycle == 0 && !reached {
+		if cycle == 0 && !reached && fastFailCycle0 {
 			break
 		}
 	}
 
-	hops := make([]MTRHop, activeMaxHops)
-	for i := range activeMaxHops {
-		hops[i] = computeMTRHopStats(i+1, accs[i].sent, accs[i].ip, accs[i].rttsMs)
-	}
-	hops = trimTrailingSilentHops(hops, reached, targetStr)
+	hops := trimTrailingSilentHops(buildMTRHopsFromAccs(accs, activeMaxHops), reached, targetStr)
 	return &MTRResult{ProbeMode: "icmp", Cycles: executedCycles, Reached: reached, Hops: hops}, true
+}
+
+func openICMPTransport(targetIP net.IP) (*icmpTransport, bool) {
+	isIPv4 := targetIP.To4() != nil
+	network, listenAddr, protoNum := "ip4:icmp", "0.0.0.0", mtrICMPProtoV4
+	var echoType icmp.Type = ipv4.ICMPTypeEcho
+	if !isIPv4 {
+		network, listenAddr, protoNum = "ip6:ipv6-icmp", "::", mtrICMPProtoV6
+		echoType = ipv6.ICMPTypeEchoRequest
+	}
+	conn, err := icmp.ListenPacket(network, listenAddr)
+	if err != nil {
+		return nil, false
+	}
+	tr := &icmpTransport{conn: conn, isIPv4: isIPv4, protoNum: protoNum, echoType: echoType}
+	if isIPv4 {
+		tr.p4 = conn.IPv4PacketConn()
+	} else {
+		tr.p6 = conn.IPv6PacketConn()
+	}
+	if (isIPv4 && tr.p4 == nil) || (!isIPv4 && tr.p6 == nil) {
+		_ = conn.Close()
+		return nil, false
+	}
+	return tr, true
+}
+
+func (t *icmpTransport) setHopLimit(ttl int) error {
+	if t.isIPv4 {
+		if err := t.p4.SetTTL(ttl); err != nil {
+			return fmt.Errorf("set TTL %d failed: %w", ttl, err)
+		}
+		return nil
+	}
+	if err := t.p6.SetHopLimit(ttl); err != nil {
+		return fmt.Errorf("set hop limit %d failed: %w", ttl, err)
+	}
+	return nil
 }
 
 func icmpMTRProbeIDSeq(baseID, cycle, hop int) (int, int) {

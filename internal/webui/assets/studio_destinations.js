@@ -43,10 +43,11 @@
   }
 
   function renderPinnedBar() {
-    const listEl = $("pinnedList");
+    const listEl = $("pinnedList"), card = $("pinnedBarCard");
     if (!listEl) return;
     const pinned = state.items.filter((d) => Boolean(d.pinned));
-    if (!pinned.length) return listEl.replaceChildren(el("span", "card-meta", "Pin any saved destination below for 1-click checks."));
+    if (card) card.setAttribute("data-pinned-count", String(pinned.length));
+    if (!pinned.length) return listEl.replaceChildren();
     const frag = document.createDocumentFragment();
     pinned.forEach((d) => frag.appendChild(makeChip(d.name, "data-dest-id", d.id, d.target + " · " + state.deps.getCheckLabel(d.default_check))));
     listEl.replaceChildren(frag);
@@ -113,37 +114,23 @@
     const frag = document.createDocumentFragment();
     for (let i = 0; i < state.sweepResults.length; i += 1) {
       const r = state.sweepResults[i], out = r.outcome || {}, st = r.error ? "FAIL" : String(out.status || "OK").toUpperCase();
-      if (st === "FAIL" || st === "ERROR") failCount += 1;
-      else if (st === "WARN" || st === "WARNING") warnCount += 1;
+      let dotState = "ok";
+      if (st === "FAIL" || st === "ERROR") { failCount += 1; dotState = "fault"; }
+      else if (st === "WARN" || st === "WARNING") { warnCount += 1; dotState = "warn"; }
       else okCount += 1;
       const dur = out.duration_ms ? " · " + out.duration_ms + " ms" : "";
-      frag.appendChild(makeChip("[" + st + "] " + (r.destination ? r.destination.name : "Target") + dur, "data-sweep-index", String(i)));
+      const chip = makeChip("", "data-sweep-index", String(i));
+      const dot = el("span", "quiet-status-dot", st);
+      dot.setAttribute("data-state", dotState);
+      chip.append(dot, " · " + (r.destination ? r.destination.name : "Target") + dur);
+      frag.appendChild(chip);
     }
     strip.replaceChildren(el("strong", "", "Pinned Sweep: " + okCount + " OK, " + warnCount + " Warning, " + failCount + " Failed —"), frag);
     strip.hidden = false;
   }
 
-  function renderQuickSavedList() {
-    const listEl = $("quickSavedList"), emptyEl = $("quickSavedEmpty"), countEl = $("quickSavedCount");
-    if (!listEl) return;
-    const items = state.items;
-    if (countEl) countEl.textContent = items.length + " saved";
-    if (emptyEl) emptyEl.hidden = items.length > 0;
-    listEl.hidden = items.length === 0;
-    if (!items.length) return listEl.replaceChildren();
-    const frag = document.createDocumentFragment();
-    for (let i = 0; i < items.length; i += 1) {
-      const d = items[i], row = el("li", "quick-saved-row"), info = el("div", "quick-saved-info");
-      info.append(el("span", "quick-saved-name", d.name), el("span", "quick-saved-meta", d.target + " · " + state.deps.getCheckLabel(d.default_check)));
-      const acts = el("div", "quick-saved-actions");
-      acts.append(makeActionBtn("Run", "va-btn va-btn-xs va-btn-secondary", "run", d.id), makeActionBtn("Edit", "va-btn va-btn-xs va-btn-ghost", "edit", d.id));
-      row.append(info, acts); frag.appendChild(row);
-    }
-    listEl.replaceChildren(frag);
-  }
-
   function renderAll() {
-    renderPinnedBar(); renderWakeChips(); renderQuickSavedList(); renderDestinationsTable();
+    renderPinnedBar(); renderWakeChips(); renderDestinationsTable();
     if (state.deps && state.deps.onDestinationsChanged) state.deps.onDestinationsChanged(state.items);
   }
 
@@ -415,8 +402,8 @@
     on("topAddDestBtn", "click", () => openEditor({}, { returnToManager: false }));
     ["addDestinationBtn", "emptyAddDestBtn"].forEach((id) => on(id, "click", () => openEditor({}, { returnToManager: true })));
     on("enableMonitoringBtn", "click", () => openEditor({ monitor_enabled: true }, { returnToManager: false }));
-    ["quickSavedManageBtn", "pinnedManageBtn"].forEach((id) => on(id, "click", openManager));
-    ["quickSavedList", "savedDestBody"].forEach((id) => on(id, "click", handleTableAction));
+    on("pinnedManageBtn", "click", openManager);
+    on("savedDestBody", "click", handleTableAction);
     on("destForm", "submit", handleDestFormSubmit);
     on("savedDestsCloseBtn", "click", () => closeDialog($("savedDestsDialog"), "close"));
     on("destCancelBtn", "click", () => finishEditor("cancel"));
@@ -431,14 +418,29 @@
     if (dlg) dlg.addEventListener("close", resetEditorState);
   }
 
+  function setMode(mode) {
+    state.mode = mode;
+    if (mode === "locked") {
+      const dlg = $("savedDestsDialog");
+      if (dlg && (dlg.open || (typeof dlg.hasAttribute === "function" && dlg.hasAttribute("open")))) closeDialog(dlg, "locked");
+      state.sweepResults = [];
+      if ($("pinnedSweepSummary")) { $("pinnedSweepSummary").replaceChildren(); $("pinnedSweepSummary").hidden = true; }
+      setDestinations([]);
+    }
+  }
+
   function init(deps) {
     state.deps = deps;
     populateCheckSelect();
     bindEvents();
   }
 
-  globalScope.NetutilsDestinations = {
-    init, setMode: (mode) => { state.mode = mode; }, setDestinations,
-    getDestinations: () => state.items.slice(), openManager, openEditor, renderAll, refresh
+  const apiObj = {
+    init, setMode, setDestinations,
+    getDestinations: () => state.items.slice(), openManager, openEditor,
+    openAddModal: (prefill) => openEditor(prefill, { returnToManager: false }),
+    renderAll, refresh
   };
+  globalScope.NetutilsDestinations = apiObj;
+  globalScope.NetUtilsDestinations = apiObj;
 })(typeof window !== "undefined" ? window : globalThis);

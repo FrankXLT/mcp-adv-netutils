@@ -41,11 +41,11 @@ type NetUtilsConfig struct {
 
 const (
 	serverTitle    = "Advanced Network Utilities"
-	defaultVersion = "2.1.0"
+	defaultVersion = "2.2.0"
 	defaultStyle   = "default"
 )
 
-// SetupTools creates and configures the MCP server with all 33 network utility tools.
+// SetupTools creates and configures the MCP server with all 35 network utility tools.
 func SetupTools(config *NetUtilsConfig) (*mcpserver.MCPServer, error) {
 	s, _, err := SetupServerWithDispatcher(config)
 	if err != nil {

@@ -6,11 +6,11 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#FFFFFF" />
   <title>Advanced Network Utilities — Overview</title>
-  <meta name="description" content="Check why a server, website, tunnel, or LAN device is down; pin Saved Destinations and run Scan Pinned; explore interactive Apache ECharts in Network Studio (/web); monitor every 5 minutes; wake LAN hardware; and expose 33 MCP tools." />
+  <meta name="description" content="Check why a server, website, tunnel, or LAN device is down; pin Saved Destinations and run Scan Pinned; explore the 17-tool Left Rail, Joined 40px Command Bar, aligned tables with 1:1 inline row timing whiskers, 32×8 tonal Micro-LED strip, horizontal vector path schematic, and Ping packet waveform ECharts in Operator Studio (/web); monitor every 5 minutes; wake LAN hardware; and expose 35 MCP tools." />
   <link rel="canonical" href="https://projects.oaworkbench.org/mcp-adv-netutils/" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Advanced Network Utilities (mcp-adv-netutils)" />
-  <meta property="og:description" content="Fast outage checks, Saved Destinations &amp; Scan Pinned, interactive ECharts in Network Studio (/web), quiet 5-minute monitoring, LAN hardware wake, and 33 MCP tools." />
+  <meta property="og:description" content="Fast outage checks, 30-hop ECMP tracing, DNS AUTO sweeps, Saved Destinations &amp; Scan Pinned, 17-tool Operator Studio (/web) with ECharts, quiet 5-minute monitoring, LAN hardware wake, and 35 MCP tools." />
   <meta property="og:url" content="https://projects.oaworkbench.org/mcp-adv-netutils/" />
   <meta property="og:image" content="https://projects.oaworkbench.org/mcp-adv-netutils/assets/social-preview.png" />
   <meta property="og:image:width" content="1280" />
@@ -21,8 +21,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&amp;display=swap" rel="stylesheet" referrerpolicy="no-referrer" />
-  <link rel="stylesheet" href="./assets/oaw_topbar.css?v=2.1.0" />
-  <link rel="stylesheet" href="./assets/site.css?v=2.1.0" />
+  <link rel="stylesheet" href="./assets/oaw_topbar.css?v=2.2.0" />
+  <link rel="stylesheet" href="./assets/site.css?v=2.2.0" />
 </head>
 <body>
   <a class="oaw-skip-link" href="#mainContent">Skip to content</a>
@@ -226,12 +226,12 @@
       <section class="portal-hero" aria-labelledby="heroTitle">
         <p class="portal-hero-kicker">OPEN AGENTIC WORKBENCH &middot; NETWORK CHECKS, MONITORING &amp; MCP</p>
         <h1 id="heroTitle" class="portal-hero-title">Advanced Network Utilities</h1>
-        <p class="portal-hero-subtitle">Quickly check why a server, website, VPN tunnel, or LAN device is down. Pin your favorite <strong>Saved Destinations</strong> and run <strong>Scan Pinned</strong>, explore interactive Apache ECharts path whiskers, HTTP/TLS timing waterfalls, DNS comparisons, and <code>24h/7d/30d</code> uptime timelines in <strong>Network Studio (<code>/web</code>)</strong>, run quiet 5-minute monitoring, wake sleeping LAN hardware, and expose <strong>33 tools</strong> over MCP.</p>
+        <p class="portal-hero-subtitle">Quickly check why a server, website, VPN tunnel, or LAN device is down. Pin your favorite <strong>Saved Destinations</strong> and run <strong>Scan Pinned</strong>, explore the 17-item Left Tool Rail, <strong>Joined 40px Command Bar</strong>, aligned tables with <strong>1:1 inline row timing whiskers</strong>, <strong>32&times;8 tonal Micro-LED strip</strong>, horizontal vector path schematic, and <strong>Ping packet waveform ECharts</strong> in <strong>Operator Studio (<code>/web</code>)</strong>, run quiet 5-minute monitoring, wake sleeping LAN hardware, and expose <strong>35 tools</strong> over MCP.</p>
         <div class="hero-cmd-strip" role="group" aria-label="Quickstart launch modes">
-          <button type="button" class="hero-cmd-pill is-selected" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio" data-quickstart-caption="Runs all 33 network check, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required." aria-pressed="true">
+          <button type="button" class="hero-cmd-pill is-selected" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio" data-quickstart-caption="Runs all 35 network check, utility, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required." aria-pressed="true">
             <span class="cmd-caret" aria-hidden="true">&gt;</span> mcp-adv-netutils --stdio<span class="cmd-cursor" aria-hidden="true">_</span>
           </button>
-          <button type="button" class="hero-cmd-pill" data-quickstart-mode="http" data-quickstart-cmd="./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data" data-quickstart-caption="Starts Network Studio (/web), Saved Destinations, 30-day history, 5-minute monitoring, and remote/LAN MCP doorways." aria-pressed="false">
+          <button type="button" class="hero-cmd-pill" data-quickstart-mode="http" data-quickstart-cmd="./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data" data-quickstart-caption="Starts Operator Studio (/web), Saved Destinations, 30-day history, 5-minute monitoring, and remote/LAN MCP doorways." aria-pressed="false">
             <span class="cmd-caret" aria-hidden="true">&gt;</span> mcp-adv-netutils --http<span class="cmd-cursor" aria-hidden="true">_</span>
           </button>
         </div>
@@ -256,15 +256,15 @@
               <div class="step-icon-tile" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2.5 12.5h11M4.5 9.5 7 6.5l2.2 2 3.3-4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
               </div>
-              <h2 class="how-step-title">2 &mdash; Interactive Charts in <code>/web</code></h2>
-              <p class="how-step-desc">Inspect Apache ECharts path whiskers, HTTP/TLS timing waterfalls, and DNS comparisons, or flip between charts, tables, and one-click TSV/Markdown copy.</p>
+              <h2 class="how-step-title">2 &mdash; Operator Studio (<code>/web</code>)</h2>
+              <p class="how-step-desc">Navigate 17 views from the Left Tool Rail, run targets from the <strong>Joined 40px Command Bar</strong>, inspect <strong>1:1 inline row timing whiskers</strong> and the <strong>Row Detail Inspector</strong>, and explore Ping packet waveform ECharts &amp; horizontal vector path schematics.</p>
             </div>
             <div class="how-step-item">
               <div class="step-icon-tile" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.5" /><path d="M8 4.5v3.5l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
               </div>
               <h2 class="how-step-title">3 &mdash; Quiet 5-Minute Monitoring</h2>
-              <p class="how-step-desc">Runs unattended checks every 5 minutes, alerts only after 2 consecutive failed checks, tracks <code>24h/7d/30d</code> uptime, and exposes 33 MCP tools.</p>
+              <p class="how-step-desc">Runs unattended checks every 5 minutes, alerts only after 2 consecutive failed checks, tracks <code>24h/7d/30d</code> uptime, and exposes 35 MCP tools.</p>
             </div>
           </div>
 
@@ -272,9 +272,9 @@
             <div class="quickstart-box-top">
               <span class="quickstart-kicker">Quickstart Switcher</span>
               <div class="quickstart-toggle" role="group" aria-label="Deployment quickstart mode">
-                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio" data-quickstart-caption="Runs all 33 network check, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required." aria-pressed="true">--stdio (Docker)</button>
-                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="http" data-quickstart-cmd="./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data" data-quickstart-caption="Starts Network Studio (/web), Saved Destinations, 30-day history, 5-minute monitoring, and remote/LAN MCP doorways." aria-pressed="false">--http (Binary)</button>
-                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="compose" data-quickstart-cmd="docker compose up -d" data-quickstart-caption="Launches the single compact container with persistent /data history, 5-minute monitoring, and Network Studio (/web)." aria-pressed="false">Docker Compose</button>
+                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio" data-quickstart-caption="Runs all 35 network check, utility, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required." aria-pressed="true">--stdio (Docker)</button>
+                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="http" data-quickstart-cmd="./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data" data-quickstart-caption="Starts Operator Studio (/web), Saved Destinations, 30-day history, 5-minute monitoring, and remote/LAN MCP doorways." aria-pressed="false">--http (Binary)</button>
+                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="compose" data-quickstart-cmd="docker compose up -d" data-quickstart-caption="Launches the single compact container with persistent /data history, 5-minute monitoring, and Operator Studio (/web)." aria-pressed="false">Docker Compose</button>
               </div>
             </div>
             <div class="copy-box">
@@ -289,7 +289,7 @@
               <pre tabindex="0"><code id="quickstart-cmd">docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio</code></pre>
             </div>
             <div class="quickstart-box-bottom">
-              <p id="quickstartCaption" class="quickstart-caption">Runs all 33 network check, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required.</p>
+              <p id="quickstartCaption" class="quickstart-caption">Runs all 35 network check, utility, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required.</p>
               <div class="quickstart-box-links">
                 <a href="./demo/">Launch Interactive Demo</a>
                 <a href="./docs/#doc-quickstart">Transports &amp; Setup</a>
@@ -311,22 +311,22 @@
             <div class="step-icon-tile" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.5" /><path d="M8 5v3M8 8l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
             </div>
-            <h3 class="card-title">Pinpoint Where Connections Break</h3>
-            <p class="card-body">Test local router, VPN tunnel, ISP path, packet-size ceiling, open ports, TLS certificates, and split-horizon DNS side by side so you know whether the fault is local, upstream, or in DNS.</p>
+            <h3 class="card-title">30-Hop ECMP &amp; DNS <code>AUTO</code> Triage</h3>
+            <p class="card-body">Trace up to 30 hops with ECMP multi-path tracking and selectable <code>auto|udp|icmp|tcp</code> probes, sweep all DNS record types in parallel with <code>AUTO</code>, check TLS chains, and test MTU ceilings.</p>
           </article>
           <article class="feature-card">
             <div class="step-icon-tile" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="3" width="11" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5" /><path d="M5 6.5h6M5 9.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
             </div>
-            <h3 class="card-title">Saved Destinations &amp; Scan Pinned</h3>
-            <p class="card-body">Bookmark your core gateway, NAS, websites, and VPN peers with a default check and optional Wake MAC, pin favorites to the top bar, sweep all pinned targets with <strong>Scan Pinned</strong>, or toggle 5-minute monitoring.</p>
+            <h3 class="card-title">Host Info, IP Calculator &amp; Saved Targets</h3>
+            <p class="card-body">Inspect host adapters and the <strong>32&times;8 tonal Micro-LED strip</strong> in <strong>Info</strong>, slice CIDRs visually in the <strong>IP Calculator</strong>, and sweep pinned <strong>Saved Destinations</strong> with <strong>Scan Pinned</strong>.</p>
           </article>
           <article class="feature-card">
             <div class="step-icon-tile" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="9" rx="1.5" stroke="currentColor" stroke-width="1.5" /><path d="M5.5 14h5M8 12v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
             </div>
-            <h3 class="card-title">Network Studio (<code>/web</code>) &amp; ECharts</h3>
-            <p class="card-body">Explore interactive Apache ECharts path whiskers, HTTP/TLS timing waterfalls, DNS comparisons, and <code>24h/7d/30d</code> uptime timelines across 4 themes, switch between Chart and Table views, and copy summaries or TSV data.</p>
+            <h3 class="card-title">Operator Studio (<code>/web</code>) &amp; ECharts</h3>
+            <p class="card-body">Use the 17-item Left Tool Rail, <strong>Joined 40px Command Bar</strong>, aligned tables with <strong>1:1 inline row timing whiskers</strong>, <strong>Ping packet waveform ECharts</strong>, <strong>Row Detail Inspector</strong> pivots, Topbar <code>DEMO</code> badge popover, and <strong>Sticky Telemetry Footer</strong> across 4 themes with Markdown/TSV copy.</p>
           </article>
           <article class="feature-card">
             <div class="step-icon-tile" aria-hidden="true">
@@ -339,15 +339,15 @@
             <div class="step-icon-tile" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2 13 4v4c0 3.2-2.1 5.3-5 6-2.9-.7-5-2.8-5-6V4l5-2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /><path d="M6 8l1.5 1.5L10.5 6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </div>
-            <h3 class="card-title">Inspect &amp; Wake LAN Hardware</h3>
-            <p class="card-body">Scan your local network to group real hardware (with manufacturer names) separately from containers and VMs, compare against a saved baseline, check switch ports, and wake sleeping servers with Wake-on-LAN.</p>
+            <h3 class="card-title">Fused LAN Radar &amp; Wake-on-LAN</h3>
+            <p class="card-body">Fuse ARP, mDNS, UPnP XML, NetBIOS names, and cross-VLAN TCP liveness with persistent <code>first_seen</code>/<code>last_seen</code> tracking, separate hardware from containers, and wake physical hosts.</p>
           </article>
           <article class="feature-card">
             <div class="step-icon-tile" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3.5 4h9M3.5 8h6M3.5 12h7.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
             </div>
-            <h3 class="card-title">33 MCP Tools Over Two Doorways</h3>
-            <p class="card-body">Expose all 33 tools cleanly to AI assistants locally via <code>--stdio</code>, on your private network at <code>/lan/{LAN_MCP_TOKEN}/mcp</code> (and <code>/sse</code>), or remotely at <code>/{PATH_SECRET}/mcp</code> behind a 30-minute operator passphrase lock.</p>
+            <h3 class="card-title">35 MCP Tools Over Two Doorways</h3>
+            <p class="card-body">Expose all 35 tools cleanly to AI assistants locally via <code>--stdio</code>, on your private network at <code>/lan/{LAN_MCP_TOKEN}/mcp</code> (and <code>/sse</code>), or remotely at <code>/{PATH_SECRET}/mcp</code> behind a 30-minute operator passphrase lock.</p>
           </article>
         </div>
       </section>
@@ -356,7 +356,7 @@
         <div class="section-header">
           <span class="section-kicker">Browser Charts &amp; Chat Cards</span>
           <h2 id="readoutTitle" class="section-title">Interactive visuals in <code>/web</code>, clean terminal cards over MCP</h2>
-          <p class="section-lead">In a browser, <strong>Network Studio (<code>/web</code>)</strong> renders interactive Apache ECharts graphs and structured tables. When an AI assistant or terminal calls any of the 33 tools, responses automatically fit phones, chat panes, or wide screens.</p>
+          <p class="section-lead">In a browser, <strong>Operator Studio (<code>/web</code>)</strong> renders interactive Ping packet waveform ECharts, horizontal vector path schematics, and aligned tables with 1:1 inline row timing whiskers. When an AI assistant or terminal calls any of the 35 tools, responses automatically fit phones, chat panes, or wide screens.</p>
         </div>
         <div class="ascii-grid">
           <article class="ascii-card">
@@ -462,6 +462,6 @@ VERDICT: Path healthy; WAN delta +8.45 ms (within 25 ms target) · 30d</pre>
     </div>
   </footer>
 
-  <script defer src="./assets/site.js?v=2.1.0"></script>
+  <script defer src="./assets/site.js?v=2.2.0"></script>
 </body>
 </html>

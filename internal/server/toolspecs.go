@@ -8,12 +8,12 @@ import (
 )
 
 func getDNSRecordTypes() []string {
-	recordTypes := make([]string, 0, len(dns.StringToType))
+	recordTypes := make([]string, 0, len(dns.StringToType)+1)
 	for recordType := range dns.StringToType {
 		recordTypes = append(recordTypes, recordType)
 	}
 	slices.Sort(recordTypes)
-	return recordTypes
+	return append([]string{"AUTO"}, recordTypes...)
 }
 
 func newTool(name, description string, opts ...mcp.ToolOption) mcp.Tool {
@@ -32,7 +32,7 @@ func newDNSQueryTool(name, description string, recordTypes []string) mcp.Tool {
 	return newTool(name, description,
 		mcp.WithString("domain", mcp.Required(), mcp.Description("The domain name to query (e.g., example.com)")),
 		mcp.WithString("record_type",
-			mcp.Description("The type of DNS record to query (supports all standard DNS record types); defaults to A"),
+			mcp.Description("The type of DNS record to query (supports AUTO for parallel multi-record sweep plus all standard DNS record types); defaults to A"),
 			mcp.Enum(recordTypes...),
 			mcp.DefaultString("A"),
 		),
@@ -41,7 +41,7 @@ func newDNSQueryTool(name, description string, recordTypes []string) mcp.Tool {
 
 func buildAllToolSpecs() []mcp.Tool {
 	dnsRecordTypes := getDNSRecordTypes()
-	specs := make([]mcp.Tool, 0, 33)
+	specs := make([]mcp.Tool, 0, 35)
 	specs = append(specs, buildCoreNameAndInfoTools(dnsRecordTypes)...)
 	specs = append(specs, buildCoreConnectivityTools()...)
 	specs = append(specs, buildActiveProbeTools()...)
@@ -73,6 +73,12 @@ func buildCoreNameAndInfoTools(recordTypes []string) []mcp.Tool {
 			mcp.WithString("ips", mcp.Required(), mcp.Description("Comma-separated list of IP addresses to resolve (e.g. '192.168.1.1, 192.168.1.105')")),
 			mcp.WithNumber("timeout_ms", mcp.Description("Timeout per lookup in milliseconds; defaults to 3000"), mcp.DefaultNumber(3000)),
 		),
+		newTool("ip_subnet_calc", "Inspect IPv4/IPv6 CIDR subnets, split subnets by prefix or count, and summarize CIDRs into supernets",
+			mcp.WithString("cidr", mcp.Description("Optional IPv4/IPv6 CIDR or IP address to inspect or split (e.g. 192.168.1.0/24)")),
+			mcp.WithNumber("split_prefix", mcp.Description("Target prefix length to split the CIDR into equal child subnets")),
+			mcp.WithNumber("subnets_count", mcp.Description("Number of equal child subnets to split the CIDR into")),
+			mcp.WithArray("supernet_cidrs", mcp.WithStringItems(), mcp.Description("List of CIDRs to summarize into a covering supernet")),
+		),
 	}
 }
 
@@ -100,8 +106,9 @@ func buildCoreConnectivityTools() []mcp.Tool {
 		),
 		newTool("traceroute", "Execute hop-by-hop route tracing to isolate intermediate gateways, network latency, and packet loss",
 			mcp.WithString("target", mcp.Required(), mcp.Description("Destination IPv4, IPv6, or hostname (e.g. 1.1.1.1 or example.com)")),
-			mcp.WithNumber("max_hops", mcp.Description("Maximum number of hops (TTL ceiling, 1-30); defaults to 15"), mcp.DefaultNumber(15)),
+			mcp.WithNumber("max_hops", mcp.Description("Maximum number of hops (TTL ceiling, 1-30); defaults to 30"), mcp.DefaultNumber(30)),
 			mcp.WithNumber("timeout_seconds", mcp.Description("Probe timeout per hop in seconds; defaults to 2"), mcp.DefaultNumber(2)),
+			mcp.WithString("protocol", mcp.Description("Probe protocol (auto, udp, icmp, or tcp); defaults to auto"), mcp.Enum("auto", "udp", "icmp", "tcp"), mcp.DefaultString("auto")),
 		),
 		newTool("tcp_port_scan", "Perform fast Layer 4 TCP connect handshakes on target ports to verify active service listeners",
 			mcp.WithString("target", mcp.Required(), mcp.Description("The target hostname or IP address (e.g. 192.168.1.1 or example.com)")),
@@ -118,6 +125,11 @@ func buildCoreConnectivityTools() []mcp.Tool {
 
 func buildActiveProbeTools() []mcp.Tool {
 	return []mcp.Tool{
+		newTool("network_info", "Inspect local host interfaces, default gateway, DNS servers, optional WAN egress IP, and quick local probes",
+			mcp.WithBoolean("include_wan", mcp.Description("Include WAN public IP lookup; defaults to true")),
+			mcp.WithString("subnet_cidr", mcp.Description("Optional LAN CIDR override for local subnet context")),
+			mcp.WithBoolean("run_quick_probes", mcp.Description("Run quick gateway/DNS reachability probes; defaults to true")),
+		),
 		newTool("arp_neighbor_sweep", "Inspect OS neighbor/ARP table and optionally execute bounded active ARP sweeps on a LAN CIDR",
 			mcp.WithString("cidr", mcp.Description("Target LAN IPv4 CIDR to sweep (e.g. 192.168.1.0/24)")),
 			mcp.WithString("interface", mcp.Description("Optional network interface name (e.g. eth0)")),
@@ -133,9 +145,10 @@ func buildActiveProbeTools() []mcp.Tool {
 		),
 		newTool("mtr_path_quality", "Run multi-cycle MTR path quality measurements to quantify per-hop packet loss and jitter",
 			mcp.WithString("target", mcp.Required(), mcp.Description("Target hostname or IP address")),
-			mcp.WithNumber("max_hops", mcp.Description("Maximum number of hops")),
+			mcp.WithNumber("max_hops", mcp.Description("Maximum number of hops; defaults to 30"), mcp.DefaultNumber(30)),
 			mcp.WithNumber("cycles", mcp.Description("Number of probe cycles per hop")),
 			mcp.WithNumber("timeout_ms", mcp.Description("Probe timeout per hop in milliseconds")),
+			mcp.WithString("protocol", mcp.Description("Probe protocol (auto, udp, icmp, or tcp); defaults to auto"), mcp.Enum("auto", "udp", "icmp", "tcp"), mcp.DefaultString("auto")),
 		),
 		newTool("mdns_ssdp_discover", "Discover local mDNS/Bonjour and SSDP/UPnP services advertised on the LAN",
 			mcp.WithString("protocol", mcp.Description("Discovery protocol (both, mdns, or ssdp); defaults to both"), mcp.Enum("both", "mdns", "ssdp"), mcp.DefaultString("both")),
@@ -203,10 +216,12 @@ func buildStackRecipeTools() []mcp.Tool {
 			mcp.WithBoolean("active_arp", mcp.Description("Send bounded active ARP requests")),
 			mcp.WithBoolean("resolve_ptr", mcp.Description("Resolve PTR hostnames for discovered IPs")),
 			mcp.WithBoolean("discover_services", mcp.Description("Include mDNS/SSDP service discovery")),
+			mcp.WithBoolean("tcp_probe", mcp.Description("Run cross-VLAN TCP open/RST liveness probing on CIDR")),
+			mcp.WithBoolean("netbios", mcp.Description("Query UDP 137 NetBIOS names for discovered hosts")),
 		),
 		newTool("recipe_path_autopsy", "Run end-to-end path diagnosis combining DNS, ping, path MTU discovery, MTR quality, and traceroute",
 			mcp.WithString("target", mcp.Required(), mcp.Description("Target hostname or IP address")),
-			mcp.WithNumber("max_hops", mcp.Description("Maximum hop count")),
+			mcp.WithNumber("max_hops", mcp.Description("Maximum hop count; defaults to 30"), mcp.DefaultNumber(30)),
 			mcp.WithNumber("cycles", mcp.Description("MTR probe cycles")),
 		),
 		newTool("recipe_wake_verify", "Send a Wake-on-LAN Magic Packet and poll target readiness via ping and TCP ports",

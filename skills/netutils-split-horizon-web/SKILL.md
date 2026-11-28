@@ -1,18 +1,19 @@
 ---
 name: netutils-split-horizon-web
-description: Diagnose split-horizon DNS, internal vs external HTTP/TLS endpoints, host cards, Thirty-Minute Passphrase Deadbolt (unlock_netutils/lock_netutils), and /web Studio workflows.
+description: Diagnose split-horizon DNS (including AUTO parallel multi-record sweeps with ParsedSOA and RecordTimings), internal vs external HTTP/TLS endpoints, host cards, Thirty-Minute Passphrase Deadbolt (unlock_netutils/lock_netutils), and redesigned /web Operator Studio workflows.
 ---
 
 # `netutils-split-horizon-web`
 
-Operational playbook for verifying split-horizon DNS resolution, comparing internal vs edge HTTP/TLS paths, inspecting host cards, and operating deadbolt-gated diagnostics and `/web` Studio.
+Operational playbook for verifying split-horizon DNS resolution, comparing internal vs edge HTTP/TLS paths, inspecting host cards, and operating deadbolt-gated diagnostics and the `/web` Operator Studio.
 
 ## Core Tools
 
 | Tool | Purpose |
 | :--- | :--- |
 | `recipe_diff_dns` | Compares local OS/LAN DNS resolution against external DoH resolvers |
-| `split_dns_audit` | Audits record parity (`A`/`AAAA`/`CNAME`), TTLs, and split-horizon drift |
+| `split_dns_audit` | Audits record parity (`AUTO` across `A\|AAAA\|CNAME\|MX\|NS\|TXT\|SOA`), `ParsedSOA`, `RecordTimings`, and split-horizon drift |
+| `local_dns_query` / `remote_dns_query` | Queries local resolvers or DoH with `AUTO` parallel multi-record sweep, `ParsedSOA`, `RawText`, and `RecordTimings` |
 | `recipe_diff_http` | Compares internal/direct HTTP path vs external/reverse-proxy edge path |
 | `tls_certificate_check` | Inspects TLS leaf + intermediate chain, expiry countdown, SANs, and issuer |
 | `http_ping` | Measures granular latency breakdown (`dns`, `conn`, `tls`, `ttfb`, `total`) |
@@ -22,12 +23,12 @@ Operational playbook for verifying split-horizon DNS resolution, comparing inter
 
 ## Split-Horizon DNS & Web Triage Workflow
 
-### 1. DNS Parity (`recipe_diff_dns` & `split_dns_audit`)
+### 1. DNS Parity & `AUTO` Parallel Sweep (`recipe_diff_dns`, `split_dns_audit`, `local_dns_query`, `remote_dns_query`)
 - Run `recipe_diff_dns` when a hostname works on LAN but fails externally (or routes via hairpin NAT instead of local RFC1918 IP).
 - Expected split-horizon result:
   - **Local resolver**: Private LAN / reverse-proxy IP (RFC1918) with clean PTR alignment.
   - **External DoH**: Public WAN / edge IP.
-- Run `split_dns_audit` across critical service FQDNs to catch stale internal overrides, unexpected `NXDOMAIN`, or missing `AAAA` records causing Happy Eyeballs stalls.
+- Pass record type `AUTO` (in `v2.2.0`) to execute a parallel multi-record sweep across **`A | AAAA | CNAME | MX | NS | TXT | SOA`**, inspecting structured **`ParsedSOA`**, raw zone output (`RawText`), and per-record **`RecordTimings`** to catch stale internal overrides, unexpected `NXDOMAIN`, or missing `AAAA` records causing Happy Eyeballs stalls.
 
 ### 2. HTTP & TLS Comparison (`recipe_diff_http`, `http_ping`, `tls_certificate_check`)
 - Run `recipe_diff_http` to compare direct LAN backend behavior vs public HTTPS ingress:
@@ -46,8 +47,8 @@ Sensitive or active-mutation operations (e.g., deadbolt-gated scans, watchlist e
 2. **Window & Locked Behavior**: Once verified, the deadbolt stays open for **30 minutes** (`TTL = 30m`, sliding window) before automatically re-locking. While locked, `/web` displays the lock gate (with 1-tap access to `?demo=1` offline fixtures) and optional redacted aggregate cron status.
 3. **Manual Lock**: Call `lock_netutils` immediately after completing sensitive operations—never leave the deadbolt open unnecessarily.
 
-## `/web` Network Studio Usage (Apache ECharts SVG)
+## `/web` Operator Studio Usage (v2.2.0 Workbench & Apache ECharts SVG)
 
-- `/web` serves the built-in 4-theme Quiet UI **Network Studio** (`Pure White`, `Warm Paper`, `Dark`, `Dark Paper`) with **Apache ECharts SVG** visualizations for path latency whiskers, HTTP timing waterfalls, DNS resolver comparisons, and `24h`/`7d`/`30d` uptime timelines.
-- **Interactive Inspection & Export**: Switch between **Chart** and **Table** views, export results via **Copy Summary** or **Copy Data** (TSV), pin targets to the **Pinned Destinations** bar (**Scan Pinned**), and open any 30-day entry in the **Past Run Drawer** to **Run Again & Compare** side-by-side.
-- **CSRF & DNS-Rebinding Protection**: All `/web/api/*` endpoints enforce strict `Origin` and `Host` header validation. Access `/web` using the configured LAN/server hostname rather than mismatched or proxied `Host` headers.
+- `/web` serves the built-in 4-theme Quiet UI **Operator Studio** (`Pure White`, `Warm Paper`, `Dark`, `Dark Paper`) structured around a **17-item Left Tool Rail**, **Compound Command Bar**, **`List | Chart | Split`** workbench view toggle, **Sticky Bottom Telemetry Footer**, **`Info` 256-dot Subnet Occupancy Grid**, and **`IP Calculator` visual split bar**.
+- **Apache ECharts SVG & Row Detail Inspector**: Inspect interactive path latency whiskers, HTTP timing waterfalls, DNS `AUTO` comparisons, and `24h`/`7d`/`30d` uptime timelines, click any row to open the **Row Detail Inspector** for 1-click diagnostic pivots, export results via **Copy Summary** or **Copy Data** (TSV), pin targets to the **Pinned Destinations** bar (**Scan Pinned**), and open any 30-day entry in the **Past Run Drawer** to **Run Again & Compare** side-by-side.
+- **CSRF & DNS-Rebinding Protection**: All `/web/api/*` endpoints enforce strict `Origin` and `Host` header validation. Access `/web` using the configured server hostname rather than mismatched or proxied `Host` headers.

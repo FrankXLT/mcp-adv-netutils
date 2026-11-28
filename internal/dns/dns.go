@@ -43,23 +43,28 @@ type DNSQuestion struct {
 
 // DNSAnswer represents an answer record in a DNS response.
 type DNSAnswer struct {
-	Name     string `json:"name"`
-	Type     uint16 `json:"type"`
-	TypeName string `json:"typeName,omitempty"`
-	TTL      uint32 `json:"TTL"`
-	Data     string `json:"data"`
+	Name      string     `json:"name"`
+	Type      uint16     `json:"type"`
+	TypeName  string     `json:"typeName,omitempty"`
+	TTL       uint32     `json:"TTL"`
+	Data      string     `json:"data"`
+	RawText   string     `json:"raw_text,omitempty"`
+	ParsedSOA *SOARecord `json:"parsed_soa,omitempty"`
 }
 
 // DNSResponse represents a structured DNS query response.
 type DNSResponse struct {
-	Status            int           `json:"status"`
-	StatusMessage     string        `json:"statusMessage,omitempty"`
-	Truncated         bool          `json:"truncated"`
-	AuthenticatedData bool          `json:"authenticatedData"`
-	CheckingDisabled  bool          `json:"checkingDisabled"`
-	Question          []DNSQuestion `json:"question"`
-	Answer            []DNSAnswer   `json:"answer,omitempty"`
-	EDNSClientSubnet  string        `json:"ednsClientSubnet,omitempty"`
+	Status            int               `json:"status"`
+	StatusMessage     string            `json:"statusMessage,omitempty"`
+	Truncated         bool              `json:"truncated"`
+	AuthenticatedData bool              `json:"authenticatedData"`
+	CheckingDisabled  bool              `json:"checkingDisabled"`
+	Question          []DNSQuestion     `json:"question"`
+	Answer            []DNSAnswer       `json:"answer,omitempty"`
+	EDNSClientSubnet  string            `json:"ednsClientSubnet,omitempty"`
+	Resolver          string            `json:"resolver,omitempty"`
+	QueryDurationMS   float64           `json:"query_duration_ms,omitempty"`
+	RecordTimings     []DNSRecordTiming `json:"record_timings,omitempty"`
 }
 
 const (
@@ -82,12 +87,24 @@ var defaultDoHClient = &http.Client{
 
 // HandleLocalDNSQuery processes local DNS queries using OS-defined DNS servers.
 func HandleLocalDNSQuery(ctx context.Context, request mcp.CallToolRequest, config *QueryConfig) (*mcp.CallToolResult, error) { //nolint:gocritic // Exported handler mirrors mcp-go ToolHandlerFunc value parameter.
+	return handleDNSQuery(ctx, request, func(qCtx context.Context, params DNSQueryParams) (*DNSResponse, error) {
+		return ExecuteLocal(qCtx, params, config)
+	})
+}
+
+// HandleRemoteDNSQuery processes DNS queries using DNS-over-HTTPS.
+func HandleRemoteDNSQuery(ctx context.Context, request mcp.CallToolRequest, config *QueryConfig) (*mcp.CallToolResult, error) { //nolint:gocritic // Exported handler mirrors mcp-go ToolHandlerFunc value parameter.
+	return handleDNSQuery(ctx, request, func(qCtx context.Context, params DNSQueryParams) (*DNSResponse, error) {
+		return ExecuteRemote(qCtx, params, config)
+	})
+}
+
+func handleDNSQuery(ctx context.Context, request mcp.CallToolRequest, exec func(context.Context, DNSQueryParams) (*DNSResponse, error)) (*mcp.CallToolResult, error) {
 	var params DNSQueryParams
 	if err := request.BindArguments(&params); err != nil {
 		return nil, fmt.Errorf("failed to parse tool input: %w", utils.ParseJSONUnmarshalError(err))
 	}
-
-	result, err := ExecuteLocal(ctx, params, config)
+	result, err := exec(ctx, params)
 	if err != nil {
 		return nil, err
 	}
@@ -103,17 +120,52 @@ func ExecuteLocal(ctx context.Context, params DNSQueryParams, config *QueryConfi
 	if ctx == nil {
 		return nil, errors.New("context must not be nil")
 	}
+	if isAutoRecordType(params.RecordType) {
+		return executeAutoLocal(ctx, params, config)
+	}
+	return executeSingleDNSQuery(ctx, params, func(qCtx context.Context, m *dns.Msg) (*dns.Msg, string, error) {
+		servers, err := resolveLocalServers(qCtx, config)
+		if err != nil {
+			return nil, "", err
+		}
+		return queryLocalMsg(qCtx, m, servers, config)
+	})
+}
 
+// ExecuteRemote performs a DNS-over-HTTPS query with optional fallback to Google Public DNS.
+func ExecuteRemote(ctx context.Context, params DNSQueryParams, config *QueryConfig) (*DNSResponse, error) {
+	return executeRemoteWithServers(ctx, params, config, defaultPrimaryDoHServer, defaultFallbackDoHServer)
+}
+
+func executeRemoteWithServers(ctx context.Context, params DNSQueryParams, config *QueryConfig, primaryDefault, fallbackDefault string) (*DNSResponse, error) {
+	if ctx == nil {
+		return nil, errors.New("context must not be nil")
+	}
+	if isAutoRecordType(params.RecordType) {
+		return executeAutoRemote(ctx, params, config, primaryDefault, fallbackDefault)
+	}
+	return executeSingleDNSQuery(ctx, params, func(qCtx context.Context, m *dns.Msg) (*dns.Msg, string, error) {
+		return queryRemoteMsg(qCtx, m, config, primaryDefault, fallbackDefault)
+	})
+}
+
+func executeSingleDNSQuery(ctx context.Context, params DNSQueryParams, queryFn func(context.Context, *dns.Msg) (*dns.Msg, string, error)) (*DNSResponse, error) {
 	m, err := prepareDNSQuery(params)
 	if err != nil {
 		return nil, err
 	}
-
-	servers, err := resolveLocalServers(ctx, config)
+	start := time.Now()
+	dnsResponse, resolver, err := queryFn(ctx, m)
 	if err != nil {
 		return nil, err
 	}
+	resp := createDNSResponse(dnsResponse)
+	resp.Resolver = resolver
+	resp.QueryDurationMS = durationMS(start)
+	return resp, nil
+}
 
+func queryLocalMsg(ctx context.Context, m *dns.Msg, servers []string, config *QueryConfig) (*dns.Msg, string, error) {
 	timeout := effectiveTimeout(config)
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -125,6 +177,7 @@ func ExecuteLocal(ctx context.Context, params DNSQueryParams, config *QueryConfi
 	}
 
 	var dnsResponse *dns.Msg
+	var usedServer string
 	var queryErr error
 	for _, server := range servers {
 		if ctxWithTimeout.Err() != nil {
@@ -149,53 +202,21 @@ func ExecuteLocal(ctx context.Context, params DNSQueryParams, config *QueryConfi
 
 		dnsResponse, _, queryErr = c.ExchangeContext(ctxWithTimeout, m, serverAddr)
 		if queryErr == nil && dnsResponse != nil {
+			usedServer = serverAddr
 			break
 		}
 	}
 
 	if queryErr != nil {
-		return nil, fmt.Errorf("DNS query failed: %w", queryErr)
+		return nil, "", fmt.Errorf("DNS query failed: %w", queryErr)
 	}
 	if dnsResponse == nil {
-		return nil, errors.New("no response from DNS servers")
+		return nil, "", errors.New("no response from DNS servers")
 	}
-
-	return createDNSResponse(dnsResponse), nil
+	return dnsResponse, usedServer, nil
 }
 
-// HandleRemoteDNSQuery processes DNS queries using DNS-over-HTTPS.
-func HandleRemoteDNSQuery(ctx context.Context, request mcp.CallToolRequest, config *QueryConfig) (*mcp.CallToolResult, error) { //nolint:gocritic // Exported handler mirrors mcp-go ToolHandlerFunc value parameter.
-	var params DNSQueryParams
-	if err := request.BindArguments(&params); err != nil {
-		return nil, fmt.Errorf("failed to parse tool input: %w", utils.ParseJSONUnmarshalError(err))
-	}
-
-	result, err := ExecuteRemote(ctx, params, config)
-	if err != nil {
-		return nil, err
-	}
-	res, err := response.JSON(result)
-	if err != nil {
-		return nil, fmt.Errorf("encode DNS response: %w", err)
-	}
-	return res, nil
-}
-
-// ExecuteRemote performs a DNS-over-HTTPS query with optional fallback to Google Public DNS.
-func ExecuteRemote(ctx context.Context, params DNSQueryParams, config *QueryConfig) (*DNSResponse, error) {
-	return executeRemoteWithServers(ctx, params, config, defaultPrimaryDoHServer, defaultFallbackDoHServer)
-}
-
-func executeRemoteWithServers(ctx context.Context, params DNSQueryParams, config *QueryConfig, primaryDefault, fallbackDefault string) (*DNSResponse, error) {
-	if ctx == nil {
-		return nil, errors.New("context must not be nil")
-	}
-
-	m, err := prepareDNSQuery(params)
-	if err != nil {
-		return nil, err
-	}
-
+func queryRemoteMsg(ctx context.Context, m *dns.Msg, config *QueryConfig, primaryDefault, fallbackDefault string) (*dns.Msg, string, error) {
 	timeout := effectiveTimeout(config)
 	var remoteAddr string
 	var guard *security.TargetGuard
@@ -205,38 +226,43 @@ func executeRemoteWithServers(ctx context.Context, params DNSQueryParams, config
 	}
 
 	var dnsResponse *dns.Msg
+	var resolverURL string
+	var err error
 	if remoteAddr != "" {
 		if guard != nil {
 			if valErr := validateDoHServerURL(ctx, guard, remoteAddr); valErr != nil {
-				return nil, valErr
+				return nil, "", valErr
 			}
 		}
+		resolverURL = remoteAddr
 		dnsResponse, err = queryDoHWithTimeout(ctx, timeout, remoteAddr, m)
 	} else {
 		if guard != nil {
 			err = validateDoHServerURL(ctx, guard, primaryDefault)
 		}
 		if err == nil {
+			resolverURL = primaryDefault
 			dnsResponse, err = queryDoHWithTimeout(ctx, timeout, primaryDefault, m)
 		}
 
 		if err != nil && ctx.Err() == nil && fallbackDefault != "" {
 			if guard != nil {
 				if valErr := validateDoHServerURL(ctx, guard, fallbackDefault); valErr != nil {
-					return nil, fmt.Errorf("primary DoH failed (%w); fallback rejected: %w", err, valErr)
+					return nil, "", fmt.Errorf("primary DoH failed (%w); fallback rejected: %w", err, valErr)
 				}
 			}
+			resolverURL = fallbackDefault
 			dnsResponse, err = queryDoHWithTimeout(ctx, timeout, fallbackDefault, m)
 		}
 	}
 
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if dnsResponse == nil {
-		return nil, errors.New("no response from DoH server")
+		return nil, "", errors.New("no response from DoH server")
 	}
-	return createDNSResponse(dnsResponse), nil
+	return dnsResponse, resolverURL, nil
 }
 
 func queryDoHWithTimeout(ctx context.Context, timeout time.Duration, serverURL string, msg *dns.Msg) (*dns.Msg, error) {
@@ -264,12 +290,9 @@ func queryDoHServer(ctx context.Context, client *http.Client, serverURL string, 
 }
 
 func prepareDNSQuery(params DNSQueryParams) (*dns.Msg, error) {
-	cleanDomain, err := security.SanitizeTarget(params.Domain)
+	cleanDomain, err := validateDomain(params.Domain)
 	if err != nil {
-		return nil, fmt.Errorf("invalid domain: %w", err)
-	}
-	if strings.Contains(cleanDomain, "..") || strings.HasPrefix(cleanDomain, ".") {
-		return nil, fmt.Errorf("invalid domain format: %q", cleanDomain)
+		return nil, err
 	}
 
 	cleanType := strings.TrimSpace(params.RecordType)
@@ -281,14 +304,7 @@ func prepareDNSQuery(params DNSQueryParams) (*dns.Msg, error) {
 		return nil, err
 	}
 
-	fqdn := cleanDomain
-	if !strings.HasSuffix(fqdn, ".") {
-		fqdn += "."
-	}
-	m := new(dns.Msg)
-	m.SetQuestion(fqdn, recordType)
-	m.RecursionDesired = true
-	return m, nil
+	return buildDNSQuestionMsg(cleanDomain, recordType), nil
 }
 
 func effectiveTimeout(config *QueryConfig) time.Duration {
@@ -411,11 +427,13 @@ func createDNSResponse(msg *dns.Msg) *DNSResponse {
 			}
 			hdr := a.Header()
 			answers = append(answers, DNSAnswer{
-				Name:     hdr.Name,
-				Type:     hdr.Rrtype,
-				TypeName: dns.TypeToString[hdr.Rrtype],
-				TTL:      hdr.Ttl,
-				Data:     extractRData(a),
+				Name:      hdr.Name,
+				Type:      hdr.Rrtype,
+				TypeName:  dns.TypeToString[hdr.Rrtype],
+				TTL:       hdr.Ttl,
+				Data:      extractRData(a),
+				RawText:   a.String(),
+				ParsedSOA: parseSOA(a),
 			})
 		}
 		result.Answer = answers
@@ -439,56 +457,37 @@ func createDNSResponse(msg *dns.Msg) *DNSResponse {
 }
 
 func extractRData(rr dns.RR) string {
-	switch rr.Header().Rrtype {
-	case dns.TypeA:
-		if rec, ok := rr.(*dns.A); ok && rec.A != nil {
+	switch rec := rr.(type) {
+	case *dns.A:
+		if rec.A != nil {
 			return rec.A.String()
 		}
-	case dns.TypeAAAA:
-		if rec, ok := rr.(*dns.AAAA); ok && rec.AAAA != nil {
+	case *dns.AAAA:
+		if rec.AAAA != nil {
 			return rec.AAAA.String()
 		}
-	case dns.TypeCAA:
-		if rec, ok := rr.(*dns.CAA); ok {
-			return fmt.Sprintf("%d %s %q", rec.Flag, rec.Tag, rec.Value)
-		}
-	case dns.TypeCNAME:
-		if rec, ok := rr.(*dns.CNAME); ok {
-			return rec.Target
-		}
-	case dns.TypeMX:
-		if rec, ok := rr.(*dns.MX); ok {
-			return fmt.Sprintf("%d %s", rec.Preference, rec.Mx)
-		}
-	case dns.TypeNS:
-		if rec, ok := rr.(*dns.NS); ok {
-			return rec.Ns
-		}
-	case dns.TypePTR:
-		if rec, ok := rr.(*dns.PTR); ok {
-			return rec.Ptr
-		}
-	case dns.TypeSOA:
-		if rec, ok := rr.(*dns.SOA); ok {
-			return fmt.Sprintf("%s %s %d %d %d %d %d",
-				rec.Ns, rec.Mbox, rec.Serial, rec.Refresh, rec.Retry, rec.Expire, rec.Minttl)
-		}
-	case dns.TypeSRV:
-		if rec, ok := rr.(*dns.SRV); ok {
-			return fmt.Sprintf("%d %d %d %s", rec.Priority, rec.Weight, rec.Port, rec.Target)
-		}
-	case dns.TypeTXT:
-		if rec, ok := rr.(*dns.TXT); ok {
-			return strings.Join(rec.Txt, " ")
-		}
+	case *dns.CAA:
+		return fmt.Sprintf("%d %s %q", rec.Flag, rec.Tag, rec.Value)
+	case *dns.CNAME:
+		return rec.Target
+	case *dns.MX:
+		return fmt.Sprintf("%d %s", rec.Preference, rec.Mx)
+	case *dns.NS:
+		return rec.Ns
+	case *dns.PTR:
+		return rec.Ptr
+	case *dns.SOA:
+		return fmt.Sprintf("%s %s %d %d %d %d %d", rec.Ns, rec.Mbox, rec.Serial, rec.Refresh, rec.Retry, rec.Expire, rec.Minttl)
+	case *dns.SRV:
+		return fmt.Sprintf("%d %d %d %s", rec.Priority, rec.Weight, rec.Port, rec.Target)
+	case *dns.TXT:
+		return strings.Join(rec.Txt, " ")
 	default:
 		fields := strings.Fields(rr.String())
 		if len(fields) >= 5 {
 			return strings.Join(fields[4:], " ")
 		}
-		if len(fields) > 0 {
-			return strings.Join(fields, " ")
-		}
+		return strings.Join(fields, " ")
 	}
 	return ""
 }

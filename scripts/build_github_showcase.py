@@ -32,8 +32,13 @@ _REQUIRED_ROUTES = ("index.html", "demo/index.html", "docs/index.html")
 _DEMO_WEBUI_ASSETS = (
     "tokens.css",
     "studio.css",
+    "studio_rail.css",
     "studio_overlays.css",
     "charts.js",
+    "studio_visuals.js",
+    "studio_rail.js",
+    "studio_inspector.js",
+    "studio_home_views.js",
     "studio_destinations.js",
     "studio_tool_views.js",
     "studio_results.js",

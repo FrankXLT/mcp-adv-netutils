@@ -45,6 +45,8 @@
     whois_query: "Querying domain registration records...",
     recipe_wake_verify: "Sending Wake packet and verifying online status...",
     wol_wake: "Sending Wake-on-LAN magic packet...",
+    ip_subnet_calc: "Calculating subnet ranges, splits, and supernet summary...",
+    network_info: "Gathering local interfaces, gateway, DNS, and reachability probes...",
     pinned_sweep: "Scanning pinned destinations in parallel..."
   };
 
@@ -72,13 +74,15 @@
     return Boolean(token && token.signal && token.signal.aborted);
   }
 
-  function setTriggerBusy(btn, runningLabel) {
+  function setTriggerBusy(btn, runningLabel, allowStop) {
     if (!btn) return;
-    btn.setAttribute("aria-busy", "true");
-    btn.disabled = true;
-    if (runningLabel && btn.dataset) {
-      if (btn.dataset.origLabel === undefined) btn.dataset.origLabel = btn.textContent || "";
-      btn.textContent = String(runningLabel);
+    btn.setAttribute("aria-busy", allowStop ? "false" : "true");
+    btn.disabled = !allowStop;
+    const lblNode = btn.querySelector ? btn.querySelector("#runCheckLabel") : null;
+    const target = lblNode || btn;
+    if (runningLabel && target.dataset) {
+      if (target.dataset.origLabel === undefined) target.dataset.origLabel = target.textContent || "";
+      target.textContent = String(runningLabel);
     }
   }
 
@@ -86,9 +90,11 @@
     if (!btn) return;
     btn.setAttribute("aria-busy", "false");
     btn.disabled = false;
-    if (btn.dataset && btn.dataset.origLabel !== undefined) {
-      btn.textContent = btn.dataset.origLabel;
-      delete btn.dataset.origLabel;
+    const lblNode = btn.querySelector ? btn.querySelector("#runCheckLabel") : null;
+    const target = lblNode || btn;
+    if (target.dataset && target.dataset.origLabel !== undefined) {
+      target.textContent = target.dataset.origLabel;
+      delete target.dataset.origLabel;
     }
   }
 
@@ -100,7 +106,7 @@
     } else {
       const badge = $("runStatusBadge");
       if (badge) {
-        badge.textContent = "[CANCELLED]";
+        badge.textContent = "Cancelled";
         badge.setAttribute("data-variant", "status");
         badge.setAttribute("data-state", "muted");
       }
@@ -139,17 +145,17 @@
     const surface = cfgOpts.surface === "drawer" ? "drawer" : "main";
     const cfg = SURFACES[surface];
     const prev = activeRuns[surface];
-    if (prev && !prev.settled) {
+    if (prev && !prev.settled && !cfgOpts.keepPreviousActive) {
       prev.settled = true;
       cleanupSurface(surface, prev);
       try { prev.controller.abort(); } catch (_) {}
     }
 
-    const controller = typeof globalScope.AbortController === "function"
+    const controller = cfgOpts.controller || (typeof globalScope.AbortController === "function"
       ? new globalScope.AbortController()
-      : { signal: undefined, abort() {} };
+      : { signal: undefined, abort() {} });
     const id = ++runCounter;
-    const start = nowMs();
+    const start = cfgOpts.startMs || nowMs();
     const card = $(cfg.cardId);
     const labelEl = $(cfg.labelId);
     const hintEl = $(cfg.hintId);
@@ -158,11 +164,16 @@
 
     bindCancelOnce(surface, cancelBtn);
     if (cancelBtn) cancelBtn.disabled = false;
-    setTriggerBusy(cfgOpts.triggerBtn, cfgOpts.runningLabel);
+    setTriggerBusy(cfgOpts.triggerBtn, cfgOpts.runningLabel, Boolean(cfgOpts.allowTriggerStop));
 
     if (labelEl) labelEl.textContent = cfgOpts.label || "Running check…";
     if (hintEl) hintEl.textContent = cfgOpts.hint || describeCheckHint(cfgOpts.tool, cfgOpts.target);
-    if (timerEl) timerEl.textContent = "0.0s";
+    const updateTimer = () => {
+      const elapsed = Math.max(0, (nowMs() - start) / 1000);
+      if (timerEl) timerEl.textContent = elapsed.toFixed(1) + "s";
+      if (typeof cfgOpts.onTick === "function") cfgOpts.onTick(elapsed);
+    };
+    updateTimer();
     if (card) card.hidden = false;
 
     const runObj = {
@@ -192,11 +203,10 @@
     };
 
     activeRuns[surface] = runObj;
-    if (timerEl) {
+    if (timerEl || typeof cfgOpts.onTick === "function") {
       runObj.intervalId = globalScope.setInterval(() => {
         if (runObj.settled || activeRuns[surface] !== runObj) return;
-        const elapsed = Math.max(0, (nowMs() - start) / 1000);
-        timerEl.textContent = elapsed.toFixed(1) + "s";
+        updateTimer();
       }, 100);
     }
     return runObj;
@@ -212,11 +222,17 @@
     return activeRuns[surface === "drawer" ? "drawer" : "main"] || null;
   }
 
+  function isActive(surface) {
+    const cur = getActiveRun(surface);
+    return Boolean(cur && !cur.settled);
+  }
+
   globalScope.NetUtilsStudioProgress = {
     beginRun,
     cancelSurface,
     describeCheckHint,
     isAbortError,
-    getActiveRun
+    getActiveRun,
+    isActive
   };
 })(typeof window !== "undefined" ? window : globalThis);

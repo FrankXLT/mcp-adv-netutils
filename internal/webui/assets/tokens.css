@@ -1,6 +1,6 @@
 @layer reset, tokens, shell, archetypes, evidence, views, utilities;
 
-/* Quiet UI v9.7.0 — Reset & Canonical Design Tokens (M3 Operator Studio) */
+/* Design Tokens & Base Reset (M3 Operator Studio v2.2.0) */
 @layer reset {
   *,
   *::before,
@@ -137,7 +137,7 @@
     /* Concentric Corner Radius Scale */
     --inset-pad: 4px;
     --radius-card: 8px;
-    --radius-sm: 6px;
+    --radius-sm: 5px;
     --radius-xs: 2px;
     --radius-inner: max(0px, calc(var(--radius-card) - var(--inset-pad)));
     --radius-trough-pill: max(0px, calc(var(--radius-sm) - 2px));
@@ -148,6 +148,7 @@
     --stage-studio-max: min(96vw, 92.5rem);
     --stage-workbench-max: min(96vw, 112rem);
     --stage-reading-max: 72rem;
+    --sticky-top: 48px;
     --res-touch-min: 32px;
     --res-grid-cols: 3;
 
@@ -228,6 +229,10 @@
     --scrim-backdrop: rgba(9, 13, 22, 0.54);
     --shadow-elevated: 0 12px 32px rgba(9, 13, 22, 0.18);
     --shadow-sheet: 0 24px 56px rgba(9, 13, 22, 0.28);
+    --dot-gateway: #1D4ED8; --dot-self: #0F766E; --dot-server: #15803D; --dot-iot: #B45309; --dot-routed: #6D28D9; --dot-empty: #E2E8F0;
+    --led-empty: var(--dot-empty); --led-teal-1: #99F6E4; --led-teal-2: #5EEAD4; --led-teal-3: #14B8A6; --led-teal-4: #0F766E; --led-ring-gw: var(--accent-primary); --led-ring-self: var(--text-primary);
+    --rtt-fast-bg: #ECFDF5; --rtt-fast-fg: #065F46; --rtt-warn-bg: #FFFBEB; --rtt-warn-fg: #92400E; --rtt-high-bg: #FFF1F2; --rtt-high-fg: #9F1239;
+    --split-seg-1: var(--led-teal-4); --split-seg-2: var(--led-teal-3); --split-seg-3: var(--led-teal-2); --split-seg-4: var(--led-teal-1);
     --swatch-white: #FFFFFF;      --swatch-white-border: #94A3B8;      --swatch-white-ring: #E2E8F0;
     --swatch-paper: #EFE8D8;      --swatch-paper-border: #A8987C;      --swatch-paper-ring: #DDD2B8;
     --swatch-dark-paper: #2B2723; --swatch-dark-paper-border: #8C8275; --swatch-dark-paper-ring: #4A443D;
@@ -271,6 +276,10 @@
     --scrim-backdrop: rgba(28, 25, 23, 0.52);
     --shadow-elevated: 0 12px 32px rgba(28, 25, 23, 0.16);
     --shadow-sheet: 0 24px 56px rgba(28, 25, 23, 0.26);
+    --dot-gateway: #1E40AF; --dot-self: #0F766E; --dot-server: #15803D; --dot-iot: #92400E; --dot-routed: #5B21B6; --dot-empty: #DDD6C9;
+    --led-empty: var(--dot-empty); --led-teal-1: #99F6E4; --led-teal-2: #5EEAD4; --led-teal-3: #14B8A6; --led-teal-4: #0F766E; --led-ring-gw: var(--accent-primary); --led-ring-self: var(--text-primary);
+    --rtt-fast-bg: #E8F5EE; --rtt-fast-fg: #065F46; --rtt-warn-bg: #FDF5E6; --rtt-warn-fg: #92400E; --rtt-high-bg: #FCEEEF; --rtt-high-fg: #9F1239;
+    --split-seg-1: var(--led-teal-4); --split-seg-2: var(--led-teal-3); --split-seg-3: var(--led-teal-2); --split-seg-4: var(--led-teal-1);
   }
 
   /* Theme 3: Dark Paper */
@@ -310,6 +319,10 @@
     --scrim-backdrop: rgba(9, 13, 22, 0.64);
     --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.44);
     --shadow-sheet: 0 24px 56px rgba(0, 0, 0, 0.56);
+    --dot-gateway: #60A5FA; --dot-self: #2DD4BF; --dot-server: #4ADE80; --dot-iot: #FBBF24; --dot-routed: #A78BFA; --dot-empty: #2E2C29;
+    --led-empty: var(--dot-empty); --led-teal-1: #115E59; --led-teal-2: #0D9488; --led-teal-3: #2DD4BF; --led-teal-4: #5EEAD4; --led-ring-gw: var(--accent-primary); --led-ring-self: var(--text-primary);
+    --rtt-fast-bg: rgba(34, 197, 94, 0.16); --rtt-fast-fg: #86EFAC; --rtt-warn-bg: rgba(245, 158, 11, 0.16); --rtt-warn-fg: #FDE68A; --rtt-high-bg: rgba(244, 63, 94, 0.18); --rtt-high-fg: #FECDD3;
+    --split-seg-1: var(--led-teal-4); --split-seg-2: var(--led-teal-3); --split-seg-3: var(--led-teal-2); --split-seg-4: var(--led-teal-1);
   }
 
   /* Theme 4: Dark */
@@ -349,6 +362,10 @@
     --scrim-backdrop: rgba(5, 7, 11, 0.68);
     --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.50);
     --shadow-sheet: 0 24px 56px rgba(0, 0, 0, 0.64);
+    --dot-gateway: #38BDF8; --dot-self: #2DD4BF; --dot-server: #4ADE80; --dot-iot: #FBBF24; --dot-routed: #A78BFA; --dot-empty: #1E293B;
+    --led-empty: var(--dot-empty); --led-teal-1: #115E59; --led-teal-2: #0D9488; --led-teal-3: #2DD4BF; --led-teal-4: #5EEAD4; --led-ring-gw: var(--accent-primary); --led-ring-self: var(--text-primary);
+    --rtt-fast-bg: rgba(34, 197, 94, 0.16); --rtt-fast-fg: #86EFAC; --rtt-warn-bg: rgba(245, 158, 11, 0.16); --rtt-warn-fg: #FDE68A; --rtt-high-bg: rgba(244, 63, 94, 0.18); --rtt-high-fg: #FECDD3;
+    --split-seg-1: var(--led-teal-4); --split-seg-2: var(--led-teal-3); --split-seg-3: var(--led-teal-2); --split-seg-4: var(--led-teal-1);
   }
 
   /* Cohesive Page-Wide Chart Palette */
@@ -361,7 +378,7 @@
     --chart-5: var(--text-muted);
   }
 
-  /* C1 Quiet Monochrome Policy Override */
+  /* C1 Monochrome Policy Override */
   [data-chromatic="c1"],
   [data-color-policy="c1"] {
     --text-on-accent: var(--bg-canvas);
@@ -373,6 +390,10 @@
     --tint-amber-bg: var(--bg-elevated);   --tint-amber-fg: var(--text-primary);
     --tint-rose-bg: var(--bg-elevated);    --tint-rose-fg: var(--text-primary);
     --tint-violet-bg: var(--bg-elevated);  --tint-violet-fg: var(--text-primary);
+    --dot-gateway: var(--text-primary); --dot-self: var(--accent-primary); --dot-server: var(--text-secondary); --dot-iot: var(--text-muted); --dot-routed: var(--border-strong); --dot-empty: var(--bg-subtle);
+    --led-empty: var(--dot-empty); --led-teal-1: var(--border-strong); --led-teal-2: var(--text-muted); --led-teal-3: var(--text-secondary); --led-teal-4: var(--text-primary); --led-ring-gw: var(--accent-primary); --led-ring-self: var(--text-primary);
+    --rtt-fast-bg: var(--bg-elevated); --rtt-fast-fg: var(--text-primary); --rtt-warn-bg: var(--bg-elevated); --rtt-warn-fg: var(--text-primary); --rtt-high-bg: var(--bg-subtle); --rtt-high-fg: var(--text-primary);
+    --split-seg-1: var(--led-teal-4); --split-seg-2: var(--led-teal-3); --split-seg-3: var(--led-teal-2); --split-seg-4: var(--led-teal-1);
   }
 
   /* Responsive Touch & Grid Tokens */
@@ -397,6 +418,7 @@
       --border-hairline: #CBD5E1;
       --border-strong: #94A3B8;
       --accent-primary: #1D4ED8;
+      --led-empty: #E2E8F0; --led-teal-1: #99F6E4; --led-teal-2: #5EEAD4; --led-teal-3: #14B8A6; --led-teal-4: #0F766E;
     }
   }
 

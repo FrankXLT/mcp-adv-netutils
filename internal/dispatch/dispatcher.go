@@ -19,6 +19,7 @@ import (
 	"github.com/FrankXLT/mcp-adv-netutils/internal/dns"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/http_ping"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/ping"
+	"github.com/FrankXLT/mcp-adv-netutils/internal/probe"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/resolver"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/security"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/store"
@@ -75,14 +76,26 @@ type WaterfallPhase struct {
 
 // LANHostView represents a discovered LAN host formatted for Operator Studio tables.
 type LANHostView struct {
-	IP        string  `json:"ip"`
-	Hostname  string  `json:"hostname,omitempty"`
-	MAC       string  `json:"mac,omitempty"`
-	Vendor    string  `json:"vendor,omitempty"`
-	Runtime   string  `json:"runtime,omitempty"`
-	Segment   string  `json:"segment"`
-	RTTMs     float64 `json:"rtt_ms,omitempty"`
-	OpenPorts []int   `json:"open_ports,omitempty"`
+	IP              string                    `json:"ip"`
+	Hostname        string                    `json:"hostname,omitempty"`
+	MAC             string                    `json:"mac,omitempty"`
+	Vendor          string                    `json:"vendor,omitempty"`
+	Runtime         string                    `json:"runtime,omitempty"`
+	Segment         string                    `json:"segment"`
+	RTTMs           float64                   `json:"rtt_ms,omitempty"`
+	OpenPorts       []int                     `json:"open_ports,omitempty"`
+	RefusedPorts    []int                     `json:"refused_ports,omitempty"`
+	LivenessVia     string                    `json:"liveness_via,omitempty"`
+	NetBIOSName     string                    `json:"netbios_name,omitempty"`
+	Workgroup       string                    `json:"workgroup,omitempty"`
+	FriendlyName    string                    `json:"friendly_name,omitempty"`
+	Manufacturer    string                    `json:"manufacturer,omitempty"`
+	ModelName       string                    `json:"model_name,omitempty"`
+	PresentationURL string                    `json:"presentation_url,omitempty"`
+	ServiceCount    int                       `json:"service_count,omitempty"`
+	Services        []probe.DiscoveredService `json:"services,omitempty"`
+	FirstSeen       int64                     `json:"first_seen,omitempty"`
+	LastSeen        int64                     `json:"last_seen,omitempty"`
 }
 
 // SnapshotDiffView represents added, removed, and changed host deltas against a baseline snapshot.
@@ -97,12 +110,13 @@ type SnapshotDiffView struct {
 
 // LANInventoryView groups physical UAA and virtual LAA LAN hosts alongside optional snapshot deltas.
 type LANInventoryView struct {
-	BaselineID   string            `json:"baseline_id,omitempty"`
-	CurrentID    string            `json:"current_id,omitempty"`
-	CapturedAt   string            `json:"captured_at,omitempty"`
-	Physical     []LANHostView     `json:"physical"`
-	Virtual      []LANHostView     `json:"virtual"`
-	SnapshotDiff *SnapshotDiffView `json:"snapshot_diff,omitempty"`
+	BaselineID   string                    `json:"baseline_id,omitempty"`
+	CurrentID    string                    `json:"current_id,omitempty"`
+	CapturedAt   string                    `json:"captured_at,omitempty"`
+	Physical     []LANHostView             `json:"physical"`
+	Virtual      []LANHostView             `json:"virtual"`
+	Services     []probe.DiscoveredService `json:"services,omitempty"`
+	SnapshotDiff *SnapshotDiffView         `json:"snapshot_diff,omitempty"`
 }
 
 // TLSHealthView summarizes leaf certificate health and TLS handshake posture for chart views.
@@ -150,7 +164,7 @@ type Outcome struct {
 	Deadbolt       *security.DeadboltStatus `json:"deadbolt,omitempty"`
 }
 
-// Dispatcher routes all 33 diagnostic tools, enforces Deadbolt policy, renders multi-style cards, and archives jobs.
+// Dispatcher routes all 35 diagnostic tools, enforces Deadbolt policy, renders multi-style cards, and archives jobs.
 type Dispatcher struct {
 	cfg       Config
 	version   string
@@ -200,9 +214,9 @@ var (
 
 	canonicalToolNames = []string{
 		"arp_neighbor_sweep", "dns_reverse_batch", "get_cron_status", "get_job_report",
-		"http_ping", "local_dns_query", "lock_netutils", "mac_vendor_lookup",
+		"http_ping", "ip_subnet_calc", "local_dns_query", "lock_netutils", "mac_vendor_lookup",
 		"manage_cron_watchlist", "manage_saved_destinations", "mdns_ssdp_discover", "mtr_path_quality",
-		"mtu_path_probe", "ping", "recipe_diff_dns", "recipe_diff_http",
+		"mtu_path_probe", "network_info", "ping", "recipe_diff_dns", "recipe_diff_http",
 		"recipe_diff_ping", "recipe_diff_snapshot", "recipe_host_card", "recipe_lan_radar",
 		"recipe_path_autopsy", "recipe_wake_verify", "remote_dns_query", "render_run_digest",
 		"resolve_hostname", "snmp_switch_port", "split_dns_audit", "tcp_port_scan",
@@ -229,35 +243,13 @@ func New(cfg Config) (*Dispatcher, error) {
 	}
 	d.dnsCfg = initCfg(cfg.DNS, dns.QueryConfig{Timeout: 5 * time.Second}, func(c *dns.QueryConfig) {
 		c.LocalServers = slices.Clone(c.LocalServers)
-		if c.Guard == nil {
-			c.Guard = cfg.Guard
-		}
+		c.Guard = pickGuard(c.Guard, cfg.Guard)
 	})
-	d.whoisCfg = initCfg(cfg.Whois, whois.Config{Timeout: 10 * time.Second}, func(c *whois.Config) {
-		if c.Guard == nil {
-			c.Guard = cfg.Guard
-		}
-	})
-	d.resCfg = initCfg(cfg.Resolver, resolver.Config{Timeout: 5 * time.Second}, func(c *resolver.Config) {
-		if c.Guard == nil {
-			c.Guard = cfg.Guard
-		}
-	})
-	d.pingCfg = initCfg(cfg.Ping, ping.Config{Timeout: 5 * time.Second, Count: 4}, func(c *ping.Config) {
-		if c.Guard == nil {
-			c.Guard = cfg.Guard
-		}
-	})
-	d.httpCfg = initCfg(cfg.HTTP, http_ping.Config{Timeout: 10 * time.Second, Count: 1}, func(c *http_ping.Config) {
-		if c.Guard == nil {
-			c.Guard = cfg.Guard
-		}
-	})
-	d.tlsCfg = initCfg(cfg.TLS, tls.Config{Timeout: 10 * time.Second, Port: 443}, func(c *tls.Config) {
-		if c.Guard == nil {
-			c.Guard = cfg.Guard
-		}
-	})
+	d.whoisCfg = initCfg(cfg.Whois, whois.Config{Timeout: 10 * time.Second}, func(c *whois.Config) { c.Guard = pickGuard(c.Guard, cfg.Guard) })
+	d.resCfg = initCfg(cfg.Resolver, resolver.Config{Timeout: 5 * time.Second}, func(c *resolver.Config) { c.Guard = pickGuard(c.Guard, cfg.Guard) })
+	d.pingCfg = initCfg(cfg.Ping, ping.Config{Timeout: 5 * time.Second, Count: 4}, func(c *ping.Config) { c.Guard = pickGuard(c.Guard, cfg.Guard) })
+	d.httpCfg = initCfg(cfg.HTTP, http_ping.Config{Timeout: 10 * time.Second, Count: 1}, func(c *http_ping.Config) { c.Guard = pickGuard(c.Guard, cfg.Guard) })
+	d.tlsCfg = initCfg(cfg.TLS, tls.Config{Timeout: 10 * time.Second, Port: 443}, func(c *tls.Config) { c.Guard = pickGuard(c.Guard, cfg.Guard) })
 	return d, nil
 }
 
@@ -268,6 +260,13 @@ func initCfg[T any](src *T, def T, fix func(*T)) *T {
 	}
 	fix(&cp)
 	return &cp
+}
+
+func pickGuard(cur, fallback *security.TargetGuard) *security.TargetGuard {
+	if cur != nil {
+		return cur
+	}
+	return fallback
 }
 
 // SetScheduler safely sets or replaces the cronmon.Scheduler reference.
@@ -296,7 +295,7 @@ func (d *Dispatcher) Guard() *security.TargetGuard { return d.guard }
 // Version returns the configured service version string.
 func (d *Dispatcher) Version() string { return d.version }
 
-// ToolNames returns a sorted slice of all 33 supported tool names.
+// ToolNames returns a sorted slice of all 35 supported tool names.
 func (d *Dispatcher) ToolNames() []string { return slices.Clone(canonicalToolNames) }
 
 // Dispatch validates Deadbolt access and style, executes req.Tool, renders ASCII/JSON cards, and archives jobs.
@@ -455,6 +454,8 @@ func (d *Dispatcher) executeTool(ctx context.Context, tool string, args map[stri
 		return d.runProbeTool(ctx, tool, r, started)
 	case "get_cron_status", "manage_cron_watchlist", "manage_saved_destinations", "unlock_netutils", "lock_netutils":
 		return d.runAdminTool(ctx, tool, r, started)
+	case "ip_subnet_calc", "network_info":
+		return d.runV220Tool(ctx, tool, r, started)
 	default:
 		return d.runRecipeTool(ctx, tool, r, started)
 	}
