@@ -150,11 +150,6 @@ func countRoutedDevices(devices []LANFusedDevice) int {
 	return n
 }
 
-func buildLANRadarRows(arpRes *probe.ARPSweepResult, discRes *probe.DiscoverResult) ([]probe.ARPNeighbor, []probe.ARPNeighbor, []ascii.TableRow, []string) {
-	_, phys, virt, rows, health := fuseLANRadarData(arpRes, discRes, nil, nil)
-	return phys, virt, rows, health
-}
-
 func fuseLANRadarData(
 	arpRes *probe.ARPSweepResult,
 	discRes *probe.DiscoverResult,

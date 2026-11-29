@@ -6,11 +6,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/FrankXLT/mcp-adv-netutils/internal/ascii"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/probe"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/security"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func buildLANRadarRows(arpRes *probe.ARPSweepResult, discRes *probe.DiscoverResult) ([]probe.ARPNeighbor, []probe.ARPNeighbor, []ascii.TableRow, []string) {
+	_, phys, virt, rows, health := fuseLANRadarData(arpRes, discRes, nil, nil)
+	return phys, virt, rows, health
+}
 
 func TestFuseLANRadarData(t *testing.T) {
 	t.Parallel()

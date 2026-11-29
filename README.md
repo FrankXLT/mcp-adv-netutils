@@ -1,4 +1,4 @@
-# Advanced Network Utilities (`mcp-adv-netutils`) v2.2.0
+# Advanced Network Utilities (`mcp-adv-netutils`) v2.2.1
 <!-- mcp-name: io.github.FrankXLT/mcp-adv-netutils -->
 
 [![Docker Image](https://img.shields.io/badge/docker-ghcr.io%2Ffrankxlt%2Fmcp--adv--netutils-blue?logo=docker)](https://github.com/FrankXLT/mcp-adv-netutils/pkgs/container/mcp-adv-netutils)

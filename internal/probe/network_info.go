@@ -185,7 +185,7 @@ func executeNetworkInfo(ctx context.Context, params NetworkInfoParams, guard *se
 func validateExplicitSubnet24(rawCIDR string, guard *security.TargetGuard) (*netip.Prefix, error) {
 	trimmed := strings.TrimSpace(rawCIDR)
 	if trimmed == "" {
-		return nil, nil
+		return nil, nil //nolint:nilnil // Empty input legitimately means "no explicit subnet".
 	}
 	ip, _, err := guard.ValidateCIDR(trimmed)
 	if err != nil {
@@ -294,7 +294,7 @@ func guardedHTTPGet(ctx context.Context, client *http.Client, guard *security.Ta
 	if _, err = guard.ValidateHostOrIP(ctx, u.Hostname()); err != nil {
 		return nil, false, false
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, http.NoBody)
 	if err != nil {
 		return nil, true, false
 	}
@@ -322,7 +322,10 @@ func parseTraceResponse(body []byte, elapsed time.Duration, wan *WANInfo) {
 }
 
 func parseIPInfoResponse(body []byte, elapsed time.Duration, wan *WANInfo) {
-	var payload struct{ IP, Org string }
+	var payload struct {
+		IP  string `json:"ip"`
+		Org string `json:"org"`
+	}
 	if json.Unmarshal(body, &payload) != nil {
 		return
 	}

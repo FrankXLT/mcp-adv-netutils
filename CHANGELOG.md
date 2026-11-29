@@ -2,6 +2,11 @@
 
 All notable changes to Advanced Network Utilities are recorded here, following the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Release dates come from the git tag history.
 
+## [2.2.1] - 2026-11-28
+
+### Fixed
+- Resolved all 18 golangci-lint v2.15 findings from CI (gocritic, gofumpt, ireturn, musttag, nilerr, nilnil, perfsprint, staticcheck, unused) with no behavior change.
+
 ## [2.2.0] - 2026-11-28
 
 ### Added
@@ -40,6 +45,7 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 ### Fixed
 - golangci-lint v2.15 gosec findings; traceroute installed on Ubuntu CI runners.
 
+[2.2.1]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.0.0...v2.0.1

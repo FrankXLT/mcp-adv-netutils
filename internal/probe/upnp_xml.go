@@ -85,7 +85,7 @@ func fetchUPnPDeviceInfo(ctx context.Context, rawURL string, guard *security.Tar
 		Timeout:       upnpFetchTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return errUPnPRedirectBlocked },
 	}
-	req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, parsedURL.String(), nil)
+	req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, parsedURL.String(), http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("create UPnP request: %w", err)
 	}

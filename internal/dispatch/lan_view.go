@@ -149,9 +149,10 @@ func buildFusedLANInventory(devices []recipes.LANFusedDevice, services []probe.D
 	for i := range devices {
 		dev := &devices[i]
 		runtimeLabel := ""
-		if dev.Segment == "laa" {
+		switch dev.Segment {
+		case "laa":
 			runtimeLabel = "Virtual MAC (Docker / VM)"
-		} else if dev.Segment == "routed" {
+		case "routed":
 			runtimeLabel = "Cross-VLAN / Routed"
 		}
 		host := LANHostView{

@@ -200,7 +200,8 @@ func (s *tcpWaveSession) pollTCPHop(ctx context.Context, fd, ttl int, start time
 			return waveHopOutcome{hopIP: s.targetStr, rttMs: elapsedMs(start), sent: true, matched: true, reached: true}
 		}
 		if rev&unix.POLLERR != 0 && sockErr == nil && soErr == 0 && rev&unix.POLLHUP == 0 {
-			if emptyErr++; emptyErr < 2 {
+			emptyErr++
+			if emptyErr < 2 {
 				continue
 			}
 		}

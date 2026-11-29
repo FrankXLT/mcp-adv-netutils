@@ -183,7 +183,8 @@ func pollUDPRecverr(ctx context.Context, fd, ttl int, targetStr string, start ti
 			if sErr == nil && soErr == int(unix.ECONNREFUSED) {
 				return waveHopOutcome{hopIP: targetStr, rttMs: elapsedMs(start), sent: true, matched: true, reached: true}
 			}
-			if emptyErr++; sErr != nil || (soErr != 0 && soErr != int(unix.EAGAIN) && soErr != int(unix.EINTR)) || emptyErr >= 2 {
+			emptyErr++
+			if sErr != nil || (soErr != 0 && soErr != int(unix.EAGAIN) && soErr != int(unix.EINTR)) || emptyErr >= 2 {
 				return out
 			}
 		}
@@ -256,7 +257,7 @@ func setRecverrAndTTL(fd int, isIPv4 bool, ttl int, requireRecverr bool) bool {
 	return unix.SetsockoptInt(fd, lvl, ttlOpt, ttl) == nil
 }
 
-func buildWaveSockaddrs(targetIP net.IP, isIPv4 bool, port int) (unix.Sockaddr, unix.Sockaddr) {
+func buildWaveSockaddrs(targetIP net.IP, isIPv4 bool, port int) (unix.Sockaddr, unix.Sockaddr) { //nolint:ireturn // unix.Sockaddr is the syscall-level sum type for IPv4/IPv6 addresses.
 	if isIPv4 {
 		var dst4 [4]byte
 		copy(dst4[:], targetIP.To4())

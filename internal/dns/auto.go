@@ -2,6 +2,7 @@ package dns
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -126,7 +127,7 @@ func executeAutoSweep(ctx context.Context, cleanDomain string, queryFn func(cont
 					durationMS: durationMS(recStart),
 					err:        err,
 				}
-				return nil
+				return nil //nolint:nilerr // Per-record failure is captured in results; the sweep continues.
 			}
 			msg := buildDNSQuestionMsg(cleanDomain, qtype)
 			respMsg, resolver, queryErr := queryFn(gCtx, msg)
@@ -208,7 +209,7 @@ func buildAutoResponse(results []autoRecordResult, totalDurationMS float64) (*DN
 
 	if succeededCount == 0 {
 		if firstErr == nil {
-			return nil, fmt.Errorf("DNS AUTO query failed: no responses received")
+			return nil, errors.New("DNS AUTO query failed: no responses received")
 		}
 		return nil, fmt.Errorf("DNS AUTO query failed: %w", firstErr)
 	}

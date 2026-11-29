@@ -282,7 +282,7 @@ func isAlternateOrUnvalidatedIPTarget(target string) bool {
 func isValidDNSLabelChars(label string) bool {
 	for i := 0; i < len(label); i++ {
 		c := label[i]
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '-' && c != '_' {
 			return false
 		}
 	}
@@ -299,7 +299,7 @@ func isNumericIPLabel(label string) bool {
 		}
 		for i := 2; i < len(label); i++ {
 			c := label[i]
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
 				return false
 			}
 		}

@@ -71,7 +71,7 @@ func runICMPStage(ctx context.Context, req *cascadeReq) (*TracerouteResponse, er
 
 func runMTRStage(ctx context.Context, req *cascadeReq, proto string) (*TracerouteResponse, error) {
 	if req.ip == nil {
-		return nil, nil
+		return nil, nil //nolint:nilnil // No resolved IP means this cascade stage is skipped, not failed.
 	}
 	var mtrRes *probe.MTRResult
 	if proto == "tcp_fallback" && req.deps.tcpFallbackFunc != nil {
@@ -151,7 +151,8 @@ func executeAutoCascade(ctx context.Context, req *cascadeReq) (*TracerouteRespon
 	var udpCLIResp *TracerouteResponse
 	var udpErr error
 	if req.lookErr == nil && udpRecverrResp == nil {
-		if udpCLIResp, udpErr = runCLIProbe(ctx, req, false); ctx.Err() != nil {
+		udpCLIResp, udpErr = runCLIProbe(ctx, req, false)
+		if ctx.Err() != nil {
 			return nil, canceledProbeErr(ctx.Err(), udpErr)
 		}
 	}

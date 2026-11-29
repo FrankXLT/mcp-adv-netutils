@@ -87,19 +87,19 @@ var defaultDoHClient = &http.Client{
 
 // HandleLocalDNSQuery processes local DNS queries using OS-defined DNS servers.
 func HandleLocalDNSQuery(ctx context.Context, request mcp.CallToolRequest, config *QueryConfig) (*mcp.CallToolResult, error) { //nolint:gocritic // Exported handler mirrors mcp-go ToolHandlerFunc value parameter.
-	return handleDNSQuery(ctx, request, func(qCtx context.Context, params DNSQueryParams) (*DNSResponse, error) {
+	return handleDNSQuery(ctx, &request, func(qCtx context.Context, params DNSQueryParams) (*DNSResponse, error) {
 		return ExecuteLocal(qCtx, params, config)
 	})
 }
 
 // HandleRemoteDNSQuery processes DNS queries using DNS-over-HTTPS.
 func HandleRemoteDNSQuery(ctx context.Context, request mcp.CallToolRequest, config *QueryConfig) (*mcp.CallToolResult, error) { //nolint:gocritic // Exported handler mirrors mcp-go ToolHandlerFunc value parameter.
-	return handleDNSQuery(ctx, request, func(qCtx context.Context, params DNSQueryParams) (*DNSResponse, error) {
+	return handleDNSQuery(ctx, &request, func(qCtx context.Context, params DNSQueryParams) (*DNSResponse, error) {
 		return ExecuteRemote(qCtx, params, config)
 	})
 }
 
-func handleDNSQuery(ctx context.Context, request mcp.CallToolRequest, exec func(context.Context, DNSQueryParams) (*DNSResponse, error)) (*mcp.CallToolResult, error) {
+func handleDNSQuery(ctx context.Context, request *mcp.CallToolRequest, exec func(context.Context, DNSQueryParams) (*DNSResponse, error)) (*mcp.CallToolResult, error) {
 	var params DNSQueryParams
 	if err := request.BindArguments(&params); err != nil {
 		return nil, fmt.Errorf("failed to parse tool input: %w", utils.ParseJSONUnmarshalError(err))

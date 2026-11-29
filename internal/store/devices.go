@@ -62,7 +62,7 @@ func (s *JobStore) UpsertLANDevices(ctx context.Context, devices []LANDeviceReco
 
 	normalized := make([]LANDeviceRecord, len(devices))
 	for i := range devices {
-		rec, err := normalizeLANDevice(devices[i], nowUnix)
+		rec, err := normalizeLANDevice(&devices[i], nowUnix)
 		if err != nil {
 			return nil, err
 		}
@@ -138,7 +138,7 @@ func upsertLANDevicesTx(ctx context.Context, tx *sql.Tx, devices []LANDeviceReco
 	return hydrated, nil
 }
 
-func normalizeLANDevice(rec LANDeviceRecord, nowUnix int64) (LANDeviceRecord, error) {
+func normalizeLANDevice(rec *LANDeviceRecord, nowUnix int64) (LANDeviceRecord, error) {
 	key := strings.TrimSpace(rec.DeviceKey)
 	if key == "" {
 		return LANDeviceRecord{}, errors.New("lan device device_key must not be empty")

@@ -310,9 +310,12 @@ var extraScopeRules = []struct {
 	prefix netip.Prefix
 	label  string
 }{
-	{netip.MustParsePrefix("100.64.0.0/10"), "CGNAT"}, {netip.MustParsePrefix("192.0.2.0/24"), "Documentation"},
-	{netip.MustParsePrefix("198.51.100.0/24"), "Documentation"}, {netip.MustParsePrefix("203.0.113.0/24"), "Documentation"},
-	{netip.MustParsePrefix("2001:db8::/32"), "Documentation"}, {netip.MustParsePrefix("240.0.0.0/4"), "Reserved"},
+	{netip.MustParsePrefix("100.64.0.0/10"), "CGNAT"},
+	{netip.MustParsePrefix("192.0.2.0/24"), "Documentation"},
+	{netip.MustParsePrefix("198.51.100.0/24"), "Documentation"},
+	{netip.MustParsePrefix("203.0.113.0/24"), "Documentation"},
+	{netip.MustParsePrefix("2001:db8::/32"), "Documentation"},
+	{netip.MustParsePrefix("240.0.0.0/4"), "Reserved"},
 }
 
 func classifyScope(addr netip.Addr) string {
