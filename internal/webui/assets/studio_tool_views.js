@@ -24,8 +24,8 @@
   };
 
   const DNS_RCODES = {
-    0: "No Error", 1: "Format Error", 2: "Server Failure", 3: "Domain Not Found", 4: "Not Implemented", 5: "Query Refused",
-    NOERROR: "No Error", FORMERR: "Format Error", SERVFAIL: "Server Failure", NXDOMAIN: "Domain Not Found", NOTIMP: "Not Implemented", REFUSED: "Query Refused"
+    0: "No Error (NOERROR)", 1: "Format Error", 2: "Server Failure", 3: "Domain Not Found (NXDOMAIN)", 4: "Not Implemented", 5: "Query Refused",
+    NOERROR: "No Error (NOERROR)", NODATA: "No Records (NODATA)", FORMERR: "Format Error", SERVFAIL: "Server Failure", NXDOMAIN: "Domain Not Found (NXDOMAIN)", NOTIMP: "Not Implemented", REFUSED: "Query Refused"
   };
 
   const toArr = (v) => (Array.isArray(v) ? v : []);
@@ -120,11 +120,13 @@
     return parts.CN && parts.O && parts.CN.toLowerCase() !== parts.O.toLowerCase() ? parts.O + " (" + parts.CN + ")" : (parts.CN || parts.O || s);
   }
 
-  function dnsStatusLabel(status, msg) {
+  function dnsStatusLabel(status, msg, answerCount, hasError) {
     const upper = String(msg || "").trim().toUpperCase();
+    const isNoErr = upper === "NOERROR" || (!upper && (status === 0 || status === "0"));
+    if (isNoErr && answerCount !== undefined && Number(answerCount) === 0) return hasError ? "Error" : DNS_RCODES.NODATA;
     if (upper && DNS_RCODES[upper]) return DNS_RCODES[upper];
     if (status !== undefined && status !== null && DNS_RCODES[status]) return DNS_RCODES[status];
-    return msg ? capWord(String(msg).toLowerCase()) : "OK";
+    return msg ? capWord(String(msg).toLowerCase()) : (hasError ? "Error" : "OK");
   }
 
   function isSilentHop(h, idx, hops, reachedAny) {
@@ -153,20 +155,22 @@
     }));
   const waterfallTable = (run) => tbl(["Phase", "Start (ms)", "Duration (ms)", "End (ms)"],
     toArr(run.waterfall).map((p) => { const s = Number(p.startMs ?? 0), d = Number(p.durationMs ?? 0); return [p.label || "Phase", s.toFixed(2), d.toFixed(2), (s + d).toFixed(2)]; }));
+  const dnsEmptyAns = (status, err, unreach) => { const st = String(status || "").trim().toUpperCase(); return unreach || /UNREACHABLE/.test(st) ? "Unreachable" : err ? String(err) : /NXDOMAIN/.test(st) ? "NXDOMAIN" : /FAIL|ERROR|ERR|REFUSED|NOTIMP|TIMEOUT/.test(st) ? (st === "ERROR" || st === "FAIL" ? "Error" : String(status)) : "NODATA"; };
   const dnsCompTable = (run, deps) => tbl(["Resolver", "Latency", "Answers", "Status"],
-    toArr(run.dns_comparisons).map((c) => [c.resolver || "—", c.latency_ms > 0 ? fmtMs(c.latency_ms, deps) : "—", toArr(c.answers).join(", ") || "None", c.status || "OK"]));
+    toArr(run.dns_comparisons).map((c) => [c.resolver || "—", c.latency_ms > 0 ? fmtMs(c.latency_ms, deps) : "—", toArr(c.answers).join(", ") || dnsEmptyAns(c.status, c.error, c.remote_unreachable), c.status || "OK"]));
 
   function buildDnsQueryView(run, deps) {
     const d = run.data || {}, answers = toArr(d.answer), comps = toArr(run.dns_comparisons), timings = toArr(d.record_timings);
     const insp = globalScope.NetUtilsInspector, fmtTtl = (sec) => (insp && typeof insp.formatHumanTTL === "function" ? insp.formatHumanTTL(sec) : (String(sec ?? 0) + " s"));
     if (d.status !== undefined || d.question || answers.length || timings.length) {
       const q0 = toArr(d.question)[0], recType = String((q0 && (q0.typeName || q0.type)) || d.record_type || "A");
+      const hasErr = Boolean(d.error || String(run.status || "").toUpperCase() === "FAIL" || (timings.length > 0 && timings.every((t) => Boolean(t.error))));
       const chart = timings.length ? { title: "Parallel Record Query Timings (ms)", xName: "ms", rows: timings.map((rt) => barRow(String(rt.type_name || "?"), Number(rt.duration_ms || 0), formatDuration(rt.duration_ms) + " (" + Number(rt.answer_count || 0) + ")", rt.error ? "fault" : (rt.answer_count > 0 ? "ok" : "muted"), [String(rt.type_name), "Duration: " + formatDuration(rt.duration_ms), "Answers: " + Number(rt.answer_count || 0)])) } :
         (answers.length ? { title: "DNS Record TTLs (seconds)", xName: "sec", rows: answers.map((a) => { const typ = String(a.typeName || a.type || recType), safeTtl = Number(a.TTL ?? 0) || 0; return barRow(typ + ": " + String(a.data || a.name || ""), safeTtl, safeTtl + " s", "ok", [a.name || run.target || "—", "Type: " + typ, "Answer: " + (a.data || "—"), "TTL: " + fmtTtl(safeTtl)]); }) } : null);
-      return view([["Status", dnsStatusLabel(d.status, d.statusMessage)], ["Record Type", recType], ["Records Found", String(answers.length)], ["Resolver", d.resolver || "System"], ["DNSSEC", yesNo(Boolean(d.authenticatedData))]], tbl(["Record Type", "Host", "Answer", "TTL"], answers.map((a) => [String(a.typeName || a.type || recType), a.name || run.target || "—", a.data || "—", fmtTtl(a.TTL)])), chart);
+      return view([["Status", dnsStatusLabel(d.status, d.statusMessage, answers.length, hasErr)], ["Record Type", recType], ["Records Found", String(answers.length)], ["Resolver", d.resolver || "System"], ["DNSSEC", yesNo(Boolean(d.authenticatedData))]], tbl(["Record Type", "Host", "Answer", "TTL"], answers.map((a) => [String(a.typeName || a.type || recType), a.name || run.target || "—", a.data || "—", fmtTtl(a.TTL)])), chart);
     }
     const c0 = comps[0] || {};
-    return view(comps.length ? [["Host", run.target || "—"], ["Resolver", c0.resolver || "—"], ["Answers", toArr(c0.answers).join(", ") || "None"], ["Latency", c0.latency_ms > 0 ? fmtMs(c0.latency_ms, deps) : "—"], ["Status", c0.status || run.status || "OK"]] : [], dnsCompTable(run, deps), null);
+    return view(comps.length ? [["Host", run.target || "—"], ["Resolver", c0.resolver || "—"], ["Answers", toArr(c0.answers).join(", ") || dnsEmptyAns(c0.status || run.status, c0.error, c0.remote_unreachable)], ["Latency", c0.latency_ms > 0 ? fmtMs(c0.latency_ms, deps) : "—"], ["Status", c0.status || run.status || "OK"]] : [], dnsCompTable(run, deps), null);
   }
 
   function buildResolveView(run, deps) {
@@ -194,19 +198,20 @@
   }
 
   function parseWhoisLines(text) {
-    const map = { "domain name": "Domain", domain: "Domain", registrar: "Registrar", "registrar url": "Registrar URL", "registrar iana id": "Registrar IANA ID", "creation date": "Creation Date", created: "Creation Date", "registry expiry date": "Registry Expiry Date", "registrar registration expiration date": "Registry Expiry Date", "expiration date": "Registry Expiry Date", expires: "Registry Expiry Date", "updated date": "Updated Date", "domain status": "Domain Status", status: "Domain Status", "name server": "Name Server", nserver: "Name Server", dnssec: "DNSSEC", "registrant organization": "Registrant Organization" };
-    const multi = { "Domain Status": 1, "Name Server": 1 }, out = new Map();
+    const map = { "domain name": "Domain", domain: "Domain", registrar: "Registrar", "registrar url": "Registrar URL", "registrar iana id": "Registrar IANA ID", "creation date": "Creation Date", created: "Creation Date", "registry expiry date": "Registry Expiry Date", "registrar registration expiration date": "Registry Expiry Date", "expiration date": "Registry Expiry Date", expires: "Registry Expiry Date", "updated date": "Updated Date", "domain status": "Domain Status", status: "Domain Status", "epp status": "Domain Status", "registration status": "Domain Status", "name server": "Name Server", "name servers": "Name Server", nameserver: "Name Server", nserver: "Name Server", dnssec: "DNSSEC", "registrant organization": "Registrant Organization" };
+    const seen = { "Domain Status": new Set(), "Name Server": new Set() }, out = new Map();
     String(text || "").split(/\r?\n/).forEach((line) => {
       const t = line.trim(); if (!t || /^[%#>]/.test(t) || /^(notice|terms of use|for more|url of the icann)/i.test(t)) return;
       const idx = t.indexOf(":"); if (idx <= 0 || idx > 44) return;
       const label = map[t.slice(0, idx).trim().toLowerCase()]; let val = t.slice(idx + 1).trim();
       if (!label || !val || /^(redacted|data protected|not disclosed|please query|statutory)/i.test(val)) return;
-      if (label === "Domain Status") val = val.replace(/\s+https?:\/\/\S+/gi, "").trim();
-      if (label === "Name Server") val = val.toLowerCase();
-      if (multi[label]) { const list = out.get(label) || []; if (!list.includes(val) && list.length < 6) list.push(val); out.set(label, list); }
+      if (label === "Domain Status") val = val.replace(/\s*\(?\s*https?:\/\/\S+/gi, "").replace(/\(\s*$/, "").trim();
+      if (label === "Name Server") val = val.replace(/\.+$/, "").toLowerCase();
+      if (!val) return;
+      if (seen[label]) { const key = val.toLowerCase(), list = out.get(label) || []; if (!seen[label].has(key)) { seen[label].add(key); list.push(val); out.set(label, list); } }
       else if (!out.has(label)) out.set(label, val);
     });
-    return Array.from(out.entries()).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : v]);
+    return Array.from(out.entries()).map(([k, v]) => [k, Array.isArray(v) ? v.slice(0, 6).join(", ") : v]);
   }
 
   function buildWhoisView(run) {
@@ -302,20 +307,23 @@
 
   function buildSplitDnsView(run, deps) {
     const d = run.data || {}, cmps = toArr(d.comparisons), dComps = toArr(run.dns_comparisons);
-    if (d.domain !== undefined || d.overall_status !== undefined || cmps.length) {
-      return view([["Domain", d.domain || run.target || "—"], ["Overall Status", d.overall_status || run.status || "OK"], ["Split Detected", yesNo(Boolean(d.split_detected))]],
-        tbl(["Record Type", "Status", "Local Answers", "Public Answers"], cmps.map((c) => [c.record_type || "A", c.status || "OK", toArr(c.local_answers).join(", ") || c.local_err || "None", toArr(c.remote_answers).join(", ") || c.remote_err || "None"])) || dnsCompTable(run, deps), null);
+    const hasUnreach = dComps.some((c) => c && String(c.status || "").toUpperCase() === "PUBLIC-UNREACHABLE") || cmps.some((c) => c && (c.remote_unreachable || String(c.status || "").toUpperCase() === "PUBLIC-UNREACHABLE"));
+    if (d.domain !== undefined || d.overall_status !== undefined || d.split_status !== undefined || cmps.length) {
+      const splitUnk = String(d.split_status || "").toLowerCase() === "unknown" || String(d.overall_status || "").toUpperCase() === "PUBLIC-UNREACHABLE" || (!d.split_detected && hasUnreach);
+      return view([["Domain", d.domain || run.target || "—"], ["Overall Status", d.overall_status || run.status || "OK"], ["Split Detected", splitUnk ? "Unknown" : yesNo(Boolean(d.split_detected) || cmps.some((c) => c && /SPLIT/i.test(String(c.status || ""))))]],
+        tbl(["Record Type", "Status", "Local Answers", "Public Answers"], cmps.map((c) => [c.record_type || "A", c.status || "OK", toArr(c.local_answers).join(", ") || dnsEmptyAns(String(c.status || "").toUpperCase() === "PUBLIC-UNREACHABLE" ? "" : c.status, c.local_err, false), toArr(c.remote_answers).join(", ") || dnsEmptyAns(c.status, c.remote_err, c.remote_unreachable)])) || dnsCompTable(run, deps), null);
     }
-    return view(dComps.length ? [["Domain", run.target || "—"], ["Resolvers Compared", String(dComps.length)], ["Split Detected", yesNo(dComps.some((c) => !c.match || /MISMATCH|SPLIT/i.test(String(c.status || ""))))]] : [], dnsCompTable(run, deps), null);
+    const confSplit = dComps.some((c) => c && /MISMATCH|SPLIT/i.test(String(c.status || ""))), splitHit = confSplit || dComps.some((c) => c && !c.match && !/^(?:OK|MATCH|PUBLIC-UNREACHABLE|BOTH-NXDOMAIN|NXDOMAIN|NODATA)$/i.test(String(c.status || "")));
+    return view(dComps.length ? [["Domain", run.target || "—"], ["Resolvers Compared", String(dComps.length)], ["Split Detected", (!confSplit && hasUnreach) ? "Unknown" : yesNo(splitHit)]] : [], dnsCompTable(run, deps), null);
   }
 
   function buildArpSweepView(run) {
     const d = run.data || {}, nbrs = toArr(d.neighbors), phys = Number(d.physical_count ?? 0), virt = Number(d.virtual_count ?? 0), total = Number(d.total_count ?? (phys + virt)), subnet = d.cidr || d.subnet || run.target || "Local LAN";
     const facts = [["Subnet", subnet], ["Total Devices", String(total)], ["Physical Hardware", String(phys)], ["Virtual / Containers", String(virt)]];
     if (d.probe_mode) facts.push(["Probe Mode", d.probe_mode]);
-    const table = nbrs.length ? tbl(["IP Address", "Hostname", "MAC Address", "Vendor", "Segment"], nbrs.map((n) => [n.ip || "—", n.hostname || "—", n.mac || "—", n.vendor || "—", n.is_laa ? "Virtual MAC (Docker / VM)" : "Physical Hardware"])) :
-      tbl(["Metric", "Value"], [["Subnet", subnet], ["Physical Hardware", String(phys)], ["Virtual / Containers", String(virt)], ["Total Devices", String(total)]]);
-    return view(facts, table, { title: "Discovered Devices by Type", xName: "devices", rows: [barRow("Physical Hardware", phys, phys + " devices", "ok", ["Physical Hardware", phys + " hardware"]), barRow("Virtual / Containers", virt, virt + " devices", "info", ["Virtual / Containers", virt + " virtual"])] });
+    if (!nbrs.length) facts.push(["Neighbor Table", total > 0 ? "Summary counts only (no per-host rows)" : "No ARP neighbors discovered"]);
+    const table = nbrs.length ? tbl(["IP Address", "Hostname", "MAC Address", "Vendor", "Segment"], nbrs.map((n) => [n.ip || "—", n.hostname || "—", n.mac || "—", n.vendor || "—", n.is_laa ? "Virtual MAC (Docker / VM)" : "Physical Hardware"])) : null;
+    return view(facts, table, (phys + virt > 0) ? { title: "Discovered Devices by Type", xName: "devices", rows: [barRow("Physical Hardware", phys, phys + " devices", "ok", ["Physical Hardware", phys + " hardware"]), barRow("Virtual / Containers", virt, virt + " devices", "info", ["Virtual / Containers", virt + " virtual"])] } : null);
   }
 
   function buildSubnetScanView(run, deps) {
@@ -440,6 +448,21 @@
     if (tv.summaryFacts && tv.summaryFacts.length) { const dl = document.createElement("dl"); dl.className = "facts-grid"; renderRunFacts(dl, tv.summaryFacts); hostEl.appendChild(dl); }
   }
 
+  function computePingFooterStats(r, d) {
+    const hops = toArr(d.hops).length ? toArr(d.hops) : (toArr(d.stages).length ? toArr(d.stages) : toArr(d.targets)), stages = hops.length ? hops : toArr(r.whiskers);
+    let sent = d.packets_sent != null && Number.isFinite(Number(d.packets_sent)) ? Number(d.packets_sent) : null, recv = d.packets_received != null && Number.isFinite(Number(d.packets_received)) ? Number(d.packets_received) : null;
+    if ((sent == null || recv == null || (sent === 0 && hops.length)) && hops.length) {
+      let sSum = 0, rSum = 0, ok = false;
+      hops.forEach((h) => { if (h && typeof h === "object") { if (h.packets_sent != null && Number.isFinite(Number(h.packets_sent))) { sSum += Number(h.packets_sent); rSum += Number(h.packets_received ?? 0); ok = true; } else { const p = String(h.detail || "").match(/(\d+)\s*\/\s*(\d+)\s*ok/i); if (p) { rSum += Number(p[1]); sSum += Number(p[2]); ok = true; } } } });
+      if (ok) { if (sent == null || sent === 0) sent = sSum; if (recv == null) recv = rSum; }
+    }
+    if (sent != null && sent > 0 && recv == null) { const lp = Number(d.packet_loss_percent); recv = d.packet_loss_percent != null && Number.isFinite(lp) ? Math.max(0, Math.min(sent, Math.round(sent * (1 - lp / 100)))) : 0; }
+    const mins = [], avgs = [], maxs = [];
+    stages.forEach((s) => { if (!s || typeof s !== "object" || s.silent || s.timed_out || Number(s.loss_pct ?? s.lossPct ?? s.loss ?? 0) >= 100) return; const a = Number(s.avg_rtt_ms ?? s.avg_ms ?? s.avgMs ?? s.avg ?? s.rtt_ms); if (!(a > 0)) return; const mn = Number(s.min_rtt_ms ?? s.min_ms ?? s.minMs ?? s.min), mx = Number(s.max_rtt_ms ?? s.max_ms ?? s.maxMs ?? s.max); avgs.push(a); mins.push(mn > 0 ? Math.min(mn, a) : a); maxs.push(mx > 0 ? Math.max(mx, a) : a); });
+    const last = stages[stages.length - 1] || {}, loss = d.packet_loss_percent ?? (sent > 0 && recv != null ? Math.round(((sent - recv) / sent) * 1000) / 10 : (last.loss_pct ?? last.lossPct ?? 0));
+    return { sent: sent ?? "—", recv: recv ?? "—", loss: loss + "%", minMs: d.min_rtt_ms > 0 ? Number(d.min_rtt_ms) : (mins.length ? Math.min(...mins) : undefined), avgMs: d.avg_rtt_ms > 0 ? Number(d.avg_rtt_ms) : (avgs.length ? avgs.reduce((a, b) => a + b, 0) / avgs.length : undefined), maxMs: d.max_rtt_ms > 0 ? Number(d.max_rtt_ms) : (maxs.length ? Math.max(...maxs) : undefined) };
+  }
+
   function computeTelemetryFooter(toolId, outcome, infoData, watcherSummary) {
     const r = outcome || {}, d = r.data || {}, dur = Number(r.elapsed_ms) > 0 ? Number(r.elapsed_ms) : Number(r.duration_ms || 0);
     const t = toolId || r.tool || "info", m = (label, value) => ({ label, value: String(value ?? "—") });
@@ -447,14 +470,14 @@
       const inf = (infoData && infoData.data) || infoData || d || {}, gw = inf.default_gateway || {}, wan = inf.wan || {}, s24 = inf.subnet_24 || {};
       return { metrics: [m("HOST", (inf.host && inf.host.hostname) || "localhost"), m("GATEWAY", gw.ip ? (gw.ip + (gw.rtt_ms > 0 ? " (" + formatDuration(gw.rtt_ms) + ")" : "")) : "none"), m("ACTIVE /24", s24.active_count ?? 0), m("WAN", wan.skipped ? "skipped" : (wan.public_ip || "—"))], meta: s24.cidr || "" };
     }
-    if (t === "watcher" || r.tool === "render_run_digest") { const ws = watcherSummary || {}; return { metrics: [m("UPTIME", ws.cron_health_pct != null ? Number(ws.cron_health_pct).toFixed(1) + "%" : "—"), m("PROBLEMS", ws.active_alerts ?? 0), m("TARGETS", ws.saved_destinations ?? 0), m("SAVED", ws.retained_jobs ?? 0)], meta: ws.archive_mb != null ? Number(ws.archive_mb).toFixed(1) + " MB" : "" }; }
+    if (t === "watcher" || r.tool === "render_run_digest") { const ws = watcherSummary || {}, hasTgt = Number(ws.total_targets ?? 0) > 0 && ws.cron_health_pct != null && Number.isFinite(Number(ws.cron_health_pct)); return { metrics: [m("UPTIME", hasTgt ? Number(ws.cron_health_pct).toFixed(1) + "%" : "—"), m("PROBLEMS", ws.active_alerts ?? 0), m("TARGETS", ws.saved_destinations ?? 0), m("SAVED", ws.retained_jobs ?? 0)], meta: ws.archive_mb != null ? Number(ws.archive_mb).toFixed(1) + " MB" : "" }; }
     if (t === "traceroute" || t === "path-autopsy" || r.tool === "traceroute" || r.tool === "mtr_path_quality" || r.tool === "recipe_path_autopsy") {
       const hops = toArr(d.hops).length ? toArr(d.hops) : (d.mtr && toArr(d.mtr.hops).length ? toArr(d.mtr.hops) : toArr(d.traceroute && d.traceroute.hops));
       const probes = hops.reduce((a, h) => a + (toArr(h.probes).length || toArr(h.rtt_ms).length || (h.sent || 3)), 0);
       const silent = d.silent_transit_hops ?? hops.filter((h, i) => isSilentHop(h, i, hops, Boolean(d.reached_destination ?? d.reached))).length;
       return { metrics: [m("HOPS", hops.length), m("PROBES", probes), m("SILENT", silent), m("ERR", hops.filter((h) => h.timed_out || Number(h.loss_pct || 0) >= 100).length), m("TOTAL", formatDuration(dur))], meta: d.probe_mode || "" };
     }
-    if (t === "ping" || t === "multi-ping" || r.tool === "ping" || r.tool === "recipe_diff_ping") { const w0 = toArr(r.whiskers)[0] || {}; return { metrics: [m("SENT", d.packets_sent ?? "—"), m("RECV", d.packets_received ?? "—"), m("LOSS", (d.packet_loss_percent ?? w0.lossPct ?? 0) + "%"), m("MIN", formatDuration(d.min_rtt_ms ?? w0.minMs)), m("AVG", formatDuration(d.avg_rtt_ms ?? w0.avgMs)), m("MAX", formatDuration(d.max_rtt_ms ?? w0.maxMs)), m("MDEV", formatDuration(d.stdev_ms))], meta: r.target || "" }; }
+    if (t === "ping" || t === "multi-ping" || r.tool === "ping" || r.tool === "recipe_diff_ping") { const ps = computePingFooterStats(r, d); return { metrics: [m("SENT", ps.sent), m("RECV", ps.recv), m("LOSS", ps.loss), m("MIN", formatDuration(ps.minMs)), m("AVG", formatDuration(ps.avgMs)), m("MAX", formatDuration(ps.maxMs)), m("MDEV", formatDuration(d.stdev_ms))], meta: r.target || "" }; }
     if (t === "dns" || t === "split-dns" || r.tool === "local_dns_query" || r.tool === "remote_dns_query" || r.tool === "split_dns_audit") { const ans = toArr(d.answer), types = new Set(ans.map((a) => a.typeName || a.type).filter(Boolean)); return { metrics: [m("ANSWERS", ans.length || toArr(d.comparisons).length), m("TYPES", types.size || toArr(d.record_timings).length), m("TIME", formatDuration(d.query_duration_ms || dur))], meta: d.resolver || "" }; }
     if (t === "port-scan" || r.tool === "tcp_port_scan" || r.tool === "recipe_host_card") { const ports = toArr(d.ports).length ? toArr(d.ports) : toArr(d.open_ports), open = d.open_count ?? ports.filter((p) => String(p.state || "open").toLowerCase() === "open").length; return { metrics: [m("SCANNED", ports.length), m("OPEN", open), m("TIME", formatDuration(dur))], meta: d.ip || r.target || "" }; }
     if (t === "local-network" || t === "subnet-scan" || t === "upnp" || t === "bonjour" || r.tool === "recipe_lan_radar" || r.tool === "arp_neighbor_sweep" || r.tool === "subnet_scan" || r.tool === "mdns_ssdp_discover") {
@@ -464,10 +487,7 @@
     }
     if (t === "ip-calc" || r.tool === "ip_subnet_calc") return { metrics: [m("VERSION", d.version || "IPv4"), m("USABLE", d.usable_hosts || "—"), m("SUBNETS", toArr(d.subnets).length), m("SCOPE", d.scope || "—")], meta: d.canonical_cidr || "" };
     if (t === "http-tls" || r.tool === "http_ping" || r.tool === "recipe_diff_http" || r.tool === "tls_certificate_check") { const tls = r.tls_health || {}; return { metrics: [m("STATUS", d.status_code || r.status || "OK"), m("TOTAL", formatDuration(d.avg_total_time_ms || dur)), m("CERT DAYS", tls.days_remaining ?? "—"), m("PROTO", tls.protocol || d.tls_version || "—")], meta: r.target || "" }; }
-    if (t === "whois" || r.tool === "whois_query") {
-      const rows = typeof d.result === "string" && d.result.trim() ? parseWhoisLines(d.result) : [], f = (lbl) => { const x = rows.find((y) => y[0] === lbl); return x ? x[1] : ""; };
-      return { metrics: [m("DOMAIN", d.domain || f("Domain") || r.target || "—"), m("REGISTRAR", d.registrar || f("Registrar") || "—"), m("EXPIRES", fmtDateShort(d.expiry_date || d.expires || f("Registry Expiry Date")))], meta: formatDuration(dur) };
-    }
+    if (t === "whois" || r.tool === "whois_query") { const rows = typeof d.result === "string" && d.result.trim() ? parseWhoisLines(d.result) : [], f = (lbl) => { const x = rows.find((y) => y[0] === lbl); return x ? x[1] : ""; }; return { metrics: [m("DOMAIN", d.domain || f("Domain") || r.target || "—"), m("REGISTRAR", d.registrar || f("Registrar") || "—"), m("EXPIRES", fmtDateShort(d.expiry_date || d.expires || f("Registry Expiry Date")))], meta: formatDuration(dur) }; }
     if (t === "wol" || r.tool === "wol_wake" || r.tool === "recipe_wake_verify") return { metrics: [m("MAC", d.normalized_mac || d.mac || r.target || "—"), m("PORT", d.port ?? 9), m("SENT", yesNo(d.success ?? true))], meta: formatDuration(dur) };
     return { metrics: [m("STATUS", r.status || "Ready"), m("TARGET", r.target || "—"), m("ELAPSED", formatDuration(dur))], meta: "" };
   }

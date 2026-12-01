@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/FrankXLT/mcp-adv-netutils/internal/dns"
@@ -24,39 +26,49 @@ type SplitDNSParams struct {
 
 // SplitDNSComparison records the comparison outcome for a single DNS record type.
 type SplitDNSComparison struct {
-	RecordType    string   `json:"record_type"`
-	Status        string   `json:"status"`
-	LocalAnswers  []string `json:"local_answers,omitempty"`
-	RemoteAnswers []string `json:"remote_answers,omitempty"`
-	LocalTTL      uint32   `json:"local_ttl,omitempty"`
-	RemoteTTL     uint32   `json:"remote_ttl,omitempty"`
-	LocalErr      string   `json:"local_err,omitempty"`
-	RemoteErr     string   `json:"remote_err,omitempty"`
+	RecordType        string   `json:"record_type"`
+	Status            string   `json:"status"`
+	RemoteUnreachable bool     `json:"remote_unreachable,omitempty"`
+	LocalAnswers      []string `json:"local_answers,omitempty"`
+	RemoteAnswers     []string `json:"remote_answers,omitempty"`
+	LocalTTL          uint32   `json:"local_ttl,omitempty"`
+	RemoteTTL         uint32   `json:"remote_ttl,omitempty"`
+	LocalErr          string   `json:"local_err,omitempty"`
+	RemoteErr         string   `json:"remote_err,omitempty"`
 }
 
 // SplitDNSResult summarizes split-horizon DNS differences across queried record types.
 type SplitDNSResult struct {
-	Domain        string               `json:"domain"`
-	OverallStatus string               `json:"overall_status"`
-	SplitDetected bool                 `json:"split_detected"`
-	Comparisons   []SplitDNSComparison `json:"comparisons"`
-	Timestamp     string               `json:"timestamp"`
+	Domain            string               `json:"domain"`
+	OverallStatus     string               `json:"overall_status"`
+	SplitDetected     bool                 `json:"split_detected"`
+	SplitStatus       string               `json:"split_status,omitempty"`
+	SharedLocalError  string               `json:"shared_local_error,omitempty"`
+	SharedRemoteError string               `json:"shared_remote_error,omitempty"`
+	Comparisons       []SplitDNSComparison `json:"comparisons"`
+	Timestamp         string               `json:"timestamp"`
 }
 
 type dnsSideOutcome struct {
-	answers []string
-	ttl     uint32
-	rcode   int
-	errMsg  string
+	answers     []string
+	ttl         uint32
+	rcode       int
+	errMsg      string
+	unreachable bool
 }
 
 const (
-	splitStatusMatch        = "MATCH"
-	splitStatusSplitLocal   = "SPLIT-LOCAL"
-	splitStatusLocalOnly    = "LOCAL-ONLY"
-	splitStatusPublicOnly   = "PUBLIC-ONLY"
-	splitStatusBothNXDomain = "BOTH-NXDOMAIN"
-	splitStatusError        = "ERROR"
+	splitStatusMatch             = "MATCH"
+	splitStatusSplitLocal        = "SPLIT-LOCAL"
+	splitStatusLocalOnly         = "LOCAL-ONLY"
+	splitStatusPublicOnly        = "PUBLIC-ONLY"
+	splitStatusPublicUnreachable = "PUBLIC-UNREACHABLE"
+	splitStatusBothNXDomain      = "BOTH-NXDOMAIN"
+	splitStatusError             = "ERROR"
+
+	splitYes     = "yes"
+	splitNo      = "no"
+	splitUnknown = "unknown"
 
 	maxSplitDNSRecordTypes = 10
 	maxSplitDNSConcurrency = 5
@@ -94,13 +106,22 @@ func ExecuteSplitDNSAudit(ctx context.Context, params SplitDNSParams, dnsCfg *dn
 
 	_ = g.Wait()
 
-	overallStatus, splitDetected := summarizeSplitDNS(comparisons)
+	overallStatus, splitDetected, splitStatus := summarizeSplitDNS(comparisons)
+	sharedLocalErr := collapseSharedDNSError(comparisons, func(c *SplitDNSComparison) string {
+		return c.LocalErr
+	})
+	sharedRemoteErr := collapseSharedDNSError(comparisons, func(c *SplitDNSComparison) string {
+		return c.RemoteErr
+	})
 	return &SplitDNSResult{
-		Domain:        domain,
-		OverallStatus: overallStatus,
-		SplitDetected: splitDetected,
-		Comparisons:   comparisons,
-		Timestamp:     time.Now().UTC().Format(time.RFC3339),
+		Domain:            domain,
+		OverallStatus:     overallStatus,
+		SplitDetected:     splitDetected,
+		SplitStatus:       splitStatus,
+		SharedLocalError:  sharedLocalErr,
+		SharedRemoteError: sharedRemoteErr,
+		Comparisons:       comparisons,
+		Timestamp:         time.Now().UTC().Format(time.RFC3339),
 	}, nil
 }
 
@@ -176,20 +197,24 @@ func auditSplitDNSRecordType(ctx context.Context, domain, recordType string, dns
 	status := classifySplitDNSComparison(localOutcome, remoteOutcome)
 
 	return SplitDNSComparison{
-		RecordType:    recordType,
-		Status:        status,
-		LocalAnswers:  localOutcome.answers,
-		RemoteAnswers: remoteOutcome.answers,
-		LocalTTL:      localOutcome.ttl,
-		RemoteTTL:     remoteOutcome.ttl,
-		LocalErr:      localOutcome.errMsg,
-		RemoteErr:     remoteOutcome.errMsg,
+		RecordType:        recordType,
+		Status:            status,
+		RemoteUnreachable: remoteOutcome.unreachable,
+		LocalAnswers:      localOutcome.answers,
+		RemoteAnswers:     remoteOutcome.answers,
+		LocalTTL:          localOutcome.ttl,
+		RemoteTTL:         remoteOutcome.ttl,
+		LocalErr:          localOutcome.errMsg,
+		RemoteErr:         remoteOutcome.errMsg,
 	}
 }
 
 func extractDNSSideOutcome(resp *dns.DNSResponse, queryErr error) dnsSideOutcome {
 	if queryErr != nil {
-		return dnsSideOutcome{errMsg: queryErr.Error()}
+		return dnsSideOutcome{
+			errMsg:      queryErr.Error(),
+			unreachable: isPublicDoHUnreachableError(queryErr),
+		}
 	}
 	if resp == nil {
 		return dnsSideOutcome{errMsg: "empty DNS response"}
@@ -261,7 +286,7 @@ func normalizeDNSAnswerValue(typeName, data string) string {
 
 func classifySplitDNSComparison(localSide, remoteSide dnsSideOutcome) string {
 	hasLocalErr := localSide.errMsg != ""
-	hasRemoteErr := remoteSide.errMsg != ""
+	hasRemoteErr := remoteSide.errMsg != "" || remoteSide.unreachable
 	hasLocalAns := len(localSide.answers) > 0
 	hasRemoteAns := len(remoteSide.answers) > 0
 
@@ -274,6 +299,9 @@ func classifySplitDNSComparison(localSide, remoteSide dnsSideOutcome) string {
 		}
 		return splitStatusError
 	case !hasLocalErr && hasRemoteErr:
+		if remoteSide.unreachable {
+			return splitStatusPublicUnreachable
+		}
 		if hasLocalAns {
 			return splitStatusLocalOnly
 		}
@@ -303,8 +331,9 @@ func classifySplitDNSComparison(localSide, remoteSide dnsSideOutcome) string {
 	return splitStatusMatch
 }
 
-func summarizeSplitDNS(comparisons []SplitDNSComparison) (string, bool) {
+func summarizeSplitDNS(comparisons []SplitDNSComparison) (string, bool, string) {
 	splitCount := 0
+	unreachableCount := 0
 	matchCount := 0
 	nxCount := 0
 	errCount := 0
@@ -313,6 +342,8 @@ func summarizeSplitDNS(comparisons []SplitDNSComparison) (string, bool) {
 		switch comparisons[i].Status {
 		case splitStatusSplitLocal, splitStatusLocalOnly, splitStatusPublicOnly:
 			splitCount++
+		case splitStatusPublicUnreachable:
+			unreachableCount++
 		case splitStatusMatch:
 			matchCount++
 		case splitStatusBothNXDomain:
@@ -323,19 +354,67 @@ func summarizeSplitDNS(comparisons []SplitDNSComparison) (string, bool) {
 	}
 
 	if splitCount > 0 {
-		return "SPLIT-DETECTED", true
+		return "SPLIT-DETECTED", true, splitYes
+	}
+	if unreachableCount > 0 {
+		return splitStatusPublicUnreachable, false, splitUnknown
 	}
 	if errCount > 0 && matchCount == 0 && nxCount == 0 {
-		return splitStatusError, false
+		return splitStatusError, false, splitUnknown
 	}
 	if errCount > 0 {
-		return "PARTIAL-ERROR", false
+		return "PARTIAL-ERROR", false, splitUnknown
 	}
 	if matchCount > 0 {
-		return splitStatusMatch, false
+		return splitStatusMatch, false, splitNo
 	}
 	if nxCount > 0 {
-		return splitStatusBothNXDomain, false
+		return splitStatusBothNXDomain, false, splitNo
 	}
-	return splitStatusMatch, false
+	return splitStatusMatch, false, splitNo
+}
+
+func isPublicDoHUnreachableError(err error) bool {
+	if err == nil ||
+		errors.Is(err, context.Canceled) ||
+		errors.Is(err, security.ErrTargetDenied) ||
+		errors.Is(err, security.ErrTargetNotAllowed) ||
+		errors.Is(err, security.ErrTargetInvalid) {
+		return false
+	}
+	if errors.Is(err, dns.ErrPublicDoHUnreachable) ||
+		errors.Is(err, context.DeadlineExceeded) ||
+		errors.Is(err, syscall.ECONNREFUSED) {
+		return true
+	}
+	var opErr *net.OpError
+	if errors.As(err, &opErr) {
+		return true
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr)
+}
+
+func collapseSharedDNSError(comparisons []SplitDNSComparison, extract func(*SplitDNSComparison) string) string {
+	if len(comparisons) == 0 {
+		return ""
+	}
+	var shared string
+	errCount := 0
+	for i := range comparisons {
+		msg := extract(&comparisons[i])
+		if msg == "" {
+			continue
+		}
+		if errCount == 0 {
+			shared = msg
+		} else if msg != shared {
+			return ""
+		}
+		errCount++
+	}
+	if errCount >= 2 || (errCount == 1 && len(comparisons) == 1) {
+		return shared
+	}
+	return ""
 }

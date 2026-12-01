@@ -20,11 +20,14 @@
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = String(text); return n; };
   const chartsApi = () => globalScope.NetUtilsCharts || globalScope.NetutilsCharts || null;
   const resultsApi = () => globalScope.NetUtilsResults || globalScope.NetutilsResults || null;
-  const destsApi = () => globalScope.NetUtilsDestinations || globalScope.NetutilsDestinations || null;
+  const destsApi = () => globalScope.NetUtilsDestinations || globalScope.NetutilsDestinations || globalScope.StudioDestinations || null;
   const railApi = () => globalScope.NetUtilsRail || null;
   const inspectorApi = () => globalScope.NetUtilsInspector || null;
   const homeViewsApi = () => globalScope.NetUtilsHomeViews || globalScope.NetutilsHomeViews || null;
   const progressApi = () => globalScope.NetUtilsStudioProgress || null;
+  const isDiscoverTool = (id) => id === "upnp" || id === "bonjour";
+  const normalizeTarget = (raw) => (destsApi() && destsApi().normalizeTargetInput ? destsApi().normalizeTargetInput(raw) : String(raw || "").trim());
+  const normalizeCompare = (raw) => (destsApi() && destsApi().normalizeCompareTargets ? destsApi().normalizeCompareTargets(raw) : String(raw || "").split(/[,\s]+/).map((s) => s.trim()).filter(Boolean));
   const getToolMeta = (id) => Object.assign({ id, label: BACKEND_LABELS[id] || id || "Check", placeholder: "1.1.1.1", modes: [], hasCommandBar: id !== "info" && id !== "watcher" }, TOOL_EXTRA[id] || {}, (railApi() && railApi().getToolMeta ? railApi().getToolMeta(id) : null) || {});
   const getCheckLabel = (id) => BACKEND_LABELS[id] || getToolMeta(id).label || id || "Check";
   const announce = (msg) => { const l = $("a11yAnnouncer"); if (l && msg) { l.textContent = ""; globalScope.setTimeout(() => { l.textContent = String(msg); }, 20); } };
@@ -45,22 +48,15 @@
     return next;
   }
   function applyTheme(theme) { const next = syncThemeDom(theme); storeVal(globalScope.localStorage, THEME_KEY, next); if (typeof globalScope.CustomEvent === "function") globalScope.dispatchEvent(new globalScope.CustomEvent("netutils-theme-changed", { detail: { theme: next } })); }
-  function applyDensity(density) {
-    const next = density === "d3" ? "d3" : "d2"; document.documentElement.dataset.density = next;
-    document.querySelectorAll("#densityToggle [data-density]").forEach((b) => { const act = b.getAttribute("data-density") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); });
-    storeVal(globalScope.localStorage, DENSITY_KEY, next);
-  }
+  function applyDensity(density) { const next = density === "d3" ? "d3" : "d2"; document.documentElement.dataset.density = next; document.querySelectorAll("#densityToggle [data-density]").forEach((b) => { const act = b.getAttribute("data-density") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); }); storeVal(globalScope.localStorage, DENSITY_KEY, next); }
   const isNativePopover = () => typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover");
   const clearPopoverPos = (pop) => { if (!pop) return; Object.assign(pop.style, { position: "", margin: "", inset: "", top: "", left: "" }); pop.style.removeProperty("position-anchor"); };
   function clampPopover(btn, pop, alignEnd) {
-    if (!pop || !btn) return;
-    clearPopoverPos(pop);
-    const rect = pop.getBoundingClientRect(), trig = btn.getBoundingClientRect(), pad = 8;
+    if (!pop || !btn) return; clearPopoverPos(pop);
+    const rect = pop.getBoundingClientRect(), trig = btn.getBoundingClientRect(), pad = 8, vw = globalScope.innerWidth || 1024, vh = globalScope.innerHeight || 768;
     const anchored = typeof globalScope.CSS !== "undefined" && typeof globalScope.CSS.supports === "function" && globalScope.CSS.supports("position-area", "block-end");
-    const vw = globalScope.innerWidth || 1024, vh = globalScope.innerHeight || 768;
     if (anchored && rect.right <= vw - pad && rect.left >= pad && rect.bottom <= vh - pad && rect.top >= pad) return;
-    const rawTop = trig.bottom + 6 + rect.height <= vh - pad ? trig.bottom + 6 : Math.max(pad, trig.top - rect.height - 6);
-    const rawLeft = alignEnd ? trig.right - rect.width : trig.left;
+    const rawTop = trig.bottom + 6 + rect.height <= vh - pad ? trig.bottom + 6 : Math.max(pad, trig.top - rect.height - 6), rawLeft = alignEnd ? trig.right - rect.width : trig.left;
     pop.style.setProperty("position-anchor", "none");
     Object.assign(pop.style, { position: "fixed", margin: "0", inset: "auto", top: Math.round(Math.min(Math.max(pad, rawTop), Math.max(pad, vh - rect.height - pad))) + "px", left: Math.round(Math.min(Math.max(pad, rawLeft), Math.max(pad, vw - rect.width - pad))) + "px" });
   }
@@ -70,7 +66,6 @@
     pop.classList.remove("is-open"); clearPopoverPos(pop); if (btn) btn.setAttribute("aria-expanded", "false");
   }
   const closeAllPopovers = () => { closePopover("appearanceBtn", "appearancePopover"); closePopover("demoBadgeBtn", "demoModePopover"); };
-
   async function apiFetch(url, opts) {
     const cfg = opts || {}, headers = { Accept: "application/json" }, req = { method: cfg.method || "GET", headers, credentials: "same-origin" };
     if (cfg.signal) req.signal = cfg.signal;
@@ -131,15 +126,13 @@
   }
   const getSelectedBaseline = () => { const sel = $("baselineSelect"); return !sel ? "" : sel.value === "custom" ? ($("baselineInput") ? $("baselineInput").value.trim() : "") : sel.value; };
   const deriveLanCidr = () => { const re = /^(?:\d{1,3}\.){3}\d{1,3}\/(?:[0-9]|[12]\d|3[0-2])$/, lq = ($("lanFilterInput") ? $("lanFilterInput").value : "").trim(), tq = ($("targetInput") ? $("targetInput").value : "").trim(); return re.test(lq) ? lq : (re.test(tq) ? tq : ""); };
-
   function ingestLanData(lan) { const src = lan || {}; state.lanData = { physical: Array.isArray(src.physical) ? src.physical : [], virtual: Array.isArray(src.virtual) ? src.virtual : [] }; if (src.snapshot_diff) state.snapshotDiff = src.snapshot_diff; upsertBaselineOption(src.baseline_id, false); }
   function renderSnapshotDiff(diff) {
-    const d = diff || {}; state.snapshotDiff = d; $("snapshotDiffPanel").hidden = false; upsertBaselineOption(d.baseline_id, false); upsertBaselineOption(d.current_id, false);
-    $("snapshotDiffMeta").textContent = (d.baseline_id || "baseline") + " → " + (d.current_id || "current");
+    const d = diff || {}; state.snapshotDiff = d; $("snapshotDiffPanel").hidden = false; upsertBaselineOption(d.baseline_id, false); upsertBaselineOption(d.current_id, false); $("snapshotDiffMeta").textContent = (d.baseline_id || "baseline") + " → " + (d.current_id || "current");
     [["diffAddedList", "diffAddedCount", d.added], ["diffRemovedList", "diffRemovedCount", d.removed], ["diffChangedList", "diffChangedCount", d.changed]].forEach(([lId, cId, raw]) => {
       const list = Array.isArray(raw) ? raw : [], frag = document.createDocumentFragment(); $(cId).textContent = String(list.length);
-      if (!list.length) frag.appendChild(el("li", "diff-item-empty", "None"));
-      list.forEach((item) => frag.appendChild(el("li", "diff-item", typeof item === "string" ? item : JSON.stringify(item)))); $(lId).replaceChildren(frag);
+      if (!list.length) frag.appendChild(el("li", "diff-item-empty", "None")); else list.forEach((item) => frag.appendChild(el("li", "diff-item", typeof item === "string" ? item : JSON.stringify(item))));
+      $(lId).replaceChildren(frag);
     });
   }
   const syncHistoryRangeUI = (range) => document.querySelectorAll("#historyRangeGroup [data-range]").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-range") === range ? "true" : "false"));
@@ -164,9 +157,8 @@
     });
     $("jobArchiveEmpty").hidden = jobs.length > 0; $("jobArchiveTableWrap").hidden = jobs.length === 0;
     renderTableRows($("jobArchiveBody"), jobs, (job) => {
-      const btn = el("button", "va-btn va-btn-xs va-btn-ghost tabular-nums", (job.job_id || "—").slice(0, 22)), pill = el("span", "va-pill", String(job.status || "OK").toUpperCase());
-      btn.type = "button"; setStatusPill(pill, pill.textContent);
-      return { jobId: job.job_id || "", cells: [["Run", btn], ["Check", getCheckLabel(job.tool)], ["Destination", job.target], ["Status", pill], ["Summary", job.summary || "—"], ["Recorded", fmtTime(job.created_at), "tabular-nums"]] };
+      const pill = el("span", "va-pill", String(job.status || "OK").toUpperCase()), jid = job.job_id || ""; setStatusPill(pill, pill.textContent);
+      return { jobId: jid, onClick: jid ? () => { if (resultsApi()) resultsApi().openJobDrawer(jid); } : null, cells: [["Check", getCheckLabel(job.tool)], ["Destination", job.target], ["Status", pill], ["Summary", job.summary || "—"], ["Recorded", fmtTime(job.created_at), "tabular-nums"]] };
     });
     $("jobArchiveCount").textContent = jobs.length + (jobs.length === 1 ? " run" : " runs");
   }
@@ -188,14 +180,9 @@
     if (force && !isChartFree && mode) { if (narrow) { if (mode !== "split") state.narrowViewMode = mode; } else state.desktopViewMode = mode; }
     let next = isChartFree ? "list" : (mode || (narrow ? (state.narrowViewMode || "list") : (state.desktopViewMode || "split")));
     if (!isChartFree && !hasStandaloneChart && next === "chart") { next = narrow ? "list" : "split"; if (!narrow) state.desktopViewMode = "split"; }
-    if (narrow && next === "split") next = "list";
-    applyViewDom(next); syncInspectorOverview(next, narrow); if (charts && charts.refreshAll) charts.refreshAll();
+    if (narrow && next === "split") next = "list"; applyViewDom(next); syncInspectorOverview(next, narrow); if (charts && charts.refreshAll) charts.refreshAll();
   }
-  function renderInfoPanel(infoObj) {
-    state.infoPayload = infoObj || null;
-    if (homeViewsApi() && homeViewsApi().renderInfoDashboard) homeViewsApi().renderInfoDashboard(infoObj, { onRefresh: (cidr) => loadLiveInfo(cidr), onSubnetChange: (cidr) => loadLiveInfo(cidr), onPivot: handleInspectorPivot });
-    if (resultsApi() && resultsApi().updateTelemetryFooter) resultsApi().updateTelemetryFooter(infoObj, null, "info");
-  }
+  function renderInfoPanel(infoObj) { state.infoPayload = infoObj || null; if (homeViewsApi() && homeViewsApi().renderInfoDashboard) homeViewsApi().renderInfoDashboard(infoObj, { onRefresh: (cidr) => loadLiveInfo(cidr), onSubnetChange: (cidr) => loadLiveInfo(cidr), onPivot: handleInspectorPivot }); if (resultsApi() && resultsApi().updateTelemetryFooter) resultsApi().updateTelemetryFooter(infoObj, null, "info"); }
   async function loadLiveInfo(subnetCidr) {
     if (state.mode === "demo") { const s = state.demoSnapshot && state.demoSnapshot.tool_samples && state.demoSnapshot.tool_samples.info; if (s) renderInfoPanel(s); return; }
     if (state.mode === "live") { const r = await apiFetch("./api/info" + (subnetCidr ? "?subnet_cidr=" + encodeURIComponent(subnetCidr) : "")); if (r.res.ok) renderInfoPanel(r.data); }
@@ -209,12 +196,17 @@
     setTxt("runProgressLabel", "Running " + getToolMeta(state.activeTool).label); setTxt("runProgressHint", progressApi() ? progressApi().describeCheckHint(active.toolName, active.target) : "Running check…"); setTxt("runProgressTimer", elapsed);
   }
   function syncToolInputs(toolId) {
-    const meta = getToolMeta(toolId), modeSel = $("cmdModeSelect"), targetEl = $("targetInput");
+    const meta = getToolMeta(toolId), modeSel = $("cmdModeSelect"), targetEl = $("targetInput"), isDiscover = isDiscoverTool(toolId);
     if (modeSel) { const modes = Array.isArray(meta.modes) ? meta.modes : [], frag = document.createDocumentFragment(); modes.forEach((m) => { const o = document.createElement("option"); o.value = m.value; o.textContent = m.label; frag.appendChild(o); }); modeSel.replaceChildren(frag); modeSel.hidden = modes.length === 0; }
+    if ($("saveCurrentDestBtn")) $("saveCurrentDestBtn").hidden = isDiscover; if ($("discoverFilterInput")) $("discoverFilterInput").hidden = !isDiscover;
     if (targetEl) {
-      targetEl.placeholder = meta.placeholder || "1.1.1.1"; const cur = targetEl.value.trim();
-      if (!cur || cur === state.autoFilledTarget) { targetEl.value = meta.defaultTarget || ""; state.autoFilledTarget = meta.defaultTarget || ""; }
-      targetEl.required = !meta.optional && !(meta.mac && $("wakeMacInput") && $("wakeMacInput").value.trim()); if (!targetEl.required) syncValidity(targetEl, "");
+      targetEl.hidden = isDiscover;
+      if (isDiscover) { targetEl.required = false; syncValidity(targetEl, ""); }
+      else {
+        targetEl.placeholder = meta.placeholder || "1.1.1.1"; const cur = targetEl.value.trim();
+        if (!cur || cur === state.autoFilledTarget) { targetEl.value = meta.defaultTarget || ""; state.autoFilledTarget = meta.defaultTarget || ""; }
+        targetEl.required = !meta.optional && !(meta.mac && $("wakeMacInput") && $("wakeMacInput").value.trim()); if (!targetEl.required) syncValidity(targetEl, "");
+      }
     }
     const extraFlags = [["portsWrap", Boolean(meta && meta["ports"])], ["traceMaxHopsWrap", Boolean(meta && meta["trace"])], ["wakeMacWrap", Boolean(meta && meta["mac"])], ["ipCalcOptsWrap", Boolean(meta && meta["ipCalc"])], ["lanOptsWrap", Boolean(meta && meta["lan"])], ["httpCompareWrap", Boolean(meta && meta["httpCompare"])]];
     extraFlags.forEach(([id, show]) => { if ($(id)) $(id).hidden = !show; });
@@ -227,6 +219,7 @@
   function selectTool(toolId, opts) {
     const meta = getToolMeta(toolId), id = meta.id || "info", hasCmd = id !== "info" && id !== "watcher", skipAuto = Boolean(opts && opts.skipAutoDemo);
     state.activeTool = id; state.lastRun = null;
+    if ($("discoverFilterInput")) { $("discoverFilterInput").value = ""; globalScope.StudioDiscoverViews?.setDiscoverFilterQuery?.(""); }
     if (railApi()) { railApi().setActive(id); if (railApi().closeOptionsPopover) railApi().closeOptionsPopover(); }
     if (inspectorApi()) { if (inspectorApi().clearOverview) inspectorApi().clearOverview(); inspectorApi().close(); }
     if (globalScope.location.hash !== "#tool=" + id && globalScope.history && globalScope.history.replaceState) { try { globalScope.history.replaceState(null, "", "#tool=" + encodeURIComponent(id)); } catch (_) {} }
@@ -240,12 +233,12 @@
     } else {
       syncToolInputs(id); syncActiveRunUI(); setViewMode();
       if (!skipAuto) {
-        if (state.mode === "demo") { const sample = (state.demoSnapshot && state.demoSnapshot.tool_samples && state.demoSnapshot.tool_samples[id]) || buildDemoOutcome(buildToolRequest(id).tool, $("targetInput").value.trim()); if (sample && resultsApi()) resultsApi().renderOutcome(sample, true); }
+        if (state.mode === "demo") { const sample = (state.demoSnapshot && state.demoSnapshot.tool_samples && state.demoSnapshot.tool_samples[id]) || buildDemoOutcome(buildToolRequest(id).tool, isDiscoverTool(id) ? "" : normalizeTarget($("targetInput").value)); if (sample && resultsApi()) resultsApi().renderOutcome(sample, true); }
         else if (state.toolOutcomes.has(id) && resultsApi()) resultsApi().renderOutcome(state.toolOutcomes.get(id), true);
         else if (resultsApi() && resultsApi().clearMainOutcome) resultsApi().clearMainOutcome(id);
       }
     }
-    if (opts && opts.focusTarget && $("targetInput") && hasCmd) $("targetInput").focus();
+    if (opts && opts.focusTarget && hasCmd) { const f = isDiscoverTool(id) ? $("discoverFilterInput") : $("targetInput"); if (f) f.focus(); }
   }
   function ensureRunSurfaceVisible(tool) {
     if (tool === "network_info") { if (state.activeTool !== "info") selectTool("info", { skipAutoDemo: true, skipAutoLoad: true }); return "info"; }
@@ -257,12 +250,11 @@
   }
 
   function buildToolRequest(toolId) {
-    const mode = $("cmdModeSelect") ? $("cmdModeSelect").value : "", t = ($("targetInput") ? $("targetInput").value : "").trim(), isMac = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i;
+    const mode = $("cmdModeSelect") ? $("cmdModeSelect").value : "", t = isDiscoverTool(toolId) ? "" : normalizeTarget($("targetInput") ? $("targetInput").value : ""), isMac = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i;
     const hops = Math.min(30, Math.max(1, parseInt(($("cmdMaxHopsInput") && $("cmdMaxHopsInput").value) || "30", 10) || 30));
     const lanCidr = t || deriveLanCidr(), baseCidr = lanCidr ? { cidr: lanCidr } : {}, mac = ($("wakeMacInput") ? $("wakeMacInput").value : "").trim() || (isMac.test(t) ? t : "");
     const preset = $("portsPresetSelect") ? $("portsPresetSelect").value : "", ports = (preset === "custom" || mode === "custom") ? $("customPortsInput").value.trim() : (preset || mode || "common");
-    const cmp = ($("httpCompareInput") ? $("httpCompareInput").value : "").split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
-    const sup = ($("ipSupernetInput") ? $("ipSupernetInput").value : "").split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
+    const cmp = normalizeCompare($("httpCompareInput") ? $("httpCompareInput").value : ""), sup = ($("ipSupernetInput") ? $("ipSupernetInput").value : "").split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
     const superCidrs = sup.length ? sup : (mode === "supernet" && t ? t.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean) : []);
     const ipArgs = {}; if (t && mode !== "supernet") ipArgs.cidr = t;
     const sp = parseInt(($("ipSplitPrefixInput") && $("ipSplitPrefixInput").value) || "", 10); if (sp > 0) ipArgs.split_prefix = sp;
@@ -274,11 +266,11 @@
       ping: mode === "tcp" ? { tool: "tcp_port_scan", target: t, args: { target: t, ports: "80,443" } } : mode === "http" ? { tool: "http_ping", target: t, args: { url: /^https?:\/\//i.test(t) ? t : "https://" + t } } : { tool: "ping", target: t, args: { target: t } },
       "multi-ping": { tool: "recipe_diff_ping", target: t, args: { target: t } },
       dns: { tool: mode === "AUTO_REMOTE" ? "remote_dns_query" : "local_dns_query", target: t, args: { domain: t, record_type: mode === "AUTO_REMOTE" ? "AUTO" : (mode || "AUTO") } },
-      "local-network": mode === "arp_passive" || mode === "arp_active" ? { tool: "arp_neighbor_sweep", target: lanCidr, args: Object.assign({ active_probe: mode === "arp_active", resolve_ptr: true }, baseCidr) } : { tool: "recipe_lan_radar", target: lanCidr, args: Object.assign({ active_arp: true, resolve_ptr: true, discover_services: true, netbios: true }, baseCidr) },
+      "local-network": mode === "arp_passive" || mode === "arp_active" ? { tool: "arp_neighbor_sweep", target: lanCidr, args: Object.assign({ active_probe: mode === "arp_active", resolve_ptr: true }, baseCidr) } : { tool: "recipe_lan_radar", target: lanCidr, args: Object.assign({ active_arp: true, resolve_ptr: true, discover_services: true, tcp_probe: Boolean(lanCidr), netbios: true }, baseCidr) },
       "subnet-scan": { tool: "recipe_lan_radar", target: t, args: { cidr: t, active_arp: mode === "tcp_fused", resolve_ptr: true, discover_services: true, tcp_probe: true, netbios: true } },
       "port-scan": { tool: "tcp_port_scan", target: t, args: { target: t, ports: ports || "common" } },
-      upnp: { tool: "mdns_ssdp_discover", target: mode || "ssdp", args: { protocol: mode || "ssdp" } },
-      bonjour: { tool: "mdns_ssdp_discover", target: mode || "mdns", args: { protocol: mode || "mdns" } },
+      upnp: { tool: "mdns_ssdp_discover", target: "", args: { protocol: mode || "ssdp" } },
+      bonjour: { tool: "mdns_ssdp_discover", target: "", args: { protocol: mode || "mdns" } },
       "split-dns": { tool: mode === "audit" ? "split_dns_audit" : "recipe_diff_dns", target: t, args: { domain: t } },
       "http-tls": mode === "tls_only" ? { tool: "tls_certificate_check", target: t, args: { domain: t.replace(/^https?:\/\//i, "").split("/")[0] } } : mode === "http_only" ? { tool: "http_ping", target: t, args: { url: t } } : { tool: "recipe_diff_http", target: t, args: Object.assign({ url: t }, cmp.length ? { compare_urls: cmp } : {}) },
       whois: { tool: "whois_query", target: t, args: { domain: t } },
@@ -299,14 +291,12 @@
     if (surface === "drawer") { if ($("jobDrawerSummary")) $("jobDrawerSummary").textContent = "Run cancelled by operator."; return announce("Run cancelled by operator."); }
     if (runSeq != null && runSeq !== state.liveJobSeq) return;
     state.liveJobSeq += 1; clearRunSubBadges(); setStatusPill($("runStatusBadge"), "Cancelled", "muted");
-    if ($("runResultDuration")) $("runResultDuration").textContent = "Cancelled";
-    if ($("runResultSummary")) $("runResultSummary").textContent = "Run cancelled by operator."; announce("Run cancelled by operator.");
+    if ($("runResultDuration")) $("runResultDuration").textContent = "Cancelled"; if ($("runResultSummary")) $("runResultSummary").textContent = "Run cancelled by operator."; announce("Run cancelled by operator.");
   }
   function finishToolRun(toolId, expectedEntry) {
     const entry = state.runningRuns.get(toolId); if (!entry || (expectedEntry && entry !== expectedEntry)) return;
-    if (entry.timerId) globalScope.clearInterval(entry.timerId);
-    state.runningRuns.delete(toolId); if (railApi()) railApi().setRunningTools(new Set(state.runningRuns.keys()));
-    if (state.activeTool === toolId) syncActiveRunUI();
+    if (entry.timerId) globalScope.clearInterval(entry.timerId); state.runningRuns.delete(toolId);
+    if (railApi()) railApi().setRunningTools(new Set(state.runningRuns.keys())); if (state.activeTool === toolId) syncActiveRunUI();
   }
 
   async function executeRun(payload, opts) {
@@ -367,15 +357,16 @@
     selectTool(action); state.autoFilledTarget = ""; const tgt = (action === "ip-calc" || action === "subnet-scan") ? (s.pivotCIDR || s.pivotTarget) : s.pivotTarget;
     if ($("targetInput") && tgt) $("targetInput").value = tgt; executeRun(buildToolRequest(action), { toolId: action });
   }
+  const unlockErrorMsg = (r) => (r && (r.res.status === 429 || r.data.locked_out)) ? "Too many failed attempts. Try again shortly." : "Invalid operator passphrase.";
+  function enterLiveWorkspace(r) { setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false); loadLiveWorkspace(); selectTool(initialToolFromHash()); }
   async function handleUnlockSubmit(ev) {
     ev.preventDefault(); const passInput = $("passphraseInput"), candidate = passInput.value.trim(), btn = $("unlockSubmitBtn");
     if (!syncValidity(passInput, candidate ? "" : "Enter the operator passphrase.")) return passInput.focus();
     btn.setAttribute("aria-busy", "true");
     try {
       const r = await apiFetch("./api/unlock", { method: "POST", bodyObj: { passphrase: candidate }, skipAuthRedirect: true });
-      if (!r.res.ok || r.data.locked === true) { const msg = r.res.status === 429 || r.data.locked_out ? "Too many failed attempts. Try again shortly." : "Invalid operator passphrase."; syncValidity(passInput, msg); announce(msg); return passInput.focus(); }
-      if ($("unlockForm")) $("unlockForm").reset(); syncValidity(passInput, ""); setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false);
-      announce("Network studio unlocked."); loadLiveWorkspace(); selectTool(initialToolFromHash());
+      if (!r.res.ok || r.data.locked === true) { const msg = unlockErrorMsg(r); syncValidity(passInput, msg); announce(msg); return passInput.focus(); }
+      if ($("unlockForm")) $("unlockForm").reset(); syncValidity(passInput, ""); announce("Network studio unlocked."); enterLiveWorkspace(r);
     } catch (_) { syncValidity(passInput, "Unable to reach studio unlock endpoint."); } finally { btn.setAttribute("aria-busy", "false"); }
   }
   function bindCommandAndLanEvents() {
@@ -387,15 +378,18 @@
     on("portsPresetSelect", "change", syncModeSideEffects); on("cmdModeSelect", "change", syncModeSideEffects);
     on("baselineSelect", "change", () => { if ($("customBaselineWrap")) $("customBaselineWrap").hidden = $("baselineSelect").value !== "custom"; });
     on("wakeMacInput", "input", () => syncToolInputs(state.activeTool)); on("targetInput", "input", () => { state.autoFilledTarget = ""; });
+    on("discoverFilterInput", "input", () => { globalScope.StudioDiscoverViews?.setDiscoverFilterQuery?.($("discoverFilterInput").value); });
     const stopActive = () => { const cur = state.runningRuns.get(state.activeTool); if (!cur) return false; try { cur.controller.abort(); } catch (_) {} finishToolRun(state.activeTool, cur); setCalmCancelled("main"); return true; };
     on("runCancelBtn", "click", stopActive);
     on("checkForm", "submit", (ev) => {
       ev.preventDefault(); if (stopActive()) return;
-      const toolId = state.activeTool, targetEl = $("targetInput"), hasSupernet = toolId === "ip-calc" && $("ipSupernetInput") && $("ipSupernetInput").value.trim() !== "";
+      const toolId = state.activeTool, targetEl = $("targetInput"), cmpEl = $("httpCompareInput"), hasSupernet = toolId === "ip-calc" && $("ipSupernetInput") && $("ipSupernetInput").value.trim() !== "";
+      if (targetEl && !isDiscoverTool(toolId) && targetEl.value) { const norm = normalizeTarget(targetEl.value); if (norm !== targetEl.value) { targetEl.value = norm; if (state.autoFilledTarget && norm !== state.autoFilledTarget) state.autoFilledTarget = ""; } }
+      if (cmpEl && toolId === "http-tls" && cmpEl.value.trim()) cmpEl.value = normalizeCompare(cmpEl.value).join(", ");
       if (targetEl && targetEl.required && !hasSupernet && !syncValidity(targetEl, targetEl.value.trim() ? "" : "Enter a destination host, IP, or URL.")) return targetEl.focus();
       executeRun(buildToolRequest(toolId), { toolId });
     });
-    on("saveCurrentDestBtn", "click", () => { if (destsApi()) destsApi().openAddModal({ name: $("targetInput").value.trim(), target: $("targetInput").value.trim(), mac: ($("wakeMacInput") && $("wakeMacInput").value.trim()) || "", default_check: buildToolRequest(state.activeTool).tool }); });
+    on("saveCurrentDestBtn", "click", () => { if (destsApi()) { const t = normalizeTarget($("targetInput").value); destsApi().openAddModal({ name: t, target: t, mac: ($("wakeMacInput") && $("wakeMacInput").value.trim()) || "", default_check: buildToolRequest(state.activeTool).tool }); } });
     on("saveSnapshotBtn", "click", async () => {
       const snapId = "snap-" + new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
       if (state.mode === "demo") { state.savedBaseline = { id: snapId }; upsertBaselineOption(snapId, true); return announce("Saved network baseline " + snapId + "."); }
@@ -424,7 +418,7 @@
       document.addEventListener("click", (ev) => { const p = typeof ev.composedPath === "function" ? ev.composedPath() : [ev.target]; if (isOpen() && !p.includes(pop) && !p.includes(btn)) closePopover(btnId, popId); });
     }
     pop.addEventListener("toggle", (ev) => { const open = ev.newState === "open"; btn.setAttribute("aria-expanded", String(open)); if (open) globalScope.requestAnimationFrame(clamp); else clearPopoverPos(pop); });
-    document.addEventListener("keydown", (ev) => { if (ev.key !== "Escape" || !isOpen()) return; if (!isNative) closePopover(btnId, popId); globalScope.requestAnimationFrame(() => btn.focus({ preventScroll: true })); });
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && isOpen()) { if (!isNative) closePopover(btnId, popId); globalScope.requestAnimationFrame(() => btn.focus({ preventScroll: true })); } });
     globalScope.addEventListener("resize", () => { if (isOpen()) clamp(); });
   }
   function initAppearanceControls() {
@@ -438,7 +432,7 @@
     if (globalScope.NETUTILS_STATIC_DEMO === true) return globalScope.location.assign("../");
     const u = new URL(globalScope.location.href);
     if (u.searchParams.has("demo")) { u.searchParams.delete("demo"); return globalScope.location.assign("./" + u.search + u.hash); }
-    apiFetch("./api/status", { skipAuthRedirect: true }).then((r) => { if (!r.res.ok || r.data.locked === true) enterLockedMode(""); else { setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false); loadLiveWorkspace(); selectTool(initialToolFromHash()); } }).catch(() => globalScope.location.assign("./"));
+    apiFetch("./api/status", { skipAuthRedirect: true }).then((r) => { if (!r.res.ok || r.data.locked === true) enterLockedMode(""); else enterLiveWorkspace(r); }).catch(() => globalScope.location.assign("./"));
   }
   function bindGlobalEvents() {
     initAppearanceControls();
@@ -453,10 +447,8 @@
     on("kpiDestinationsCard", "click", () => { closeAllPopovers(); if (destsApi()) { if (!destsApi().getDestinations().length) destsApi().openEditor({}); else destsApi().openManager(); } });
     on("archiveRunCheckBtn", "click", () => selectTool("ping", { focusTarget: true }));
     on("refreshHistoryBtn", "click", () => { if (state.mode === "demo") applyDemoRange(state.historyRange); else loadLiveWorkspace(); announce("History refreshed."); });
-    on("jobArchiveBody", "click", (ev) => { const row = ev.target.closest("tr[data-job-id]"); if (row && resultsApi()) resultsApi().openJobDrawer(row.getAttribute("data-job-id")); });
     document.addEventListener("click", (ev) => { const vb = ev.target.closest('[data-qe-view="chart"]'); if (vb && chartsApi() && chartsApi().refreshInContainer) chartsApi().refreshInContainer(vb.closest(".va-figure-card")); });
-    globalScope.addEventListener("resize", () => setViewMode());
-    globalScope.addEventListener("hashchange", () => { if (state.mode !== "locked") selectTool(initialToolFromHash()); });
+    globalScope.addEventListener("resize", () => setViewMode()); globalScope.addEventListener("hashchange", () => { if (state.mode !== "locked") selectTool(initialToolFromHash()); });
   }
   function initialToolFromHash() { const m = String(globalScope.location.hash || "").match(/tool=([a-z0-9-]+)/i); return m && ((railApi() && railApi().byId && railApi().byId[m[1]]) || TOOL_EXTRA[m[1]] || m[1] === "info" || m[1] === "watcher") ? m[1] : "info"; }
   function hydrateDemoSnapshot(snap) {
@@ -465,12 +457,16 @@
     if (!state.userSelectedRange) { state.historyRange = (snap && snap.cron && snap.cron.warmup) ? "24h" : ((snap && snap.cron && snap.cron.range) || "30d"); syncHistoryRangeUI(state.historyRange); }
     applyDemoRange(state.historyRange); selectTool(initialToolFromHash());
   }
+  function scrubUrlPassphrase() {
+    const urlParams = new URLSearchParams(globalScope.location.search), urlPassphrase = urlParams.has("passphrase") ? (urlParams.get("passphrase") || "").trim() : "";
+    if (urlParams.has("passphrase")) { urlParams.delete("passphrase"); const qs = urlParams.toString(), nextUrl = globalScope.location.pathname + (qs ? "?" + qs : "") + (globalScope.location.hash || ""); if (globalScope.history && typeof globalScope.history.replaceState === "function") { try { globalScope.history.replaceState(null, "", nextUrl); } catch (_) {} } }
+    return { urlParams, urlPassphrase };
+  }
   async function init() {
-    applyTheme(document.documentElement.dataset.theme || storeVal(globalScope.localStorage, THEME_KEY) || "white");
-    applyDensity(storeVal(globalScope.localStorage, DENSITY_KEY) || document.documentElement.dataset.density || "d2");
+    const { urlParams, urlPassphrase } = scrubUrlPassphrase();
+    applyTheme(document.documentElement.dataset.theme || storeVal(globalScope.localStorage, THEME_KEY) || "white"); applyDensity(storeVal(globalScope.localStorage, DENSITY_KEY) || document.documentElement.dataset.density || "d2");
     globalScope.NetUtilsStudio = { apiFetch, setCalmCancelled, applyTheme, applyDensity, selectTool, ensureRunSurfaceVisible };
-    if (railApi()) railApi().init({ onSelect: selectTool, bindDialogDismiss });
-    if (inspectorApi()) inspectorApi().init({ bindDialogDismiss, onPivot: handleInspectorPivot });
+    if (railApi()) railApi().init({ onSelect: selectTool, bindDialogDismiss }); if (inspectorApi()) inspectorApi().init({ bindDialogDismiss, onPivot: handleInspectorPivot });
     if (resultsApi()) resultsApi().init({
       getCheckLabel, renderTableRows, setStatusPill, badgeVariant, fmtTime, fmtMsText, bindDialogDismiss, ingestLanData, renderSnapshotDiff, ensureRunSurfaceVisible, renderInfoOutcome: renderInfoPanel,
       getActiveTool: () => state.activeTool, getInfoPayload: () => state.infoPayload, getWatcherSummary: () => state.lastSummary,
@@ -491,8 +487,12 @@
       onRunError: (msg, runSeq) => failActiveRun(msg, runSeq), onDestinationsChanged: () => { state.destinationsLoaded = true; renderSummary(state.lastSummary); }
     });
     bindCommandAndLanEvents(); bindGlobalEvents();
-    if (new URLSearchParams(globalScope.location.search).get("demo") === "1" || globalScope.NETUTILS_STATIC_DEMO === true) { const pre = globalScope.__DEMO_SNAPSHOT__ || globalScope.NETUTILS_DEMO_SNAPSHOT; if (pre) return hydrateDemoSnapshot(pre); try { let res = await globalScope.fetch("./api/demo_snapshot", { headers: { Accept: "application/json" } }); if (!res.ok) res = await globalScope.fetch("./demo_snapshots/demo_snapshot.json", { headers: { Accept: "application/json" } }); hydrateDemoSnapshot(await res.json()); } catch (_) { announce("Unable to load sample workspace data."); } return; }
-    try { const r = await apiFetch("./api/status", { skipAuthRedirect: true }); if (!r.res.ok || r.data.locked === true) return enterLockedMode(""); setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false); loadLiveWorkspace(); selectTool(initialToolFromHash()); } catch (_) { enterLockedMode(""); }
+    if (urlParams.get("demo") === "1" || globalScope.NETUTILS_STATIC_DEMO === true) { const pre = globalScope.__DEMO_SNAPSHOT__ || globalScope.NETUTILS_DEMO_SNAPSHOT; if (pre) return hydrateDemoSnapshot(pre); try { let res = await globalScope.fetch("./api/demo_snapshot", { headers: { Accept: "application/json" } }); if (!res.ok) res = await globalScope.fetch("./demo_snapshots/demo_snapshot.json", { headers: { Accept: "application/json" } }); hydrateDemoSnapshot(await res.json()); } catch (_) { announce("Unable to load sample workspace data."); } return; }
+    try {
+      let r = await apiFetch("./api/status", { skipAuthRedirect: true });
+      if (r.res.ok && r.data.locked === true && urlPassphrase) { r = await apiFetch("./api/unlock", { method: "POST", bodyObj: { passphrase: urlPassphrase }, skipAuthRedirect: true }); if (!r.res.ok || r.data.locked === true) return enterLockedMode(unlockErrorMsg(r)); }
+      if (!r.res.ok || r.data.locked === true) return enterLockedMode(""); enterLiveWorkspace(r);
+    } catch (_) { enterLockedMode(""); }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })(typeof window !== "undefined" ? window : globalThis);

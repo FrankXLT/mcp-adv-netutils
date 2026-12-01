@@ -1,11 +1,13 @@
 package port_scan
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -260,6 +262,13 @@ func Execute(ctx context.Context, params PortScanParams, guard *security.TargetG
 		return nil, fmt.Errorf("port scan canceled: %w", err)
 	}
 
+	slices.SortFunc(results, func(a, b PortResult) int {
+		if c := cmp.Compare(portStateRank(a.State), portStateRank(b.State)); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.Port, b.Port)
+	})
+
 	return &PortScanResponse{
 		Target:    target,
 		IP:        resolvedIP,
@@ -267,6 +276,19 @@ func Execute(ctx context.Context, params PortScanParams, guard *security.TargetG
 		OpenCount: int(openCount.Load()),
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 	}, nil
+}
+
+func portStateRank(state string) int {
+	switch state {
+	case "open":
+		return 0
+	case "filtered":
+		return 1
+	case "closed":
+		return 2
+	default:
+		return 3
+	}
 }
 
 func validateTimeout(timeoutMS *int) (time.Duration, error) {

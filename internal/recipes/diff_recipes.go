@@ -6,53 +6,18 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/FrankXLT/mcp-adv-netutils/internal/ascii"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/http_ping"
-	"github.com/FrankXLT/mcp-adv-netutils/internal/ping"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/probe"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/resolver"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/store"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/tls"
 	"golang.org/x/sync/errgroup"
 )
-
-// DiffPingParams configures a multi-hop comparative reachability diagnostic ladder.
-type DiffPingParams struct {
-	Target        string `json:"target"`
-	Gateway       string `json:"gateway,omitempty"`
-	WireGuardPeer string `json:"wireguard_peer,omitempty"`
-	Canary        string `json:"canary,omitempty"`
-	Count         int    `json:"count,omitempty"`
-}
-
-// DiffPingHop records probe results for a single stage of the DiffPing ladder.
-type DiffPingHop struct {
-	Stage      string  `json:"stage"`
-	Address    string  `json:"address"`
-	ProbeMode  string  `json:"probe_mode,omitempty"`
-	LossPct    float64 `json:"loss_pct"`
-	AvgRTTMs   float64 `json:"avg_rtt_ms"`
-	Status     string  `json:"status"`
-	Detail     string  `json:"detail,omitempty"`
-	ARPMAC     string  `json:"arp_mac,omitempty"`
-	ARPPresent bool    `json:"arp_present,omitempty"`
-}
-
-// DiffPingData contains hop-by-hop results, TCP L3 verification, ARP findings, and diagnosis.
-type DiffPingData struct {
-	Target        string             `json:"target"`
-	ResolvedIP    string             `json:"resolved_ip"`
-	Diagnosis     string             `json:"diagnosis"`
-	Hops          []DiffPingHop      `json:"hops"`
-	TCPChecks     []DiffPingTCPCheck `json:"tcp_checks"`
-	ARPNeighbors  int                `json:"arp_neighbors"`
-	GatewaySource string             `json:"gateway_source,omitempty"`
-}
 
 // DiffDNSParams configures split-horizon DNS comparison plus system resolver verification.
 type DiffDNSParams struct {
@@ -62,12 +27,15 @@ type DiffDNSParams struct {
 
 // DiffDNSData combines SplitDNSAudit comparisons with system resolver results.
 type DiffDNSData struct {
-	Domain         string                     `json:"domain"`
-	OverallStatus  string                     `json:"overall_status"`
-	SplitDetected  bool                       `json:"split_detected"`
-	Comparisons    []probe.SplitDNSComparison `json:"comparisons"`
-	SystemResolver *resolver.ResolverResponse `json:"system_resolver,omitempty"`
-	ResolverError  string                     `json:"resolver_error,omitempty"`
+	Domain            string                     `json:"domain"`
+	OverallStatus     string                     `json:"overall_status"`
+	SplitDetected     bool                       `json:"split_detected"`
+	SplitStatus       string                     `json:"split_status,omitempty"`
+	SharedLocalError  string                     `json:"shared_local_error,omitempty"`
+	SharedRemoteError string                     `json:"shared_remote_error,omitempty"`
+	Comparisons       []probe.SplitDNSComparison `json:"comparisons"`
+	SystemResolver    *resolver.ResolverResponse `json:"system_resolver,omitempty"`
+	ResolverError     string                     `json:"resolver_error,omitempty"`
 }
 
 // DiffHTTPParams configures side-by-side HTTP timing and TLS certificate comparison across URLs.
@@ -123,60 +91,6 @@ type DiffSnapshotData struct {
 	Diffs      []DiffSnapshotEntry `json:"diffs"`
 }
 
-type pingHopSpec struct{ stage, address string }
-
-const (
-	defaultCanaryIP    = "1.1.1.1"
-	defaultDiffPingCnt = 2
-)
-
-// ExecuteDiffPing probes loopback, gateway, optional WireGuard peer, canary, and target concurrently,
-// alongside TCP 80/443 RST/SYN-ACK and ARP neighbor verification to localize path failures.
-func ExecuteDiffPing(ctx context.Context, deps Dependencies, params DiffPingParams) (*RecipeResult, error) {
-	if err := validateContext(ctx); err != nil {
-		return nil, err
-	}
-	targetIP, cleanTarget, err := resolveRecipeTarget(ctx, params.Target, deps.Guard)
-	if err != nil {
-		return nil, err
-	}
-	started := time.Now()
-	gw, gwSrc := resolveGateway(params.Gateway)
-	cnt := params.Count
-	if cnt <= 0 {
-		cnt = defaultDiffPingCnt
-	}
-	specs := buildDiffPingSpecs(gw, params.WireGuardPeer, firstNonEmpty(params.Canary, defaultCanaryIP), cleanTarget)
-	hops := make([]DiffPingHop, len(specs))
-	var tcpChecks []DiffPingTCPCheck
-	var arpRes *probe.ARPSweepResult
-	g, gctx := errgroup.WithContext(ctx)
-	g.SetLimit(6)
-	for i, sp := range specs {
-		g.Go(func() error { hops[i] = runHopPing(gctx, sp, cnt, deps.pingCfg()); return nil })
-	}
-	g.Go(func() error { tcpChecks = probeTCPReachability(gctx, targetIP, []int{80, 443}); return nil })
-	g.Go(func() error {
-		arpRes, _ = probe.ExecuteARPSweep(gctx, probe.ARPSweepParams{}, deps.Guard, deps.dnsCfg())
-		return nil
-	})
-	_ = g.Wait()
-
-	rows, spark, health, arpCount := buildDiffPingCardData(hops, tcpChecks, arpRes)
-	diag, status := diagnoseDiffPing(hops, tcpChecks)
-	var notes []string
-	if gw == "" {
-		notes = append(notes, "Default gateway not detected (pass gateway explicitly if needed)")
-	}
-	return makeRecipeResult(&cardSpec{
-		ToolName: "diff_ping", Title: "DIFF PING LADDER", Subtitle: "Hop-by-Hop + TCP L3", Target: cleanTarget,
-		Status: status, Summary: diag, DurationMS: time.Since(started).Milliseconds(),
-		Metrics: []ascii.MetricKV{{Label: "Target IP", Value: targetIP.String()}, {Label: "ARP Cache", Value: strconv.Itoa(arpCount)}},
-		Headers: []string{"Stage", "Address", "Mode", "Loss%", "RTT", "Detail"}, Rows: rows, SparkValues: spark, HealthStates: health, Notes: notes,
-		RawData: DiffPingData{Target: cleanTarget, ResolvedIP: targetIP.String(), Diagnosis: diag, Hops: hops, TCPChecks: tcpChecks, ARPNeighbors: arpCount, GatewaySource: gwSrc},
-	}), nil
-}
-
 // ExecuteDiffDNS compares local vs public DoH DNS records and verifies OS resolver output concurrently.
 func ExecuteDiffDNS(ctx context.Context, deps Dependencies, params DiffDNSParams) (*RecipeResult, error) {
 	if err := validateContext(ctx); err != nil {
@@ -208,13 +122,27 @@ func ExecuteDiffDNS(ctx context.Context, deps Dependencies, params DiffDNSParams
 	} else if resResp != nil {
 		notes = append(notes, fmt.Sprintf("System resolver: IPv4=%v IPv6=%v", resResp.IPv4Addresses, resResp.IPv6Addresses))
 	}
+	if splitRes.SharedLocalError != "" {
+		notes = append(notes, "Shared local DNS error: "+splitRes.SharedLocalError)
+	}
+	if splitRes.SharedRemoteError != "" {
+		notes = append(notes, "Shared remote DNS error: "+splitRes.SharedRemoteError)
+	}
+	splitDNSVal := strconv.FormatBool(splitRes.SplitDetected)
+	if splitRes.SplitStatus == "unknown" {
+		splitDNSVal = "unknown"
+	}
 	summary := fmt.Sprintf("%s: %s (%d record types checked)", splitRes.Domain, splitRes.OverallStatus, len(splitRes.Comparisons))
 	return makeRecipeResult(&cardSpec{
 		ToolName: "diff_dns", Title: "DIFF DNS AUDIT", Subtitle: "Local vs Public DoH", Target: splitRes.Domain,
 		Status: status, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
-		Metrics: []ascii.MetricKV{{Label: "Audit Status", Value: splitRes.OverallStatus}, {Label: "Split DNS", Value: strconv.FormatBool(splitRes.SplitDetected)}},
+		Metrics: []ascii.MetricKV{{Label: "Audit Status", Value: splitRes.OverallStatus}, {Label: "Split DNS", Value: splitDNSVal}},
 		Headers: []string{"Type", "Classification", "Local", "Remote"}, Rows: rows, HealthStates: health, Notes: notes,
-		RawData: DiffDNSData{Domain: splitRes.Domain, OverallStatus: splitRes.OverallStatus, SplitDetected: splitRes.SplitDetected, Comparisons: splitRes.Comparisons, SystemResolver: resResp, ResolverError: resErrMsg},
+		RawData: DiffDNSData{
+			Domain: splitRes.Domain, OverallStatus: splitRes.OverallStatus, SplitDetected: splitRes.SplitDetected,
+			SplitStatus: splitRes.SplitStatus, SharedLocalError: splitRes.SharedLocalError, SharedRemoteError: splitRes.SharedRemoteError,
+			Comparisons: splitRes.Comparisons, SystemResolver: resResp, ResolverError: resErrMsg,
+		},
 	}), nil
 }
 
@@ -358,92 +286,6 @@ func ExecuteDiffSnapshot(ctx context.Context, deps Dependencies, params DiffSnap
 	}), nil
 }
 
-func buildDiffPingSpecs(gw, wgPeer, canary, target string) []pingHopSpec {
-	specs := []pingHopSpec{{stage: "[1] Local Adapter", address: "127.0.0.1"}}
-	for _, item := range []pingHopSpec{{stage: "[2] Gateway", address: gw}, {stage: "[3] WG/WAN Peer", address: wgPeer}} {
-		if addr := strings.TrimSpace(item.address); addr != "" {
-			specs = append(specs, pingHopSpec{stage: item.stage, address: addr})
-		}
-	}
-	if canary != "" && canary != target {
-		specs = append(specs, pingHopSpec{stage: "[4] Public DNS", address: canary})
-	}
-	return append(specs, pingHopSpec{stage: "[5] Target", address: target})
-}
-
-func runHopPing(ctx context.Context, sp pingHopSpec, cnt int, cfg *ping.Config) DiffPingHop {
-	res, err := ping.Execute(ctx, ping.PingParams{Target: sp.address, Count: &cnt}, cfg)
-	if err != nil {
-		return DiffPingHop{Stage: sp.stage, Address: sp.address, LossPct: 100, Status: StatusFAIL, Detail: err.Error()}
-	}
-	st := StatusOK
-	if res.PacketsReceived == 0 {
-		st = StatusFAIL
-	} else if res.PacketLoss > 0 {
-		st = StatusWARN
-	}
-	return DiffPingHop{Stage: sp.stage, Address: sp.address, ProbeMode: res.ProbeMode, LossPct: res.PacketLoss, AvgRTTMs: res.AvgRTT, Status: st, Detail: fmt.Sprintf("%d/%d ok", res.PacketsReceived, res.PacketsSent)}
-}
-
-func diagnoseDiffPing(hops []DiffPingHop, tcpChecks []DiffPingTCPCheck) (string, string) {
-	targetHop := hops[len(hops)-1]
-	if targetHop.Status == StatusFAIL && slices.ContainsFunc(tcpChecks, func(c DiffPingTCPCheck) bool { return c.State == "SYN-ACK" || c.State == "RST" }) {
-		return "ICMP filtered — TCP RST/SYN-ACK proves bidirectional L3 routing", StatusWARN
-	}
-	for i := range hops[:len(hops)-1] {
-		if hops[i].Status != StatusFAIL {
-			continue
-		}
-		switch hops[i].Stage[:3] {
-		case "[1]":
-			return "Local adapter/loopback stack failure", StatusFAIL
-		case "[2]":
-			return "L2/Gateway unreachable (check local ARP and link)", StatusFAIL
-		case "[3]":
-			return "WireGuard/WAN peer unreachable", StatusFAIL
-		case "[4]":
-			if targetHop.Status == StatusFAIL {
-				return "Upstream reference host and target both unreachable", StatusFAIL
-			}
-		}
-	}
-	if targetHop.Status == StatusFAIL {
-		return "Target unreachable across ICMP and TCP 80/443 probes", StatusFAIL
-	}
-	if slices.ContainsFunc(hops, func(h DiffPingHop) bool { return h.Status == StatusWARN }) {
-		return "Path degraded: partial packet loss detected", StatusWARN
-	}
-	return "All probed path hops healthy", StatusOK
-}
-
-func buildDiffPingCardData(hops []DiffPingHop, tcpChecks []DiffPingTCPCheck, arpRes *probe.ARPSweepResult) ([]ascii.TableRow, []float64, []string, int) {
-	byIP, arpCount := make(map[string]probe.ARPNeighbor), 0
-	if arpRes != nil {
-		arpCount = arpRes.TotalCount
-		for i := range arpRes.Neighbors {
-			byIP[arpRes.Neighbors[i].IP] = arpRes.Neighbors[i]
-		}
-	}
-	rows, spark, health := make([]ascii.TableRow, 0, len(hops)+len(tcpChecks)), make([]float64, 0, len(hops)), make([]string, 0, len(hops)+len(tcpChecks))
-	for i := range hops {
-		h, detail := &hops[i], hops[i].Detail
-		if n, ok := byIP[h.Address]; ok {
-			h.ARPPresent, h.ARPMAC, detail = true, n.MAC, detail+" arp="+n.MAC
-		}
-		rows = append(rows, ascii.TableRow{Status: h.Status, Cells: []string{h.Stage, h.Address, h.ProbeMode, fmt.Sprintf("%.0f%%", h.LossPct), fmt.Sprintf("%.2fms", h.AvgRTTMs), detail}})
-		spark, health = append(spark, h.AvgRTTMs), append(health, h.Status)
-	}
-	for _, c := range tcpChecks {
-		st := StatusOK
-		if c.State == "TIMEOUT" {
-			st = StatusWARN
-		}
-		rows = append(rows, ascii.TableRow{Status: st, Cells: []string{"TCP Check", ":" + strconv.Itoa(c.Port), "tcp", "-", fmt.Sprintf("%.2fms", c.RTTMs), c.State}})
-		health = append(health, st)
-	}
-	return rows, spark, health, arpCount
-}
-
 func buildDiffDNSRows(res *probe.SplitDNSResult) ([]ascii.TableRow, []string, string) {
 	rows, health, errCount := make([]ascii.TableRow, 0, len(res.Comparisons)), make([]string, 0, len(res.Comparisons)), 0
 	for i := range res.Comparisons {
@@ -451,7 +293,7 @@ func buildDiffDNSRows(res *probe.SplitDNSResult) ([]ascii.TableRow, []string, st
 		switch c.Status {
 		case "MATCH":
 			rowStatus = StatusOK
-		case "SPLIT-LOCAL", "LOCAL-ONLY", "PUBLIC-ONLY":
+		case "SPLIT-LOCAL", "LOCAL-ONLY", "PUBLIC-ONLY", "PUBLIC-UNREACHABLE":
 			rowStatus = StatusWARN
 		case "ERROR":
 			rowStatus, errCount = StatusFAIL, errCount+1
@@ -462,7 +304,7 @@ func buildDiffDNSRows(res *probe.SplitDNSResult) ([]ascii.TableRow, []string, st
 	overall := StatusOK
 	if errCount == len(res.Comparisons) && errCount > 0 {
 		overall = StatusFAIL
-	} else if res.SplitDetected || errCount > 0 {
+	} else if res.SplitDetected || errCount > 0 || res.OverallStatus == "PUBLIC-UNREACHABLE" || res.OverallStatus == "PARTIAL-ERROR" {
 		overall = StatusWARN
 	}
 	return rows, health, overall

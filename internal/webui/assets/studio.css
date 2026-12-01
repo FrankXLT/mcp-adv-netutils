@@ -363,7 +363,8 @@
   @media (min-width: 900px) and (max-width: 1180px) {
     .workspace-split-body:is([data-view="split"], [data-view="list"]:has(#rowInspectorPane:not([hidden]))) table.trace-ledger-table :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(5)) { display: none; }
     .workspace-split-body:is([data-view="split"], [data-view="list"]:has(#rowInspectorPane:not([hidden]))) .workspace-ledger-pane table.va-data-table :is(th, td) { padding: 5px 3px; }
-    .workspace-split-body:is([data-view="split"], [data-view="list"]:has(#rowInspectorPane:not([hidden]))) .workspace-ledger-pane :is(.cell-host-ellipsis, table.va-data-table .dest-sub) { max-inline-size: clamp(4.25rem, 8vw, 6.8rem); }
+    .workspace-split-body:is([data-view="split"], [data-view="list"]:has(#rowInspectorPane:not([hidden]))) .workspace-ledger-pane :is(.cell-host-ellipsis:not(.trace-hop-ip), table.va-data-table .dest-sub:not(.trace-hop-host)) { max-inline-size: clamp(4.25rem, 8vw, 6.8rem); }
+    .workspace-split-body:is([data-view="split"], [data-view="list"]:has(#rowInspectorPane:not([hidden]))) .workspace-ledger-pane .trace-hop-host { max-inline-size: clamp(6.5rem, 12vw, 12rem); }
     .workspace-split-body:is([data-view="split"], [data-view="list"]:has(#rowInspectorPane:not([hidden]))) .workspace-ledger-pane td:last-child :is(.quiet-status-dot, .card-meta) { white-space: normal; }
     .workspace-split-body:is([data-view="split"], [data-view="list"]:has(#rowInspectorPane:not([hidden]))) .workspace-ledger-pane .inline-timing-cell { inline-size: auto; min-inline-size: 56px; }
     .workspace-split-body:is([data-view="split"], [data-view="list"]:has(#rowInspectorPane:not([hidden]))) .workspace-ledger-pane .inline-timing-svg { inline-size: 48px; flex-basis: 48px; }
@@ -408,7 +409,10 @@
   .rtt-badge[data-tier="high"] { color: var(--status-danger); }
   .dest-name-cell { display: flex; flex-direction: column; gap: 0.1rem; min-inline-size: 0; max-inline-size: 100%; }
   .dest-sub { font-family: var(--font-mono); font-size: var(--ts-xs); color: var(--text-muted); overflow-wrap: anywhere; }
-  .cell-host-ellipsis, table.va-data-table .dest-sub { display: block; min-inline-size: 0; max-inline-size: clamp(7.5rem, 18vw, 15rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  .cell-host-ellipsis:not(.trace-hop-ip), table.va-data-table .dest-sub, .trace-hop-host { display: block; min-inline-size: 0; max-inline-size: clamp(7.5rem, 18vw, 15rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  .trace-hop-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; min-inline-size: 0; max-inline-size: 100%; }
+  .trace-hop-ip, table.va-data-table .trace-hop-ip { display: inline-block; flex: 0 0 auto; flex-shrink: 0; min-inline-size: 16ch; max-inline-size: none; white-space: nowrap; overflow: visible; text-overflow: clip; font-variant-numeric: var(--font-nums); }
+  @media (max-width: 639px) { .va-table-scroll td .trace-hop-cell { flex: 1 1 0; align-items: flex-end; min-inline-size: 0; max-inline-size: 100%; } .va-table-scroll td .trace-hop-host { max-inline-size: 100%; text-align: end; } }
   .ip-split-bar { display: flex; inline-size: 100%; block-size: 12px; gap: 2px; padding: 2px; background: var(--bg-subtle); border: 1px solid var(--border-hairline); border-radius: var(--radius-xs); }
   .ip-split-seg { flex: 1 1 0; block-size: 100%; border-radius: var(--radius-xs); background: var(--split-seg-1); }
   .ip-split-seg[data-seg="2"] { background: var(--split-seg-2); }

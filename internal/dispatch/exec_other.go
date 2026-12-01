@@ -342,10 +342,10 @@ func buildDiscoverExec(res *probe.DiscoverResult, durMS int64) *toolExec {
 	rows := make([]ascii.TableRow, 0, len(res.Services))
 	for i := range res.Services {
 		s := &res.Services[i]
-		rows = append(rows, ascii.TableRow{Status: statusINFO, Cells: []string{strings.ToUpper(s.Protocol), s.IP, strconv.Itoa(s.Port), firstNonEmpty(s.Name, s.ServiceType, s.Server)}})
+		rows = append(rows, ascii.TableRow{Status: statusINFO, Cells: []string{strings.ToUpper(s.Protocol), s.IP, strconv.Itoa(s.Port), firstNonEmpty(s.FriendlyName, s.Name, s.ServiceType, s.Server)}})
 	}
 	return makeExecCard(&cardSpec{
-		tool: "mdns_ssdp_discover", title: "mDNS / SSDP DISCOVER", subtitle: res.Protocol, target: res.Protocol, status: status, durMS: durMS, raw: res,
+		tool: "mdns_ssdp_discover", title: "mDNS / SSDP DISCOVER", subtitle: strings.ToUpper(res.Protocol), target: "", status: status, durMS: durMS, raw: res,
 		summary: formatDiscoverSummary(res),
 		metrics: []ascii.MetricKV{{Label: "Protocol", Value: res.Protocol}, {Label: "Services", Value: strconv.Itoa(res.Count)}},
 		headers: []string{"Proto", "IP", "Port", "Service"}, rows: rows, notes: res.Warnings,
@@ -356,7 +356,7 @@ func buildSplitDNSExec(res *probe.SplitDNSResult, durMS int64) *toolExec {
 	status := statusOK
 	if res.OverallStatus == "ERROR" {
 		status = statusFAIL
-	} else if res.SplitDetected || res.OverallStatus == "PARTIAL-ERROR" {
+	} else if res.SplitDetected || res.OverallStatus == "PARTIAL-ERROR" || res.OverallStatus == "PUBLIC-UNREACHABLE" {
 		status = statusWARN
 	}
 	rows, health := make([]ascii.TableRow, 0, len(res.Comparisons)), make([]string, 0, len(res.Comparisons))
@@ -365,17 +365,28 @@ func buildSplitDNSExec(res *probe.SplitDNSResult, durMS int64) *toolExec {
 		switch c.Status {
 		case "ERROR":
 			st = statusFAIL
-		case "SPLIT-LOCAL", "LOCAL-ONLY", "PUBLIC-ONLY":
+		case "SPLIT-LOCAL", "LOCAL-ONLY", "PUBLIC-ONLY", "PUBLIC-UNREACHABLE":
 			st = statusWARN
 		}
 		rows = append(rows, ascii.TableRow{Status: st, Cells: []string{c.RecordType, c.Status, firstNonEmpty(strings.Join(c.LocalAnswers, ", "), c.LocalErr, "-"), firstNonEmpty(strings.Join(c.RemoteAnswers, ", "), c.RemoteErr, "-")}})
 		health = append(health, st)
 	}
+	splitVal := strconv.FormatBool(res.SplitDetected)
+	if res.SplitStatus == "unknown" || res.OverallStatus == "PUBLIC-UNREACHABLE" {
+		splitVal = "Unknown"
+	}
+	var notes []string
+	if msg := strings.TrimSpace(res.SharedLocalError); msg != "" {
+		notes = append(notes, "Local DNS: "+msg)
+	}
+	if msg := strings.TrimSpace(res.SharedRemoteError); msg != "" {
+		notes = append(notes, "Public DoH: "+msg)
+	}
 	return makeExecCard(&cardSpec{
 		tool: "split_dns_audit", title: "SPLIT DNS AUDIT", subtitle: res.OverallStatus, target: res.Domain, status: status, durMS: durMS, raw: res,
 		summary: formatSplitDNSSummary(res),
-		metrics: []ascii.MetricKV{{Label: "Overall", Value: res.OverallStatus}, {Label: "Split", Value: strconv.FormatBool(res.SplitDetected)}},
-		headers: []string{"Type", "Status", "Local", "Remote"}, rows: rows, health: health,
+		metrics: []ascii.MetricKV{{Label: "Overall", Value: res.OverallStatus}, {Label: "Split", Value: splitVal}},
+		headers: []string{"Type", "Status", "Local", "Remote"}, rows: rows, health: health, notes: notes,
 		dnsComparisons: extractSplitDNSComparisons(res.Comparisons),
 	})
 }

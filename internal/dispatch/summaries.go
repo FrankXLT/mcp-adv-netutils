@@ -148,13 +148,20 @@ func formatReverseBatchSummary(resolved, total int) string {
 
 func formatSplitDNSSummary(res *probe.SplitDNSResult) string {
 	typeWord := pluralWord(len(res.Comparisons), "type", "types")
-	if res.OverallStatus == "ERROR" {
+	switch {
+	case res.OverallStatus == "PUBLIC-UNREACHABLE":
+		return fmt.Sprintf("Public DoH resolvers are unreachable for %s (outbound port 443 may be blocked or filtered) — split-DNS status is unknown across %d record %s",
+			res.Domain, len(res.Comparisons), typeWord)
+	case res.OverallStatus == "ERROR":
 		return fmt.Sprintf("DNS comparison failed for %s across %d record %s", res.Domain, len(res.Comparisons), typeWord)
-	}
-	if res.SplitDetected {
+	case res.SplitDetected:
 		return fmt.Sprintf("Local and public DNS answers differ for %s across %d record %s", res.Domain, len(res.Comparisons), typeWord)
+	case res.OverallStatus == "PARTIAL-ERROR", res.SplitStatus == "unknown":
+		return fmt.Sprintf("Split-DNS status is unknown for %s due to resolver errors across %d record %s",
+			res.Domain, len(res.Comparisons), typeWord)
+	default:
+		return fmt.Sprintf("Local and public DNS answers match for %s (%d record %s checked)", res.Domain, len(res.Comparisons), typeWord)
 	}
-	return fmt.Sprintf("Local and public DNS answers match for %s (%d record %s checked)", res.Domain, len(res.Comparisons), typeWord)
 }
 
 func formatPortScanSummary(res *port_scan.PortScanResponse, filtered int) string {

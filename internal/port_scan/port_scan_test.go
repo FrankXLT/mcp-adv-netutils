@@ -185,14 +185,16 @@ func TestExecuteLocalTCPListeners(t *testing.T) {
 	assert.Equal(t, 2, res.OpenCount)
 	require.Len(t, res.Ports, 3)
 
-	assert.Equal(t, port1, res.Ports[0].Port)
+	firstOpen, secondOpen := min(port1, port2), max(port1, port2)
+
+	assert.Equal(t, firstOpen, res.Ports[0].Port)
 	assert.Equal(t, "open", res.Ports[0].State)
 
-	assert.Equal(t, closedPort, res.Ports[1].Port)
-	assert.Equal(t, "closed", res.Ports[1].State)
+	assert.Equal(t, secondOpen, res.Ports[1].Port)
+	assert.Equal(t, "open", res.Ports[1].State)
 
-	assert.Equal(t, port2, res.Ports[2].Port)
-	assert.Equal(t, "open", res.Ports[2].State)
+	assert.Equal(t, closedPort, res.Ports[2].Port)
+	assert.Equal(t, "closed", res.Ports[2].State)
 }
 
 func TestHandlePortScanWithLocalListener(t *testing.T) {

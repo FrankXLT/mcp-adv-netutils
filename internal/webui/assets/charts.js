@@ -47,11 +47,17 @@
       fontSans: p("--font-sans", "sans-serif"), fontMono: p("--font-mono", "monospace")
     };
   }
-  function computeNiceMax(maxVal) {
-    const raw = Math.max(1, toNum(maxVal, 10));
-    if (globalScope.QuietSvgLayout && typeof globalScope.QuietSvgLayout.niceScale125 === "function") return globalScope.QuietSvgLayout.niceScale125(0, raw * 1.12, { targetTicks: 5, includeZero: true });
-    const step = Math.pow(10, Math.floor(Math.log10(raw / 4)));
-    return { min: 0, max: Math.ceil((raw * 1.15) / step) * step, step };
+  const isIntCountUnit = (name) => /^(?:ports?|records?|address(?:es)?|services?|devices?)$/i.test(String(name || "").trim());
+  function computeNiceMax(maxVal, opts) {
+    const cfg = opts && typeof opts === "object" ? opts : {}, headroom = Math.max(1, toNum(cfg.headroom, 1.12)), isInt = Boolean(cfg.integer);
+    const raw = Math.max(1, isInt ? Math.ceil(toNum(maxVal, 1)) : toNum(maxVal, 10)), target = raw * headroom;
+    const stepFb = Math.pow(10, Math.floor(Math.log10(Math.max(1e-6, raw) / 4)));
+    const scale = (globalScope.QuietSvgLayout && typeof globalScope.QuietSvgLayout.niceScale125 === "function")
+      ? globalScope.QuietSvgLayout.niceScale125(0, target, { targetTicks: 5, includeZero: true })
+      : { min: 0, max: Math.ceil(target / stepFb) * stepFb, step: stepFb };
+    if (!isInt) return scale;
+    const step = Math.max(1, Math.ceil(toNum(scale.step, 1)));
+    return { min: 0, max: Math.max(1, Math.ceil(raw / step) * step), step };
   }
   function computeGutterPx(labels, tok, maxPx) {
     const cap = maxPx || 168;
@@ -91,13 +97,13 @@
   }
   const tooltipStyle = (tok) => ({ backgroundColor: tok.bgElevated, borderColor: tok.borderStrong, borderWidth: 1, textStyle: { color: tok.textPrimary, fontFamily: tok.fontSans, fontSize: 12 }, confine: true });
   function verticalChartBase(tok, cfg) {
+    const xAxis = cfg.xAxis || { type: "category", data: cfg.cats, boundaryGap: cfg.boundaryGap !== false, axisLine: { lineStyle: { color: tok.borderStrong } }, axisLabel: { color: tok.textSecondary, fontSize: 11, fontFamily: cfg.xMono ? tok.fontMono : undefined, hideOverlap: true, interval: cfg.xInterval != null ? cfg.xInterval : 0 } };
     return {
       animation: false, backgroundColor: "transparent", textStyle: { fontFamily: tok.fontSans, color: tok.textPrimary },
       tooltip: Object.assign(tooltipStyle(tok), { trigger: "axis", formatter: cfg.tipFmt }),
       legend: { bottom: 0, left: "center", itemWidth: 14, itemHeight: 8, itemGap: cfg.narrow ? 8 : 12, textStyle: { color: tok.textSecondary, fontSize: 11 }, data: cfg.legendData },
       grid: cfg.grid || { left: Math.max(48, String(cfg.scale.max).length * 7 + 18), right: 18, top: 24, bottom: 52, containLabel: false },
-      xAxis: { type: "category", data: cfg.cats, boundaryGap: cfg.boundaryGap !== false, axisLine: { lineStyle: { color: tok.borderStrong } }, axisLabel: { color: tok.textSecondary, fontSize: 11, fontFamily: cfg.xMono ? tok.fontMono : undefined, hideOverlap: true, interval: cfg.xInterval != null ? cfg.xInterval : 0 } },
-      yAxis: { type: "value", name: "ms", nameGap: cfg.nameGap || 10, min: 0, max: cfg.scale.max, nameTextStyle: { align: cfg.yNameAlign, color: tok.textMuted, fontSize: 11, fontFamily: tok.fontMono }, axisLine: { lineStyle: { color: tok.borderStrong } }, axisLabel: { color: tok.textSecondary, fontSize: 11, fontFamily: tok.fontMono }, splitLine: { lineStyle: { color: tok.borderHairline, type: "dashed" } } },
+      xAxis, yAxis: { type: "value", name: "ms", nameGap: cfg.nameGap || 10, min: 0, max: cfg.scale.max, nameTextStyle: { align: cfg.yNameAlign, color: tok.textMuted, fontSize: 11, fontFamily: tok.fontMono }, axisLine: { lineStyle: { color: tok.borderStrong } }, axisLabel: { color: tok.textSecondary, fontSize: 11, fontFamily: tok.fontMono }, splitLine: { lineStyle: { color: tok.borderHairline, type: "dashed" } } },
       series: cfg.series
     };
   }
@@ -133,13 +139,17 @@
     return out;
   }
   function horizontalChartBase(tok, hostEl, cats, maxVal, xName, rightPad, bottomPad, tipFmt, series) {
-    const narrow = ((hostEl && hostEl.clientWidth) || 640) < 460, scale = computeNiceMax(maxVal);
+    const narrow = ((hostEl && hostEl.clientWidth) || 640) < 460, isCount = isIntCountUnit(xName);
+    const scale = computeNiceMax(maxVal, isCount ? { integer: true } : undefined);
+    const axisLabel = { color: tok.textSecondary, fontSize: 11, fontFamily: tok.fontMono, hideOverlap: true };
+    if (isCount) axisLabel.formatter = (v) => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : "");
+    const xAxis = { type: "value", name: xName || "ms", nameLocation: "end", nameGap: 6, min: 0, max: scale.max, splitNumber: isCount ? Math.min(narrow ? 3 : 5, scale.max) : (narrow ? 3 : 5), nameTextStyle: { color: tok.textMuted, fontSize: 11, fontFamily: tok.fontMono, align: "left", verticalAlign: "top", padding: [5, 0, 0, 2] }, axisLine: { lineStyle: { color: tok.borderStrong } }, axisLabel, splitLine: { lineStyle: { color: tok.borderHairline, type: "dashed" } } };
+    if (isCount) xAxis.minInterval = 1;
     return {
       animation: false, backgroundColor: "transparent", textStyle: { fontFamily: tok.fontSans, color: tok.textPrimary },
       tooltip: Object.assign(tooltipStyle(tok), { trigger: "axis", axisPointer: { type: "shadow" }, formatter: tipFmt }),
       grid: { left: computeGutterPx(cats, tok, narrow ? 116 : 172), right: narrow ? Math.min(rightPad, 88) : rightPad, top: 14, bottom: bottomPad, containLabel: false },
-      xAxis: { type: "value", name: xName || "ms", nameLocation: "end", nameGap: 6, min: 0, max: scale.max, splitNumber: narrow ? 3 : 5, nameTextStyle: { color: tok.textMuted, fontSize: 11, fontFamily: tok.fontMono, align: "left", verticalAlign: "top", padding: [5, 0, 0, 2] }, axisLine: { lineStyle: { color: tok.borderStrong } }, axisLabel: { color: tok.textSecondary, fontSize: 11, fontFamily: tok.fontMono, hideOverlap: true }, splitLine: { lineStyle: { color: tok.borderHairline, type: "dashed" } } },
-      yAxis: { type: "category", inverse: true, data: cats, axisLine: { lineStyle: { color: tok.borderStrong } }, axisTick: { show: false }, axisLabel: { color: tok.textPrimary, fontSize: 11 } },
+      xAxis, yAxis: { type: "category", inverse: true, data: cats, axisLine: { lineStyle: { color: tok.borderStrong } }, axisTick: { show: false }, axisLabel: { color: tok.textPrimary, fontSize: 11 } },
       series
     };
   }
@@ -313,37 +323,72 @@
       }, [{ name: cfg.xName || "Value", type: "bar", barMaxWidth: 18, label: rightLabelStyle(tok, (p) => { const r = rows[p.dataIndex]; return r ? (r.valueText || fmtMs(r.value)) : ""; }), data: rows.map((r) => ({ value: r.value, itemStyle: { color: toneMap[r.tone] || tok.accentPrimary, borderRadius: [3, 3, 3, 3] } })) }]);
     }, cfg.emptyMsg || "No chart data available.", optPrefix);
   }
+  const RANGE_MS = { "24h": 86400000, "7d": 7 * 86400000, "30d": 30 * 86400000 }, MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const parseTsMs = (val) => {
+    if (val === null || val === undefined || val === "") return NaN;
+    if (typeof val === "number") return Number.isFinite(val) && val > 0 ? (val < 1e11 ? val * 1000 : val) : NaN;
+    const s = String(val).trim(); if (!s) return NaN;
+    if (/^\d+(?:\.\d+)?$/.test(s)) { const n = Number(s); return Number.isFinite(n) && n > 0 ? (n < 1e11 ? n * 1000 : n) : NaN; }
+    const p = Date.parse(s); return Number.isFinite(p) ? p : NaN;
+  };
+  const fmtTimelineTick = (ms, range) => { const d = new Date(ms); return !Number.isFinite(d.getTime()) ? "" : (range === "7d" || range === "30d") ? (MONTHS[d.getUTCMonth()] + " " + d.getUTCDate()) : (String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0")); };
+  function detectTimelineRange(rawBuckets, optMeta, rows, expSpanMs) {
+    const cand = (typeof optMeta === "string" ? optMeta : (optMeta && optMeta.range)) || (rawBuckets && !Array.isArray(rawBuckets) && rawBuckets.range) || "";
+    const norm = String(cand || "").trim().toLowerCase(); if (RANGE_MS[norm]) return norm;
+    const btn = typeof document !== "undefined" ? document.querySelector('#historyRangeGroup [data-range][aria-pressed="true"]') : null;
+    const domR = btn ? String(btn.getAttribute("data-range") || "").trim().toLowerCase() : ""; if (RANGE_MS[domR]) return domR;
+    const times = rows.map((r) => r.timeMs).filter((t) => Number.isFinite(t)), span = Number.isFinite(expSpanMs) && expSpanMs > 0 ? expSpanMs : (times.length >= 2 ? Math.max.apply(null, times) - Math.min.apply(null, times) : 0);
+    return span > 8 * 86400000 ? "30d" : (span > 2 * 86400000 ? "7d" : "24h");
+  }
   function computeTimelineScale(rows) {
-    const nonNegAvg = rows.filter((r) => r.avg >= 0).map((r) => r.avg), nonNegMax = rows.filter((r) => r.max >= 0).map((r) => r.max);
+    const lat = rows.filter((r) => r.hasLatency !== false && r.avg != null), nonNegAvg = lat.filter((r) => r.avg >= 0).map((r) => r.avg), nonNegMax = lat.filter((r) => r.max >= 0).map((r) => r.max);
     const sorted = (nonNegAvg.length ? nonNegAvg : nonNegMax).slice().sort((a, b) => a - b);
     const qIdx = sorted.length <= 4 ? Math.floor((sorted.length - 1) * 0.5) : (sorted.length <= 10 ? Math.floor((sorted.length - 1) * 0.75) : Math.floor((sorted.length - 1) * 0.9));
-    const typicalHigh = Math.max(10, (sorted.length ? sorted[qIdx] : 0) || 10), globalMax = Math.max.apply(null, rows.map((r) => Math.max(r.avg, r.max)).concat([1]));
-    const isOutlierScaled = globalMax > Math.max(250, typicalHigh * 4);
-    return { scale: isOutlierScaled ? computeNiceMax(Math.max(typicalHigh * 1.6, 50)) : computeNiceMax(globalMax), isOutlierScaled };
+    const typicalHigh = Math.max(10, (sorted.length ? sorted[qIdx] : 0) || 10), globalMax = Math.max.apply(null, lat.map((r) => Math.max(r.avg || 0, r.max || 0)).concat([1]));
+    const isOutlierScaled = globalMax > Math.max(250, typicalHigh * 4), minNeeded = Math.max(Math.ceil(globalMax * 1.15), globalMax * 1.15);
+    const scale = computeNiceMax(isOutlierScaled ? Math.max(typicalHigh * 1.6, 50) : minNeeded, { headroom: isOutlierScaled ? 1.15 : 1 });
+    if (!isOutlierScaled && scale.max < minNeeded) { const st = Math.max(1, toNum(scale.step, 1)); scale.max = Math.ceil(minNeeded / st) * st; }
+    return { scale, isOutlierScaled };
   }
-
-  function renderHistoryTimeline(hostEl, rawBuckets) {
+  function renderHistoryTimeline(hostEl, rawBuckets, optMeta) {
     const list = Array.isArray(rawBuckets) ? rawBuckets : (rawBuckets && (rawBuckets.buckets || rawBuckets.timeseries || rawBuckets.series)) || [];
-    const rows = list.filter((b) => b && typeof b === "object").map((b) => ({ label: String(b.label || b.ts || ""), avg: Math.max(0, toNum(b.avg_ms, 0)), max: Math.max(0, toNum(b.max_ms, 0)), ok: toNum(b.ok_count, 0), warn: toNum(b.warn_count, 0), fail: toNum(b.fail_count, 0), uptime: toNum(b.uptime_pct, 100), status: String(b.status || "OK").toUpperCase() }));
+    const meta = optMeta && typeof optMeta === "object" ? optMeta : {}, payload = rawBuckets && !Array.isArray(rawBuckets) ? rawBuckets : {};
+    const rows = list.filter((b) => b && typeof b === "object").map((b) => {
+      const ok = toNum(b.ok_count, 0), warn = toNum(b.warn_count, 0), fail = toNum(b.fail_count, 0), tot = b.total_count != null ? toNum(b.total_count, 0) : (ok + warn + fail);
+      const hasSamples = b.total_count != null ? tot > 0 : (b.ok_count != null || b.warn_count != null || b.fail_count != null ? (ok + warn + fail) > 0 : true);
+      const hasLatency = b.has_latency !== false && b.avg_ms != null && b.avg_ms !== "" && Number.isFinite(Number(b.avg_ms)) && hasSamples;
+      const avg = hasLatency ? Math.max(0, toNum(b.avg_ms, 0)) : null, max = hasLatency ? Math.max(avg || 0, toNum(b.max_ms, avg || 0)) : null;
+      const timeMs = [b.bucket_start, b.ts, b.timestamp, b.time, b.label].reduce((acc, v) => (Number.isFinite(acc) ? acc : parseTsMs(v)), NaN);
+      return { timeMs, winStartMs: parseTsMs(b.window_start), winEndMs: parseTsMs(b.window_end), label: String(b.label || b.bucket_start || b.ts || ""), avg, max, hasLatency, ok, warn, fail, uptime: toNum(b.uptime_pct, 100), status: String(b.status || "OK").toUpperCase() };
+    });
     if (hostEl) hostEl.dataset.scaleNote = "";
     return mountChart(hostEl, (tok, el) => {
       if (!rows.length) { el.dataset.scaleNote = ""; return null; }
+      const expStart = [meta.window_start, payload.window_start].concat(rows.map((r) => r.winStartMs)).reduce((a, v) => (Number.isFinite(a) ? a : parseTsMs(v)), NaN);
+      const expEnd = [meta.window_end, payload.window_end].concat(rows.map((r) => r.winEndMs)).reduce((a, v) => (Number.isFinite(a) ? a : parseTsMs(v)), NaN);
+      const range = detectTimelineRange(rawBuckets, optMeta, rows, Number.isFinite(expStart) && Number.isFinite(expEnd) ? expEnd - expStart : NaN), winMs = RANGE_MS[range] || RANGE_MS["24h"];
+      const validT = rows.map((r) => r.timeMs).filter((t) => Number.isFinite(t)), maxBucketMs = validT.length ? Math.max.apply(null, validT) : NaN;
+      let windowEndMs = Number.isFinite(expEnd) ? expEnd : (Number.isFinite(maxBucketMs) ? maxBucketMs : Date.now()), windowStartMs = Number.isFinite(expStart) ? expStart : (windowEndMs - winMs);
+      if (windowEndMs <= windowStartMs) windowStartMs = windowEndMs - winMs;
+      if (Number.isFinite(maxBucketMs) && maxBucketMs > windowEndMs) windowEndMs = maxBucketMs;
+      rows.forEach((r, i) => { if (!Number.isFinite(r.timeMs)) r.timeMs = rows.length === 1 ? windowEndMs : Math.round(windowStartMs + ((windowEndMs - windowStartMs) * i) / (rows.length - 1)); if (!r.label) r.label = fmtTimelineTick(r.timeMs, range); });
+      rows.sort((a, b) => a.timeMs - b.timeMs);
       const { scale, isOutlierScaled } = computeTimelineScale(rows), cw = el.clientWidth || 640, narrow = cw < 460;
-      const step = rows.length > 10 ? Math.max(1, Math.ceil(rows.length / (cw < 560 ? 5 : 10))) : 0, eventPoints = [], spikePoints = [];
-      let clippedCount = 0;
+      const eventPoints = [], spikePoints = [], peakData = [], avgData = [], rowByTime = new Map(); let clippedCount = 0;
       for (let i = 0; i < rows.length; i += 1) {
-        const r = rows[i], rawPeak = Math.max(r.avg, r.max), isClipped = isOutlierScaled && (r.max > scale.max || r.avg > scale.max);
+        const r = rows[i]; rowByTime.set(r.timeMs, r);
+        const rawPeak = r.hasLatency ? Math.max(r.avg, r.max) : 0, isClipped = r.hasLatency && isOutlierScaled && (r.max > scale.max || r.avg > scale.max);
+        peakData.push([r.timeMs, r.hasLatency ? (isOutlierScaled ? Math.min(r.max, scale.max) : r.max) : null]);
+        avgData.push([r.timeMs, r.hasLatency ? (isOutlierScaled ? Math.min(r.avg, scale.max) : r.avg) : null]);
         const ptColor = r.fail > 0 || r.status === "FAIL" ? tok.statusDanger : tok.statusWarn;
-        if (isClipped) {
-          clippedCount += 1;
-          spikePoints.push({ value: [i, scale.max], rawPeak, itemStyle: { color: ptColor, borderColor: tok.bgSurface, borderWidth: 1.5 }, label: i === 0 ? { align: "left", color: ptColor } : (i === rows.length - 1 ? { align: "right", color: ptColor } : { color: ptColor }) });
-        } else if (r.fail > 0 || r.warn > 0 || r.status !== "OK") eventPoints.push({ value: [i, Math.min(rawPeak, scale.max)], itemStyle: { color: ptColor, borderColor: tok.bgSurface, borderWidth: 1.5 } });
+        if (isClipped) { clippedCount += 1; spikePoints.push({ value: [r.timeMs, scale.max], rawPeak, itemStyle: { color: ptColor, borderColor: tok.bgSurface, borderWidth: 1.5 }, label: i === 0 ? { align: "left", color: ptColor } : (i === rows.length - 1 ? { align: "right", color: ptColor } : { color: ptColor }) }); }
+        else if (r.fail > 0 || r.warn > 0 || r.status !== "OK") eventPoints.push({ value: [r.timeMs, Math.min(rawPeak, scale.max)], itemStyle: { color: ptColor, borderColor: tok.bgSurface, borderWidth: 1.5 } });
       }
       el.dataset.scaleNote = (isOutlierScaled && clippedCount > 0) ? ("Capped Y-axis at " + scale.max + " ms (" + clippedCount + " extreme spike" + (clippedCount === 1 ? "" : "s") + " clipped — hover for exact ms)") : "";
       const legendData = ["Average (ms)", "Peak (ms)", "Warn / Fail"];
       const series = [
-        { name: "Peak (ms)", type: "line", symbol: "none", lineStyle: { color: tok.chart4, width: 1.5, type: "dashed" }, itemStyle: { color: tok.chart4 }, data: rows.map((r) => (isOutlierScaled ? Math.min(r.max, scale.max) : r.max)) },
-        { name: "Average (ms)", type: "line", symbol: "circle", symbolSize: 5, lineStyle: { color: tok.accentPrimary, width: 2.2 }, itemStyle: { color: tok.accentPrimary }, areaStyle: { color: tok.accentPrimary, opacity: 0.1 }, data: rows.map((r) => (isOutlierScaled ? Math.min(r.avg, scale.max) : r.avg)) },
+        { name: "Peak (ms)", type: "line", symbol: rows.length <= 2 ? "circle" : "none", symbolSize: 4, connectNulls: false, lineStyle: { color: tok.chart4, width: 1.5, type: "dashed" }, itemStyle: { color: tok.chart4 }, data: peakData },
+        { name: "Average (ms)", type: "line", symbol: "circle", symbolSize: 5, connectNulls: false, lineStyle: { color: tok.accentPrimary, width: 2.2 }, itemStyle: { color: tok.accentPrimary }, areaStyle: { color: tok.accentPrimary, opacity: 0.1 }, data: avgData },
         { name: "Warn / Fail", type: "scatter", symbol: "diamond", symbolSize: 11, z: 5, itemStyle: { color: tok.statusWarn, borderColor: tok.bgSurface, borderWidth: 1.5 }, data: eventPoints }
       ];
       if (spikePoints.length) {
@@ -351,10 +396,15 @@
         series.push({ name: "Spike (clipped)", type: "scatter", symbol: "triangle", symbolSize: 10, z: 6, itemStyle: { color: tok.statusDanger, borderColor: tok.bgSurface, borderWidth: 1.5 }, label: { show: true, position: "top", distance: 4, fontFamily: tok.fontMono, fontSize: 10, color: tok.statusDanger, textBorderColor: tok.bgElevated, textBorderWidth: 3, formatter: (p) => (spikePoints[p.dataIndex] ? fmtCompactSpike(spikePoints[p.dataIndex].rawPeak) + " ↑" : "") }, labelLayout: { hideOverlap: true }, data: spikePoints });
       }
       return verticalChartBase(tok, {
-        narrow, scale, cats: rows.map((r) => r.label), boundaryGap: false, legendData, series,
-        xInterval: step > 0 ? (idx) => idx % step === 0 || idx === rows.length - 1 : 0, nameGap: spikePoints.length ? 12 : 10, yNameAlign: "right",
+        narrow, scale, legendData, series, nameGap: spikePoints.length ? 12 : 10, yNameAlign: "right",
+        xAxis: { type: "time", min: windowStartMs, max: windowEndMs, boundaryGap: false, splitNumber: narrow ? 4 : (range === "7d" ? 7 : 6), axisLine: { lineStyle: { color: tok.borderStrong } }, axisLabel: { color: tok.textSecondary, fontSize: 11, fontFamily: tok.fontMono, hideOverlap: true, formatter: (v) => fmtTimelineTick(v, range) } },
         grid: { left: Math.max(52, String(scale.max).length * 7 + 18), right: spikePoints.length ? 26 : 18, top: spikePoints.length ? 36 : 28, bottom: narrow && spikePoints.length ? 62 : 52, containLabel: false },
-        tipFmt: (params) => { const first = Array.isArray(params) ? params[0] : params, r = rows[first ? first.dataIndex : 0]; return r ? ["<strong>" + escHtml(r.label) + "</strong> (" + escHtml(r.status) + ")", "Average: " + escHtml(fmtTooltipMs(r.avg)) + " · Peak: " + escHtml(fmtTooltipMs(r.max)), "Uptime: " + escHtml(fmtMs(r.uptime)) + "% (" + escHtml(r.ok) + " OK / " + escHtml(r.warn) + " Warn / " + escHtml(r.fail) + " Fail)"].join("<br/>") : ""; }
+        tipFmt: (params) => {
+          const first = Array.isArray(params) ? params[0] : params, xVal = first ? (Array.isArray(first.value) ? first.value[0] : (first.data && Array.isArray(first.data.value) ? first.data.value[0] : first.axisValue)) : null;
+          const r = (xVal != null && rowByTime.get(Number(xVal))) || rows[first ? first.dataIndex : 0]; if (!r) return "";
+          const latTxt = r.hasLatency ? ("Average: " + escHtml(fmtTooltipMs(r.avg)) + " · Peak: " + escHtml(fmtTooltipMs(r.max))) : "Average: — · Peak: —";
+          return ["<strong>" + escHtml(r.label) + "</strong> (" + escHtml(r.status) + ")", latTxt, "Uptime: " + escHtml(fmtMs(r.uptime)) + "% (" + escHtml(r.ok) + " OK / " + escHtml(r.warn) + " Warn / " + escHtml(r.fail) + " Fail)"].join("<br/>");
+        }
       });
     }, "No check history recorded in this window yet.", "watcher");
   }

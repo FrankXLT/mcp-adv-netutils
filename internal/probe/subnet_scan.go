@@ -19,10 +19,11 @@ import (
 
 // SubnetScanParams defines parameters for bounded cross-VLAN TCP liveness scanning.
 type SubnetScanParams struct {
-	CIDR        string `json:"cidr"`
-	Ports       []int  `json:"ports,omitempty"`
-	TimeoutMS   int    `json:"timeout_ms,omitempty"`
-	Concurrency int    `json:"concurrency,omitempty"`
+	CIDR                string `json:"cidr"`
+	Ports               []int  `json:"ports,omitempty"`
+	TimeoutMS           int    `json:"timeout_ms,omitempty"`
+	Concurrency         int    `json:"concurrency,omitempty"`
+	BestEffortOnTimeout bool   `json:"best_effort_on_timeout,omitempty"`
 }
 
 // SubnetHostProbe reports TCP open/refused liveness evidence for a discovered IPv4 host.
@@ -102,7 +103,9 @@ func ExecuteSubnetPortScan(ctx context.Context, params SubnetScanParams, guard *
 
 	outcomes := runSubnetProbeWorkers(ctx, tasks, timeout, workers)
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, fmt.Errorf("subnet scan canceled: %w", ctxErr)
+		if !params.BestEffortOnTimeout || !errors.Is(ctxErr, context.DeadlineExceeded) {
+			return nil, fmt.Errorf("subnet scan canceled: %w", ctxErr)
+		}
 	}
 
 	return aggregateSubnetHostProbes(hosts, ports, outcomes), nil

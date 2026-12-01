@@ -81,7 +81,7 @@ func (d *Dispatcher) runCoreTool(ctx context.Context, tool string, r *argReader,
 			return nil, r.err
 		}
 		res, err := traceroute.Execute(ctx, p, d.guard)
-		return wrapExec(tool, err, func() *toolExec { return buildTracerouteExec(res, msSince(started)) })
+		return wrapExec(tool, err, func() *toolExec { return applyTracerouteResolvedMode(buildTracerouteExec(res, msSince(started)), res) })
 	case "tcp_port_scan":
 		p := port_scan.PortScanParams{Target: r.str("target"), Ports: firstNonEmpty(r.str("ports"), "common"), TimeoutMS: r.optI("timeout_ms")}
 		if r.err != nil {
@@ -138,21 +138,7 @@ func buildDNSExec(tool, domain, rt string, res *dns.DNSResponse, durMS int64) *t
 }
 
 func buildWhoisExec(res *whois.WhoisResponse, durMS int64) *toolExec {
-	rows := make([]ascii.TableRow, 0, 8)
-	for _, line := range strings.Split(res.Result, "\n") {
-		k, v, ok := strings.Cut(strings.TrimSpace(line), ":")
-		if !ok {
-			continue
-		}
-		kl := strings.ToLower(strings.TrimSpace(k))
-		if strings.Contains(kl, "registrar") || strings.Contains(kl, "creation") ||
-			strings.Contains(kl, "expir") || strings.Contains(kl, "name server") || strings.Contains(kl, "status") {
-			rows = append(rows, ascii.TableRow{Status: statusOK, Cells: []string{strings.TrimSpace(k), strings.TrimSpace(v)}})
-			if len(rows) >= 8 {
-				break
-			}
-		}
-	}
+	rows := extractWhoisRows(res.Result)
 	status := statusOK
 	if strings.TrimSpace(res.Result) == "" {
 		status = statusWARN
@@ -474,26 +460,4 @@ func (r *argReader) setErr(err error) {
 	if r.err == nil {
 		r.err = err
 	}
-}
-
-func wrapExec(tool string, err error, fn func() *toolExec) (*toolExec, error) {
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", tool, err)
-	}
-	return fn(), nil
-}
-
-func splitTrim(in []string) []string {
-	out := make([]string, 0, len(in))
-	for _, s := range in {
-		if trimmed := strings.TrimSpace(s); trimmed != "" {
-			out = append(out, trimmed)
-		}
-	}
-	return out
-}
-
-func msSince(started time.Time) int64 {
-	durMS, _ := measureDuration(started)
-	return durMS
 }

@@ -62,9 +62,7 @@ func TestAggregateJobsToBucketsAndFinalize(t *testing.T) {
 
 	assert.Equal(t, "12:00", buckets[0].Label)
 	assert.Equal(t, "WARN", buckets[0].Status)
-	assert.InDelta(t, 20.0, buckets[0].AvgMS, 0.01)
-	assert.InDelta(t, 10.0, buckets[0].MinMS, 0.01)
-	assert.InDelta(t, 30.0, buckets[0].MaxMS, 0.01)
+	assertBucketLatency(t, buckets[0], 20.0, 10.0, 30.0)
 	assert.InDelta(t, 50.0, buckets[0].UptimePct, 0.01)
 
 	assert.Equal(t, "14:00", buckets[1].Label)
@@ -87,7 +85,7 @@ func TestMergeDailyStatsIntoBucketsAndWeightedFallback(t *testing.T) {
 		{DayUTC: "2026-11-17", JobKey: "b", OKCount: 1, WarnCount: 0, FailCount: 1, AvgDurationMS: 30},
 	}
 
-	mergeDailyStatsIntoBuckets(byTS, coveredDays, daily, "2026-11-15", "2026-11-20")
+	mergeDailyStatsIntoBuckets(byTS, coveredDays, daily, nil, "2026-11-15", "2026-11-20")
 	buckets, normRange, samples, err := finalizeTimeseriesBuckets(byTS, "30d")
 	require.NoError(t, err)
 	assert.Equal(t, "30d", normRange)
@@ -100,9 +98,7 @@ func TestMergeDailyStatsIntoBucketsAndWeightedFallback(t *testing.T) {
 	assert.Equal(t, int64(1), buckets[0].WarnCount)
 	assert.Equal(t, int64(1), buckets[0].FailCount)
 	assert.Equal(t, "FAIL", buckets[0].Status)
-	assert.InDelta(t, 18.0, buckets[0].AvgMS, 0.01)
-	assert.InDelta(t, 10.0, buckets[0].MinMS, 0.01)
-	assert.InDelta(t, 30.0, buckets[0].MaxMS, 0.01)
+	assertBucketLatency(t, buckets[0], 18.0, 10.0, 30.0)
 	assert.InDelta(t, 60.0, buckets[0].UptimePct, 0.01)
 }
 
@@ -144,9 +140,11 @@ func TestBuildCronTimeseriesNilStoreEmptyAndDailyFallback(t *testing.T) {
 	assert.Equal(t, int64(5), samples)
 	require.Len(t, buckets, 2)
 	assert.Equal(t, "11-15 00:00", buckets[0].Label)
-	assert.InDelta(t, 25.0, buckets[0].AvgMS, 0.01)
+	require.NotNil(t, buckets[0].AvgMS)
+	assert.InDelta(t, 25.0, *buckets[0].AvgMS, 0.01)
 	assert.Equal(t, "11-20 06:00", buckets[1].Label)
-	assert.InDelta(t, 12.0, buckets[1].AvgMS, 0.01)
+	require.NotNil(t, buckets[1].AvgMS)
+	assert.InDelta(t, 12.0, *buckets[1].AvgMS, 0.01)
 }
 
 func TestBuildCronTimeseries24hSameHourPerRunBuckets(t *testing.T) {
@@ -203,15 +201,18 @@ func TestBuildCronTimeseries24hSameHourPerRunBuckets(t *testing.T) {
 	}
 	for i, w := range want {
 		assert.Equal(t, w.label, buckets[i].Label)
-		assert.Equal(t, w.durMS, buckets[i].AvgMS)
-		assert.Equal(t, w.durMS, buckets[i].MaxMS)
-		assert.Equal(t, w.durMS, buckets[i].MinMS)
+		require.NotNil(t, buckets[i].AvgMS)
+		require.NotNil(t, buckets[i].MaxMS)
+		require.NotNil(t, buckets[i].MinMS)
+		assert.InDelta(t, w.durMS, *buckets[i].AvgMS, 0.001)
+		assert.InDelta(t, w.durMS, *buckets[i].MaxMS, 0.001)
+		assert.InDelta(t, w.durMS, *buckets[i].MinMS, 0.001)
 		assert.Equal(t, w.status, buckets[i].Status)
 		assert.Equal(t, w.ok, buckets[i].OKCount)
 		assert.Equal(t, w.warn, buckets[i].WarnCount)
 		assert.Equal(t, w.fail, buckets[i].FailCount)
 		assert.Equal(t, int64(1), buckets[i].TotalCount)
-		assert.Equal(t, w.uptimePct, buckets[i].UptimePct)
+		assert.InDelta(t, w.uptimePct, buckets[i].UptimePct, 0.001)
 	}
 }
 
@@ -382,4 +383,160 @@ func TestBuildWatchlistRowsSkipsStaleDestStateAndUsesNewestTick(t *testing.T) {
 	assert.Equal(t, "OK", rows[0].Health)
 	assert.Equal(t, "Healthy", rows[0].Hysteresis)
 	assert.Equal(t, now.Format(time.RFC3339), rows[0].LastTick)
+}
+
+func TestIsLatencyComparableTool(t *testing.T) {
+	t.Parallel()
+	for _, tool := range []string{
+		"", "ping", " HTTP_PING ", "recipe_diff_ping", "recipe_diff_http",
+		"local_dns_query", "remote_dns_query", "split_dns_audit", "recipe_diff_dns", "tcp_port_scan",
+	} {
+		assert.True(t, isLatencyComparableTool(tool), "expected comparable: %q", tool)
+	}
+	for _, tool := range []string{"recipe_lan_radar", "arp_neighbor_sweep", "whois_query", "traceroute", "mtr_path_quality", "network_info"} {
+		assert.False(t, isLatencyComparableTool(tool), "expected non-comparable: %q", tool)
+	}
+}
+
+func TestAggregateJobsToBucketsLatencyScoping(t *testing.T) {
+	t.Parallel()
+	base := time.Date(2026, 11, 20, 10, 15, 0, 0, time.UTC)
+	jobs := []store.JobRecord{
+		{ToolName: "ping", Status: "OK", DurationMS: 10, CreatedAt: base.Unix()},
+		{ToolName: "http_ping", Status: "WARN", DurationMS: 30, CreatedAt: base.Add(5 * time.Minute).Unix()},
+		{ToolName: "recipe_lan_radar", Status: "OK", DurationMS: 25000, CreatedAt: base.Add(10 * time.Minute).Unix()},
+		{ToolName: "whois_query", Status: "FAIL", DurationMS: 8000, CreatedAt: base.Add(15 * time.Minute).Unix()},
+		{ToolName: "recipe_lan_radar", Status: "OK", DurationMS: 24000, CreatedAt: base.Add(2 * time.Hour).Unix()},
+		{ToolName: "whois_query", Status: "WARN", DurationMS: 5000, CreatedAt: base.Add(2*time.Hour + 5*time.Minute).Unix()},
+	}
+	byTS, _ := aggregateJobsToBuckets(jobs, 3600)
+	buckets, _, samples, err := finalizeTimeseriesBuckets(byTS, "24h")
+	require.NoError(t, err)
+	assert.Equal(t, int64(6), samples)
+	require.Len(t, buckets, 2)
+
+	// Bucket 0: 4 total jobs (2 OK, 1 WARN, 1 FAIL), latency only from ping (10) + http_ping (30).
+	assert.Equal(t, "2026-11-20T10:00:00Z", buckets[0].BucketStart)
+	assert.Equal(t, [4]int64{4, 2, 1, 1}, [4]int64{buckets[0].TotalCount, buckets[0].OKCount, buckets[0].WarnCount, buckets[0].FailCount})
+	assert.InDelta(t, 50.0, buckets[0].UptimePct, 0.01)
+	assert.Equal(t, "FAIL", buckets[0].Status)
+	assertBucketLatency(t, buckets[0], 20.0, 10.0, 30.0)
+
+	// Bucket 1: only non-comparable tools -> health counted, latency pointers nil and omitted in JSON.
+	assert.Equal(t, "2026-11-20T12:00:00Z", buckets[1].BucketStart)
+	assert.Equal(t, [3]int64{2, 1, 1}, [3]int64{buckets[1].TotalCount, buckets[1].OKCount, buckets[1].WarnCount})
+	assert.InDelta(t, 50.0, buckets[1].UptimePct, 0.01)
+	assert.Equal(t, "WARN", buckets[1].Status)
+	assertBucketNoLatency(t, buckets[1])
+	b1JSON, err := json.Marshal(buckets[1])
+	require.NoError(t, err)
+	assert.NotContains(t, string(b1JSON), `"avg_ms"`)
+	assert.NotContains(t, string(b1JSON), `"min_ms"`)
+	assert.NotContains(t, string(b1JSON), `"max_ms"`)
+}
+
+func assertBucketLatency(t *testing.T, b CronTimeseriesBucket, avg, minMS, maxMS float64) {
+	t.Helper()
+	require.NotNil(t, b.AvgMS)
+	require.NotNil(t, b.MinMS)
+	require.NotNil(t, b.MaxMS)
+	assert.InDelta(t, avg, *b.AvgMS, 0.01)
+	assert.InDelta(t, minMS, *b.MinMS, 0.01)
+	assert.InDelta(t, maxMS, *b.MaxMS, 0.01)
+}
+
+func assertBucketNoLatency(t *testing.T, b CronTimeseriesBucket) {
+	t.Helper()
+	assert.Nil(t, b.AvgMS)
+	assert.Nil(t, b.MinMS)
+	assert.Nil(t, b.MaxMS)
+}
+
+func TestBuildCronTimeseriesWindowMetadataAndPerRunScoping(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	now := time.Date(2026, 11, 20, 14, 30, 0, 0, time.UTC)
+	st, err := store.Open(ctx, ":memory:", 8)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = st.Close() })
+
+	t1, t2 := now.Add(-20*time.Minute), now.Add(-10*time.Minute)
+	require.NoError(t, st.SaveJob(ctx, &store.JobRecord{
+		JobID: "p1", ToolName: "ping", Target: "1.1.1.1", Source: "cron",
+		Status: "OK", DurationMS: 15, CreatedAt: t1.Unix(),
+	}))
+	require.NoError(t, st.SaveJob(ctx, &store.JobRecord{
+		JobID: "r1", ToolName: "recipe_lan_radar", Target: "192.168.1.0/24", Source: "cron",
+		Status: "FAIL", DurationMS: 22000, CreatedAt: t2.Unix(),
+	}))
+
+	buckets, norm, samples, err := buildCronTimeseries(ctx, st, nil, "24h", now)
+	require.NoError(t, err)
+	assert.Equal(t, "24h", norm)
+	assert.Equal(t, int64(2), samples)
+	require.Len(t, buckets, 2)
+
+	wantStart, wantEnd := now.Add(-24*time.Hour).Format(time.RFC3339), now.Format(time.RFC3339)
+	assert.Equal(t, t1.Format(time.RFC3339), buckets[0].BucketStart)
+	assert.Equal(t, wantStart, buckets[0].WindowStart)
+	assert.Equal(t, wantEnd, buckets[0].WindowEnd)
+	assertBucketLatency(t, buckets[0], 15.0, 15.0, 15.0)
+
+	assert.Equal(t, t2.Format(time.RFC3339), buckets[1].BucketStart)
+	assert.Equal(t, wantStart, buckets[1].WindowStart)
+	assert.Equal(t, wantEnd, buckets[1].WindowEnd)
+	assert.Equal(t, "FAIL", buckets[1].Status)
+	assert.Equal(t, int64(1), buckets[1].FailCount)
+	assertBucketNoLatency(t, buckets[1])
+
+	raw, err := json.Marshal(cronResponse{Range: "24h", Timeseries: buckets})
+	require.NoError(t, err)
+	var decoded cronResponse
+	require.NoError(t, json.Unmarshal(raw, &decoded))
+	assert.Equal(t, wantStart, decoded.WindowStart)
+	assert.Equal(t, wantEnd, decoded.WindowEnd)
+
+	emptyRaw, err := json.Marshal(cronResponse{Range: "7d", Timeseries: []CronTimeseriesBucket{}})
+	require.NoError(t, err)
+	var emptyDecoded cronResponse
+	require.NoError(t, json.Unmarshal(emptyRaw, &emptyDecoded))
+	ws, err := time.Parse(time.RFC3339, emptyDecoded.WindowStart)
+	require.NoError(t, err)
+	we, err := time.Parse(time.RFC3339, emptyDecoded.WindowEnd)
+	require.NoError(t, err)
+	assert.Equal(t, 7*24*time.Hour, we.Sub(ws))
+}
+
+func TestBuildCronTimeseriesDailyRollupLatencyScoping(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	st, err := store.Open(ctx, ":memory:", 8)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = st.Close() })
+
+	summary := &store.CronSummary{
+		States: []store.CronStateRecord{{JobKey: "lan-sweep", ToolName: "recipe_lan_radar", Target: "192.168.1.0/24"}},
+		DailyStats: []store.CronDailyStat{
+			{DayUTC: "2026-11-16", JobKey: "lan-sweep", OKCount: 2, FailCount: 1, AvgDurationMS: 25000},
+			{DayUTC: "2026-11-16", JobKey: "ping:1.1.1.1", OKCount: 3, AvgDurationMS: 15},
+			{DayUTC: "2026-11-17", JobKey: "recipe_lan_radar:192.168.1.0/24", OKCount: 1, WarnCount: 1, AvgDurationMS: 24000},
+		},
+	}
+
+	buckets, norm, samples, err := buildCronTimeseries(ctx, st, summary, "7d", now)
+	require.NoError(t, err)
+	assert.Equal(t, "7d", norm)
+	assert.Equal(t, int64(8), samples)
+	require.Len(t, buckets, 2)
+
+	// Day 1 counts all 6 ticks (5 OK, 1 FAIL) while latency reflects only ping (15ms).
+	assert.Equal(t, [3]int64{6, 5, 1}, [3]int64{buckets[0].TotalCount, buckets[0].OKCount, buckets[0].FailCount})
+	assert.Equal(t, "FAIL", buckets[0].Status)
+	assertBucketLatency(t, buckets[0], 15.0, 15.0, 15.0)
+
+	// Day 2 has health counts but nil latency pointers.
+	assert.Equal(t, [3]int64{2, 1, 1}, [3]int64{buckets[1].TotalCount, buckets[1].OKCount, buckets[1].WarnCount})
+	assert.Equal(t, "WARN", buckets[1].Status)
+	assertBucketNoLatency(t, buckets[1])
 }

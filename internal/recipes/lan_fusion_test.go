@@ -183,3 +183,150 @@ func TestExecutePathAutopsyDefaultMaxHops30(t *testing.T) {
 	assert.True(t, data.Reached)
 	assert.NotNil(t, data.MTR)
 }
+
+func TestCrossVLANHostPromotionToRouted(t *testing.T) {
+	t.Parallel()
+
+	arpRes := &probe.ARPSweepResult{
+		CIDR:      "10.10.20.0/24",
+		Neighbors: nil,
+	}
+	scanRes := []probe.SubnetHostProbe{
+		{IP: "10.10.20.5", Alive: true, OpenPorts: []int{22, 443}, RTTMs: 2.1, LivenessVia: "tcp_open"},
+		{IP: "10.10.20.6", Alive: true, RefusedPorts: []int{80}, RTTMs: 1.8},
+	}
+	discRes := &probe.DiscoverResult{
+		Services: []probe.DiscoveredService{
+			{
+				Protocol:        "mdns",
+				IP:              "10.10.20.10",
+				Host:            "printer.local",
+				Port:            631,
+				Name:            "Brother._ipp._tcp.local",
+				FriendlyName:    "Office Printer",
+				Manufacturer:    "Brother",
+				ModelName:       "HL-L2390DW",
+				PresentationURL: "http://10.10.20.10/",
+			},
+			{
+				Protocol:        "ssdp",
+				IP:              "10.10.20.11",
+				Port:            1900,
+				Name:            "uuid:tv::upnp:rootdevice",
+				FriendlyName:    "Living Room TV",
+				Manufacturer:    "LG",
+				ModelName:       "OLED55",
+				PresentationURL: "http://10.10.20.11:8080/",
+			},
+			{
+				Protocol: "mdns",
+				IP:       "192.168.1.99",
+				Host:     "other-vlan-nas.local",
+				Port:     5000,
+				Name:     "nas._http._tcp.local",
+			},
+			{
+				Protocol:     "ssdp",
+				IP:           "172.16.0.5",
+				Port:         1400,
+				FriendlyName: "Other VLAN Speaker",
+			},
+			{
+				Protocol: "mdns",
+				IP:       "127.0.0.1",
+				Host:     "localhost.local",
+				Port:     8080,
+			},
+		},
+	}
+	nbMap := map[string]probe.NetBIOSInfo{
+		"10.10.20.10": {IP: "10.10.20.10", NetBIOSName: "PRINTER-NB", Workgroup: "WORKGROUP"},
+		"10.10.20.12": {IP: "10.10.20.12", NetBIOSName: "FILESERVER", Workgroup: "CORP"},
+		"10.10.20.13": {IP: "10.10.20.13"},
+	}
+
+	devices, phys, virt, rows, health := fuseLANRadarData(arpRes, discRes, scanRes, nbMap)
+	assert.Empty(t, phys)
+	assert.Empty(t, virt)
+
+	routedCount := countRoutedDevices(devices)
+	assert.Positive(t, routedCount)
+	assert.Equal(t, 5, routedCount)
+	require.Len(t, devices, 5)
+	require.Len(t, rows, 10)
+	require.Len(t, health, 10)
+
+	byIP := make(map[string]LANFusedDevice, len(devices))
+	for _, d := range devices {
+		byIP[d.IP] = d
+		assert.Equal(t, "routed", d.Segment)
+	}
+
+	tcpOpen := byIP["10.10.20.5"]
+	assert.Equal(t, "tcp_open", tcpOpen.LivenessVia)
+	assert.Equal(t, []int{22, 443}, tcpOpen.OpenPorts)
+
+	tcpRST := byIP["10.10.20.6"]
+	assert.Equal(t, "tcp_rst", tcpRST.LivenessVia)
+	assert.Equal(t, []int{80}, tcpRST.RefusedPorts)
+
+	mdnsDev := byIP["10.10.20.10"]
+	assert.Equal(t, "mdns", mdnsDev.LivenessVia)
+	assert.Equal(t, "printer.local", mdnsDev.Hostname)
+	assert.Equal(t, "Office Printer", mdnsDev.FriendlyName)
+	assert.Equal(t, "Brother", mdnsDev.Manufacturer)
+	assert.Equal(t, "HL-L2390DW", mdnsDev.ModelName)
+	assert.Equal(t, "http://10.10.20.10/", mdnsDev.PresentationURL)
+	assert.Equal(t, "PRINTER-NB", mdnsDev.NetBIOSName)
+	assert.Equal(t, "WORKGROUP", mdnsDev.Workgroup)
+	require.Len(t, mdnsDev.Services, 1)
+
+	ssdpDev := byIP["10.10.20.11"]
+	assert.Equal(t, "ssdp", ssdpDev.LivenessVia)
+	assert.Equal(t, "Living Room TV", ssdpDev.FriendlyName)
+	assert.Equal(t, "LG", ssdpDev.Manufacturer)
+	assert.Equal(t, "OLED55", ssdpDev.ModelName)
+	assert.Equal(t, "http://10.10.20.11:8080/", ssdpDev.PresentationURL)
+	require.Len(t, ssdpDev.Services, 1)
+
+	nbDev := byIP["10.10.20.12"]
+	assert.Equal(t, "netbios", nbDev.LivenessVia)
+	assert.Equal(t, "FILESERVER", nbDev.Hostname)
+	assert.Equal(t, "FILESERVER", nbDev.NetBIOSName)
+	assert.Equal(t, "CORP", nbDev.Workgroup)
+
+	assert.NotContains(t, byIP, "192.168.1.99")
+	assert.NotContains(t, byIP, "172.16.0.5")
+	assert.NotContains(t, byIP, "127.0.0.1")
+	assert.NotContains(t, byIP, "10.10.20.13")
+}
+
+func TestCollectUniqueLANIPsFiltersServicesToTargetCIDR(t *testing.T) {
+	t.Parallel()
+
+	arpRes := &probe.ARPSweepResult{
+		CIDR: "10.10.20.0/24",
+		Neighbors: []probe.ARPNeighbor{
+			{IP: "10.10.20.1"},
+		},
+	}
+	scanRes := []probe.SubnetHostProbe{
+		{IP: "10.10.20.1", Alive: true},
+		{IP: "10.10.20.5", Alive: true},
+		{IP: "10.10.20.9", Alive: false},
+	}
+	discRes := &probe.DiscoverResult{
+		Services: []probe.DiscoveredService{
+			{Protocol: "mdns", IP: "10.10.20.10"},
+			{Protocol: "ssdp", IP: "10.10.20.10"},
+			{Protocol: "mdns", IP: "192.168.1.99"},
+			{Protocol: "ssdp", IP: "127.0.0.1"},
+		},
+	}
+
+	scoped := collectUniqueLANIPs("10.10.20.0/24", arpRes, discRes, scanRes)
+	assert.Equal(t, []string{"10.10.20.1", "10.10.20.5", "10.10.20.10"}, scoped)
+
+	unscoped := collectUniqueLANIPs("", nil, discRes, nil)
+	assert.Equal(t, []string{"10.10.20.10", "192.168.1.99"}, unscoped)
+}

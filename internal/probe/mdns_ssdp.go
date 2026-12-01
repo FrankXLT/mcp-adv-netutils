@@ -260,23 +260,30 @@ func convertMDNSEntry(
 	serviceType string,
 	guard *security.TargetGuard,
 ) (DiscoveredService, string, bool) {
+	name := unescapeDNSSD(entry.Name)
 	ip := pickMDNSIP(entry)
 	ipStr := ""
 	if ip != nil {
 		if err := guard.ValidateIP(ip); err != nil {
-			return DiscoveredService{}, fmt.Sprintf("filtered mDNS service %q (%s): %v", entry.Name, ip.String(), err), false
+			return DiscoveredService{}, fmt.Sprintf("filtered mDNS service %q (%s): %v", name, ip.String(), err), false
 		}
 		ipStr = ip.String()
 	}
 
+	txt := parseMDNSTXTFields(entry.InfoFields, entry.Info)
+	friendlyName, modelName, manufacturer := extractFriendlyServiceMetadata(txt)
+
 	return DiscoveredService{
-		Protocol:    protocolMDNS,
-		Name:        strings.TrimSuffix(entry.Name, "."),
-		ServiceType: serviceType,
-		Host:        strings.TrimSuffix(entry.Host, "."),
-		IP:          ipStr,
-		Port:        entry.Port,
-		Info:        entry.Info,
+		Protocol:     protocolMDNS,
+		Name:         name,
+		ServiceType:  serviceType,
+		Host:         unescapeDNSSD(entry.Host),
+		IP:           ipStr,
+		Port:         entry.Port,
+		Info:         unescapeDNSSDRaw(entry.Info),
+		FriendlyName: friendlyName,
+		ModelName:    modelName,
+		Manufacturer: manufacturer,
 	}, "", true
 }
 
@@ -436,15 +443,16 @@ func parseSSDPResponse(raw []byte, raddr net.Addr) (DiscoveredService, bool) {
 }
 
 func dedupeAndCapServices(in []DiscoveredService, maxResults int) ([]DiscoveredService, bool) {
-	seen := make(map[string]struct{}, len(in))
+	seen := make(map[string]int, len(in))
 	out := make([]DiscoveredService, 0, len(in))
 	for i := range in {
 		svc := in[i]
-		key := svc.Protocol + "|" + svc.ServiceType + "|" + svc.Name + "|" + svc.IP + "|" + strconv.Itoa(svc.Port) + "|" + svc.Location
-		if _, exists := seen[key]; exists {
+		key := buildServiceDedupeKey(svc)
+		if idx, exists := seen[key]; exists {
+			mergeDiscoveredService(&out[idx], svc)
 			continue
 		}
-		seen[key] = struct{}{}
+		seen[key] = len(out)
 		out = append(out, svc)
 	}
 

@@ -86,7 +86,7 @@
     },
     {
       id: "upnp", label: "UPnP Scanner", group: "Ports & Services", mcpTool: "mdns_ssdp_discover",
-      defaultTarget: "198.51.100.0/24", placeholder: "198.51.100.0/24 (optional)",
+      defaultTarget: "", noTarget: true, placeholder: "Filter name, IP, or port…",
       targetHint: "Discover SSDP / UPnP devices and fetch friendly XML metadata.",
       runButtonLabel: "Scan UPnP", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -96,7 +96,7 @@
     },
     {
       id: "bonjour", label: "Bonjour Browser", group: "Ports & Services", mcpTool: "mdns_ssdp_discover",
-      defaultTarget: "198.51.100.0/24", placeholder: "198.51.100.0/24 (optional)",
+      defaultTarget: "", noTarget: true, placeholder: "Filter name, IP, or port…",
       targetHint: "Browse local Bonjour / mDNS service advertisements.",
       runButtonLabel: "Browse Bonjour", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -198,8 +198,9 @@
   function saveRailMode(mode) {
     try { if (VALID_RAIL_MODES[mode]) globalScope.localStorage.setItem(RAIL_MODE_KEY, mode); } catch (_) {}
   }
-  function defaultRailMode() {
-    return (globalScope.innerWidth || 1200) >= 1100 ? "pinned" : "compact";
+  function defaultRailMode(w) {
+    const width = typeof w === "number" ? w : (globalScope.innerWidth || 1200);
+    return width > 1180 ? "pinned" : "compact";
   }
 
   function applyRailMode(nextMode, persist) {

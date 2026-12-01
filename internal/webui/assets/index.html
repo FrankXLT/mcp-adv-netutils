@@ -17,6 +17,7 @@
   <script defer src="./studio_visuals.js"></script>
   <script defer src="./studio_rail.js"></script>
   <script defer src="./studio_inspector.js"></script>
+  <script defer src="./studio_discover_views.js"></script>
   <script defer src="./studio_home_views.js"></script>
   <script defer src="./studio_destinations.js"></script>
   <script defer src="./studio_tool_views.js"></script>
@@ -154,7 +155,8 @@
             <select id="checkSelect" name="tool" aria-label="Selected check tool" hidden></select>
             <div class="command-bar-row">
               <select id="cmdModeSelect" class="va-select command-mode-select" aria-label="Protocol or preset"></select>
-              <input id="targetInput" name="target" class="va-input command-target-input" type="text" placeholder="1.1.1.1" autocomplete="off" spellcheck="false" required aria-label="Destination Host, IP, or URL" aria-describedby="targetHint targetError" aria-invalid="false" data-error="targetError">
+              <input id="targetInput" name="target" class="va-input command-target-input" type="text" placeholder="1.1.1.1" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" enterkeyhint="go" required aria-label="Destination Host, IP, or URL" aria-describedby="targetHint targetError" aria-invalid="false" data-error="targetError">
+              <input id="discoverFilterInput" class="va-input command-target-input discover-filter-input" type="search" placeholder="Filter name, IP, or port…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Filter discovered services" hidden>
               <div class="command-bar-actions">
                 <button id="saveCurrentDestBtn" class="va-btn va-btn-secondary cmd-save-btn" type="button" aria-label="Save destination" title="Save destination"><svg class="cmd-star-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span class="visually-hidden">Save Destination</span></button>
                 <button id="cmdOptionsBtn" class="va-btn va-btn-ghost va-btn-sm command-options-btn" type="button" popovertarget="cmdOptionsPopover" aria-controls="cmdOptionsPopover" aria-expanded="false" aria-label="Tool options" title="Options">Options</button>
@@ -199,7 +201,7 @@
                   </div>
                 </div>
                 <div id="httpCompareWrap" class="context-param-group" hidden>
-                  <div class="va-field command-inline-field"><label for="httpCompareInput" class="va-label">Compare Endpoint URL</label><input id="httpCompareInput" name="compare_url" class="va-input" type="text" placeholder="https://example.org" autocomplete="off" spellcheck="false"></div>
+                  <div class="va-field command-inline-field"><label for="httpCompareInput" class="va-label">Compare Endpoint URL</label><input id="httpCompareInput" name="compare_url" class="va-input" type="text" placeholder="https://example.org" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url"></div>
                 </div>
               </div>
             </div>
@@ -241,14 +243,6 @@
         </section>
 
         <section id="watcherViewSection" class="studio-panel" aria-label="Watcher and Job History" hidden>
-          <div class="hairline-section cron-toolbar-card">
-            <div id="historyRangeGroup" class="va-toolbar-joined va-tb-group va-segmented" role="group" aria-label="History Time Range">
-              <button class="va-tb-btn va-seg-btn" type="button" data-range="24h" aria-pressed="false">24h</button>
-              <button class="va-tb-btn va-seg-btn" type="button" data-range="7d" aria-pressed="false">7d</button>
-              <button class="va-tb-btn va-seg-btn" type="button" data-range="30d" aria-pressed="true">30d</button>
-            </div>
-            <button id="refreshHistoryBtn" class="va-btn va-btn-secondary va-btn-sm" type="button">Refresh History</button>
-          </div>
           <div class="va-kpi-grid" aria-label="Monitoring Summary">
             <button id="kpiUptimeCard" type="button" class="va-kpi-gauge-card kpi-action-card" aria-label="24h Uptime % — jump to Scheduled Checks">
               <span class="kpi-head"><span class="kpi-label kpi-label-nowrap">24h Uptime %</span><span id="kpiUptimeVal" class="kpi-value tabular-nums">—</span></span>
@@ -269,7 +263,18 @@
             <div class="banner-body"><svg class="banner-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg><span id="historyWarmupText">0 check runs saved — enable 5-minute monitoring on any destination for continuous uptime tracking.</span></div>
           </div>
           <div class="hairline-section history-timeline-card">
-            <div class="card-header-row"><h2 class="card-title">Response Time &amp; Health Timeline</h2><span id="historySampleMeta" class="card-meta tabular-nums">0 checks</span></div>
+            <div class="card-header-row">
+              <h2 class="card-title">Response Time &amp; Health Timeline</h2>
+              <div class="history-header-actions">
+                <span id="historySampleMeta" class="card-meta tabular-nums">0 checks</span>
+                <div id="historyRangeGroup" class="va-toolbar-joined va-tb-group va-segmented" role="group" aria-label="History Time Range">
+                  <button class="va-tb-btn va-seg-btn" type="button" data-range="24h" aria-pressed="false">24h</button>
+                  <button class="va-tb-btn va-seg-btn" type="button" data-range="7d" aria-pressed="false">7d</button>
+                  <button class="va-tb-btn va-seg-btn" type="button" data-range="30d" aria-pressed="true">30d</button>
+                </div>
+                <button id="refreshHistoryBtn" class="va-btn va-btn-secondary va-btn-sm" type="button">Refresh History</button>
+              </div>
+            </div>
             <div id="historyTimelineHost" class="echart-host echart-host-tall" role="img" aria-label="Scheduled response time and health timeline"></div>
             <p id="historyScaleNote" class="va-field-hint history-scale-note" hidden></p>
           </div>
@@ -292,7 +297,7 @@
               <button id="archiveRunCheckBtn" class="va-btn va-btn-secondary va-btn-sm" type="button">Run a Check</button>
             </div>
             <div id="jobArchiveTableWrap" class="va-table-scroll va-table-wrap" role="region" aria-label="Past Check Runs" tabindex="0">
-              <table id="jobArchiveTable" class="va-data-table"><thead><tr><th>Run</th><th>Check</th><th>Destination</th><th>Status</th><th>Summary</th><th>Recorded</th></tr></thead><tbody id="jobArchiveBody"></tbody></table>
+              <table id="jobArchiveTable" class="va-data-table"><thead><tr><th>Check</th><th>Destination</th><th>Status</th><th>Summary</th><th>Recorded</th></tr></thead><tbody id="jobArchiveBody"></tbody></table>
             </div>
           </div>
         </section>
@@ -407,6 +412,7 @@
           <div class="va-chart-table-switch" role="group" aria-label="Past Run Display Mode"><button class="va-seg-btn is-active" type="button" data-qe-view="chart" aria-pressed="true">Chart</button><button class="va-seg-btn" type="button" data-qe-view="table" aria-pressed="false">Table</button></div>
           <div class="va-copy-group"><button class="va-action-btn" type="button" data-qe-copy="ai">Copy Summary</button><button class="va-action-btn" type="button" data-qe-copy="data">Copy Data</button><span class="va-copy-status" role="status" aria-live="polite"></span></div>
         </div>
+        <div id="jobDrawerLedgerHost" class="va-ledger-host" hidden></div>
         <div class="va-card-chart-panel"><div id="jobDrawerTlsStrip" class="tls-health-strip" hidden></div><div id="jobDrawerChartsHost" class="run-charts-grid"></div></div>
         <div class="va-card-table-panel" hidden="until-found"><div class="va-table-scroll va-table-wrap" role="region" aria-label="Past Run Data Table" tabindex="0"><table class="va-data-table"><thead id="jobDrawerTableHead"></thead><tbody id="jobDrawerTableBody"></tbody></table></div></div>
         <script type="application/json" id="jobDrawerExportPayload" class="qe-export-payload">{"markdown":"","tsv":""}</script>
@@ -431,7 +437,7 @@
           <input id="destIdInput" type="hidden" value="">
           <div class="va-form-grid">
             <div class="va-field"><label for="destNameInput" class="va-label">Display Name</label><input id="destNameInput" class="va-input" type="text" placeholder="Core Gateway" required aria-describedby="destNameError" aria-invalid="false" data-error="destNameError"><span id="destNameError" class="va-field-error" role="alert" aria-live="polite"></span></div>
-            <div class="va-field"><label for="destTargetInput" class="va-label">Target Host, IP, or URL</label><input id="destTargetInput" class="va-input" type="text" placeholder="192.0.2.1" required aria-describedby="destTargetError" aria-invalid="false" data-error="destTargetError"><span id="destTargetError" class="va-field-error" role="alert" aria-live="polite"></span></div>
+            <div class="va-field"><label for="destTargetInput" class="va-label">Target Host, IP, or URL</label><input id="destTargetInput" class="va-input" type="text" placeholder="192.0.2.1" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" required aria-describedby="destTargetError" aria-invalid="false" data-error="destTargetError"><span id="destTargetError" class="va-field-error" role="alert" aria-live="polite"></span></div>
             <div class="va-field"><label for="destCategorySelect" class="va-label">Category</label><select id="destCategorySelect" class="va-select"><option value="Core">Core</option><option value="Website &amp; API">Website &amp; API</option><option value="LAN">LAN</option><option value="Servers &amp; NAS">Servers &amp; NAS</option><option value="Containers">Containers</option><option value="Remote">Remote</option></select></div>
             <div class="va-field"><label for="destMacInput" class="va-label">Wake MAC Address (Optional)</label><input id="destMacInput" class="va-input" type="text" placeholder="00:00:5E:00:53:42" aria-describedby="destMacError" aria-invalid="false" data-error="destMacError"><span id="destMacError" class="va-field-error" role="alert" aria-live="polite"></span></div>
           </div>

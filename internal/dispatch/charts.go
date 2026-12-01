@@ -273,8 +273,11 @@ func extractSplitDNSComparisons(comparisons []probe.SplitDNSComparison) []DNSCom
 		if c.RecordType != "" {
 			suffix = " (" + c.RecordType + ")"
 		}
-		match := c.Status == "MATCH"
 		status := firstNonEmpty(c.Status, statusINFO)
+		if c.Status == "" && c.RemoteUnreachable {
+			status = "PUBLIC-UNREACHABLE"
+		}
+		match := status == "MATCH"
 		rows = append(rows,
 			DNSComparisonRow{Resolver: "Local Resolver" + suffix, Answers: slices.Clone(c.LocalAnswers), Status: status, Match: match},
 			DNSComparisonRow{Resolver: "Remote DoH" + suffix, Answers: slices.Clone(c.RemoteAnswers), Status: status, Match: match},
@@ -308,19 +311,22 @@ func extractDNSRecordTimings(timings []dns.DNSRecordTiming) []DNSComparisonRow {
 			Resolver:  t.TypeName,
 			LatencyMs: t.DurationMS,
 			Answers:   []string{strconv.Itoa(t.AnswerCount) + " record(s)"},
-			Status:    fmtDNSRcode(t.Status, t.Error),
+			Status:    fmtDNSRcode(t.Status, t.AnswerCount, t.Error),
 			Match:     t.Error == "" && (t.Status == 0 || t.Status == 3),
 		})
 	}
 	return rows
 }
 
-func fmtDNSRcode(code int, errMsg string) string {
+func fmtDNSRcode(code, answerCount int, errMsg string) string {
 	if strings.TrimSpace(errMsg) != "" {
 		return "ERROR"
 	}
 	switch code {
 	case 0:
+		if answerCount == 0 {
+			return "NODATA"
+		}
 		return "NOERROR"
 	case 2:
 		return "SERVFAIL"

@@ -3,12 +3,15 @@ package probe
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -299,11 +302,10 @@ func TestExecuteSplitDNSAuditClassification(t *testing.T) {
 	ctx := context.Background()
 
 	// 1. MATCH scenario using default record types.
-	matchRes, err := ExecuteSplitDNSAudit(ctx, SplitDNSParams{
-		Domain: "match.example.com",
-	}, dnsCfg)
+	matchRes, err := ExecuteSplitDNSAudit(ctx, SplitDNSParams{Domain: "match.example.com"}, dnsCfg)
 	require.NoError(t, err)
 	assert.False(t, matchRes.SplitDetected)
+	assert.Equal(t, splitNo, matchRes.SplitStatus)
 	assert.Equal(t, splitStatusMatch, matchRes.OverallStatus)
 	require.Len(t, matchRes.Comparisons, 5)
 	assert.Equal(t, "A", matchRes.Comparisons[0].RecordType)
@@ -314,69 +316,130 @@ func TestExecuteSplitDNSAuditClassification(t *testing.T) {
 	assert.Equal(t, uint32(600), matchRes.Comparisons[0].RemoteTTL)
 
 	// 2. SPLIT-LOCAL + MATCH + LOCAL-ONLY mixed scenario.
-	splitRes, err := ExecuteSplitDNSAudit(ctx, SplitDNSParams{
-		Domain:      "app.corp.example.com",
-		RecordTypes: []string{"A", "TXT", "MX"},
-	}, dnsCfg)
+	splitRes, err := ExecuteSplitDNSAudit(ctx, SplitDNSParams{Domain: "app.corp.example.com", RecordTypes: []string{"A", "TXT", "MX"}}, dnsCfg)
 	require.NoError(t, err)
 	assert.True(t, splitRes.SplitDetected)
+	assert.Equal(t, splitYes, splitRes.SplitStatus)
 	assert.Equal(t, "SPLIT-DETECTED", splitRes.OverallStatus)
 	require.Len(t, splitRes.Comparisons, 3)
-
 	assert.Equal(t, splitStatusSplitLocal, splitRes.Comparisons[0].Status)
 	assert.Equal(t, []string{"10.0.1.50"}, splitRes.Comparisons[0].LocalAnswers)
 	assert.Equal(t, []string{"203.0.113.50"}, splitRes.Comparisons[0].RemoteAnswers)
-
 	assert.Equal(t, splitStatusMatch, splitRes.Comparisons[1].Status)
 	assert.Equal(t, []string{"v=spf1 -all"}, splitRes.Comparisons[1].LocalAnswers)
-
 	assert.Equal(t, splitStatusLocalOnly, splitRes.Comparisons[2].Status)
 	assert.Equal(t, []string{"10 mail.internal.corp"}, splitRes.Comparisons[2].LocalAnswers)
 	assert.Empty(t, splitRes.Comparisons[2].RemoteAnswers)
 
 	// 3. Pure LOCAL-ONLY scenario.
-	localOnlyRes, err := ExecuteSplitDNSAudit(ctx, SplitDNSParams{
-		Domain:      "nas.home.arpa",
-		RecordTypes: []string{"A"},
-	}, dnsCfg)
+	localOnlyRes, err := ExecuteSplitDNSAudit(ctx, SplitDNSParams{Domain: "nas.home.arpa", RecordTypes: []string{"A"}}, dnsCfg)
 	require.NoError(t, err)
 	assert.True(t, localOnlyRes.SplitDetected)
+	assert.Equal(t, splitYes, localOnlyRes.SplitStatus)
 	assert.Equal(t, "SPLIT-DETECTED", localOnlyRes.OverallStatus)
 	require.Len(t, localOnlyRes.Comparisons, 1)
 	assert.Equal(t, splitStatusLocalOnly, localOnlyRes.Comparisons[0].Status)
 
 	// 4. BOTH-NXDOMAIN scenario.
-	nxRes, err := ExecuteSplitDNSAudit(ctx, SplitDNSParams{
-		Domain:      "missing.example.invalid",
-		RecordTypes: []string{"A", "AAAA"},
-	}, dnsCfg)
+	nxRes, err := ExecuteSplitDNSAudit(ctx, SplitDNSParams{Domain: "missing.example.invalid", RecordTypes: []string{"A", "AAAA"}}, dnsCfg)
 	require.NoError(t, err)
 	assert.False(t, nxRes.SplitDetected)
+	assert.Equal(t, splitNo, nxRes.SplitStatus)
 	assert.Equal(t, splitStatusBothNXDomain, nxRes.OverallStatus)
 	require.Len(t, nxRes.Comparisons, 2)
 	assert.Equal(t, splitStatusBothNXDomain, nxRes.Comparisons[0].Status)
 	assert.Equal(t, splitStatusBothNXDomain, nxRes.Comparisons[1].Status)
 }
 
-func TestSplitDNSValidationLimits(t *testing.T) {
+func TestSplitDNSPublicUnreachableAndSharedError(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	localAddr := startProbeTestDNSServer(t, miekgdns.HandlerFunc(func(w miekgdns.ResponseWriter, r *miekgdns.Msg) {
+		m := new(miekgdns.Msg)
+		m.SetReply(r)
+		if len(r.Question) > 0 && r.Question[0].Qtype == miekgdns.TypeA {
+			m.Answer = append(m.Answer, &miekgdns.A{
+				Hdr: miekgdns.RR_Header{Name: r.Question[0].Name, Rrtype: miekgdns.TypeA, Class: miekgdns.ClassINET, Ttl: 60},
+				A:   net.ParseIP("192.168.1.10"),
+			})
+		}
+		_ = w.WriteMsg(m)
+	}))
 
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	closedAddr := ln.Addr().String()
+	require.NoError(t, ln.Close())
+
+	guard, err := security.NewTargetGuard(nil, nil)
+	require.NoError(t, err)
+
+	params := SplitDNSParams{Domain: "nas.home.arpa", RecordTypes: []string{"A", "AAAA"}}
+	unreachRes, err := ExecuteSplitDNSAudit(context.Background(), params, &dns.QueryConfig{
+		Timeout: time.Second, LocalServers: []string{localAddr},
+		RemoteServerAddress: "https://" + closedAddr + "/dns-query", Guard: guard,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, splitStatusPublicUnreachable, unreachRes.OverallStatus)
+	assert.False(t, unreachRes.SplitDetected)
+	assert.Equal(t, splitUnknown, unreachRes.SplitStatus)
+	assert.Empty(t, unreachRes.SharedLocalError)
+	assert.NotEmpty(t, unreachRes.SharedRemoteError)
+	require.Len(t, unreachRes.Comparisons, 2)
+	for i := range unreachRes.Comparisons {
+		assert.Equal(t, splitStatusPublicUnreachable, unreachRes.Comparisons[i].Status)
+		assert.True(t, unreachRes.Comparisons[i].RemoteUnreachable)
+		assert.Equal(t, unreachRes.SharedRemoteError, unreachRes.Comparisons[i].RemoteErr)
+	}
+
+	servfailDoH := startProbeTestDoHServer(t, func(req *miekgdns.Msg) *miekgdns.Msg {
+		m := new(miekgdns.Msg)
+		m.SetReply(req)
+		m.Rcode = miekgdns.RcodeServerFailure
+		return m
+	})
+	rcodeRes, err := ExecuteSplitDNSAudit(context.Background(), SplitDNSParams{Domain: "nas.home.arpa", RecordTypes: []string{"AAAA", "TXT"}}, &dns.QueryConfig{
+		Timeout: time.Second, LocalServers: []string{localAddr},
+		RemoteServerAddress: servfailDoH.URL + "/dns-query", Guard: guard,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, splitStatusError, rcodeRes.OverallStatus)
+	assert.False(t, rcodeRes.SplitDetected)
+	assert.Equal(t, splitUnknown, rcodeRes.SplitStatus)
+	assert.Equal(t, "DNS rcode 2 (SERVFAIL)", rcodeRes.SharedRemoteError)
+	assert.False(t, rcodeRes.Comparisons[0].RemoteUnreachable)
+
+	blockedRes, err := ExecuteSplitDNSAudit(context.Background(), SplitDNSParams{Domain: "nas.home.arpa", RecordTypes: []string{"A"}}, &dns.QueryConfig{
+		Timeout: time.Second, LocalServers: []string{localAddr}, RemoteServerAddress: "https://169.254.169.254/dns-query", Guard: guard,
+	})
+	require.NoError(t, err)
+	assert.NotEqual(t, splitStatusPublicUnreachable, blockedRes.OverallStatus)
+	assert.False(t, blockedRes.Comparisons[0].RemoteUnreachable)
+}
+
+func TestIsPublicDoHUnreachableError(t *testing.T) {
+	t.Parallel()
+	assert.False(t, isPublicDoHUnreachableError(nil))
+	assert.False(t, isPublicDoHUnreachableError(context.Canceled))
+	assert.False(t, isPublicDoHUnreachableError(&url.Error{Op: "Post", URL: "https://1.1.1.1/dns-query", Err: context.Canceled}))
+	assert.False(t, isPublicDoHUnreachableError(fmt.Errorf("guard: %w", security.ErrTargetDenied)))
+	assert.False(t, isPublicDoHUnreachableError(fmt.Errorf("guard: %w", security.ErrTargetNotAllowed)))
+	assert.False(t, isPublicDoHUnreachableError(fmt.Errorf("DNS-over-HTTPS query failed: %w", errors.New("http status 500"))))
+	assert.True(t, isPublicDoHUnreachableError(fmt.Errorf("wrap: %w", dns.ErrPublicDoHUnreachable)))
+	assert.True(t, isPublicDoHUnreachableError(context.DeadlineExceeded))
+	assert.True(t, isPublicDoHUnreachableError(fmt.Errorf("dial: %w", syscall.ECONNREFUSED)))
+	assert.True(t, isPublicDoHUnreachableError(&net.OpError{Op: "dial", Net: "tcp", Err: errors.New("refused")}))
+}
+
+func TestSplitDNSValidationLimits(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
 	_, err := ExecuteSplitDNSAudit(ctx, SplitDNSParams{Domain: ""}, nil)
 	require.Error(t, err)
-
-	_, err = ExecuteSplitDNSAudit(ctx, SplitDNSParams{
-		Domain:      "example.com",
-		RecordTypes: []string{"A", "AAAA", "CNAME", "TXT", "MX", "NS", "PTR", "SOA", "SRV", "CAA", "DNSKEY"},
-	}, nil)
+	_, err = ExecuteSplitDNSAudit(ctx, SplitDNSParams{Domain: "example.com", RecordTypes: []string{"A", "AAAA", "CNAME", "TXT", "MX", "NS", "PTR", "SOA", "SRV", "CAA", "DNSKEY"}}, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "exceeds maximum")
-
-	_, err = ExecuteSplitDNSAudit(ctx, SplitDNSParams{
-		Domain:      "example.com",
-		RecordTypes: []string{"INVALIDTYPE"},
-	}, nil)
+	_, err = ExecuteSplitDNSAudit(ctx, SplitDNSParams{Domain: "example.com", RecordTypes: []string{"INVALIDTYPE"}}, nil)
 	require.Error(t, err)
 }
 

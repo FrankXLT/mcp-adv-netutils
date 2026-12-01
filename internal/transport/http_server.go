@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -304,20 +305,22 @@ func (rt *transportRouter) handleWebRedirect(w http.ResponseWriter, r *http.Requ
 		parts = append(parts, "demo=1")
 	}
 	switch q.Get("theme") {
-	case "white":
-		parts = append(parts, "theme=white")
-	case "paper":
-		parts = append(parts, "theme=paper")
-	case "dark-paper":
-		parts = append(parts, "theme=dark-paper")
-	case "dark":
-		parts = append(parts, "theme=dark")
+	case "white", "paper", "dark-paper", "dark":
+		parts = append(parts, "theme="+q.Get("theme"))
+	}
+	status := http.StatusMovedPermanently
+	if p := strings.NewReplacer("\r", "", "\n", "").Replace(q.Get("passphrase")); p != "" {
+		vals := url.Values{}
+		vals.Set("passphrase", p)
+		parts = append(parts, vals.Encode())
+		w.Header().Set("Cache-Control", "no-store")
+		status = http.StatusFound
 	}
 	target := "/web/"
 	if len(parts) > 0 {
 		target += "?" + strings.Join(parts, "&")
 	}
-	http.Redirect(w, r, target, http.StatusMovedPermanently)
+	http.Redirect(w, r, target, status)
 }
 
 func (rt *transportRouter) handleWeb(w http.ResponseWriter, r *http.Request) {

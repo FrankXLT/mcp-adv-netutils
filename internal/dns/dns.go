@@ -225,44 +225,45 @@ func queryRemoteMsg(ctx context.Context, m *dns.Msg, config *QueryConfig, primar
 		guard = config.Guard
 	}
 
-	var dnsResponse *dns.Msg
-	var resolverURL string
-	var err error
 	if remoteAddr != "" {
 		if guard != nil {
 			if valErr := validateDoHServerURL(ctx, guard, remoteAddr); valErr != nil {
 				return nil, "", valErr
 			}
 		}
-		resolverURL = remoteAddr
-		dnsResponse, err = queryDoHWithTimeout(ctx, timeout, remoteAddr, m)
-	} else {
-		if guard != nil {
-			err = validateDoHServerURL(ctx, guard, primaryDefault)
+		dnsResponse, err := queryDoHWithTimeout(ctx, timeout, remoteAddr, m)
+		if err != nil {
+			return nil, "", err
 		}
-		if err == nil {
-			resolverURL = primaryDefault
-			dnsResponse, err = queryDoHWithTimeout(ctx, timeout, primaryDefault, m)
-		}
+		return dnsResponse, remoteAddr, nil
+	}
+	return queryRemoteWithProfiles(ctx, m, timeout, guard, primaryDefault, fallbackDefault, nil)
+}
 
-		if err != nil && ctx.Err() == nil && fallbackDefault != "" {
-			if guard != nil {
-				if valErr := validateDoHServerURL(ctx, guard, fallbackDefault); valErr != nil {
-					return nil, "", fmt.Errorf("primary DoH failed (%w); fallback rejected: %w", err, valErr)
-				}
-			}
-			resolverURL = fallbackDefault
-			dnsResponse, err = queryDoHWithTimeout(ctx, timeout, fallbackDefault, m)
+func queryRemoteWithProfiles(ctx context.Context, m *dns.Msg, timeout time.Duration, guard *security.TargetGuard, primaryDefault, fallbackDefault string, profiles map[string]dohBootstrapProfile) (*dns.Msg, string, error) {
+	primary := queryDoHCandidate(ctx, timeout, m, guard, primaryDefault, profiles)
+	if primary.err == nil {
+		return primary.msg, primary.resolver, nil
+	}
+	if ctx.Err() != nil || fallbackDefault == "" {
+		if primary.usedBuiltin && !primary.guardDenied && ctx.Err() == nil {
+			return nil, "", fmt.Errorf("%w: %w", ErrPublicDoHUnreachable, primary.err)
 		}
+		return nil, "", primary.err
 	}
-
-	if err != nil {
-		return nil, "", err
+	fallback := queryDoHCandidate(ctx, timeout, m, guard, fallbackDefault, profiles)
+	if fallback.err == nil {
+		return fallback.msg, fallback.resolver, nil
 	}
-	if dnsResponse == nil {
-		return nil, "", errors.New("no response from DoH server")
+	verb := "failed"
+	if fallback.guardDenied {
+		verb = "rejected"
 	}
-	return dnsResponse, resolverURL, nil
+	combinedErr := fmt.Errorf("primary DoH failed (%w); fallback %s: %w", primary.err, verb, fallback.err)
+	if primary.usedBuiltin && fallback.usedBuiltin && !primary.guardDenied && !fallback.guardDenied && ctx.Err() == nil {
+		return nil, "", fmt.Errorf("%w: %w", ErrPublicDoHUnreachable, combinedErr)
+	}
+	return nil, "", combinedErr
 }
 
 func queryDoHWithTimeout(ctx context.Context, timeout time.Duration, serverURL string, msg *dns.Msg) (*dns.Msg, error) {
@@ -285,6 +286,9 @@ func queryDoHServer(ctx context.Context, client *http.Client, serverURL string, 
 	dnsResponse, err := dnsConn.ReadMsg()
 	if err != nil {
 		return nil, fmt.Errorf("failed to read DNS response: %w", err)
+	}
+	if dnsResponse == nil {
+		return nil, errors.New("no response from DoH server")
 	}
 	return dnsResponse, nil
 }

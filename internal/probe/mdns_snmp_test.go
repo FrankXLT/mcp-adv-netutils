@@ -448,3 +448,72 @@ func splitOIDParts(oid string) []int {
 	}
 	return parts
 }
+
+func TestUnescapeDNSSD(t *testing.T) {
+	t.Parallel()
+	cases := []struct{ in, want string }{
+		{`Living\032Room._googlecast._tcp.local.`, `Living Room._googlecast._tcp.local`},
+		{`Printer._ipp._tcp.local.`, `Printer._ipp._tcp.local`},
+		{`My\ Device\.Name\\1`, `My Device.Name\1`},
+		{`foo\.`, `foo.`}, {`foo\\.`, `foo\`},
+		{`Joe\226\128\153s\032Caf\195\169.local.`, `Joe’s Café.local`},
+		{`Bad\999\`, `Bad\999\`},
+	}
+	for _, tc := range cases {
+		assert.Equal(t, tc.want, unescapeDNSSD(tc.in))
+	}
+}
+
+func TestMDNSTXTAndConvertMetadata(t *testing.T) {
+	t.Parallel()
+	castEntry := &mdns.ServiceEntry{
+		Name:       `Living\032Room._googlecast._tcp.local.`,
+		Host:       `cast\ host.local.`,
+		AddrV4:     net.ParseIP("192.168.1.50"),
+		Port:       8009,
+		Info:       `fn=Living\032Room\226\128\153s\032TV|md=Chromecast Ultra|mf=Google Inc.`,
+		InfoFields: []string{`fn=Living\032Room\226\128\153s\032TV`, `md=Chromecast Ultra`, `mf=Google Inc.`},
+	}
+	castSvc, warn, ok := convertMDNSEntry(castEntry, "_googlecast._tcp", nil)
+	require.True(t, ok)
+	assert.Empty(t, warn)
+	assert.Equal(t, "Living Room._googlecast._tcp.local", castSvc.Name)
+	assert.Equal(t, "cast host.local", castSvc.Host)
+	assert.Equal(t, "Living Room’s TV", castSvc.FriendlyName)
+	assert.Equal(t, "Chromecast Ultra", castSvc.ModelName)
+	assert.Equal(t, "Google Inc.", castSvc.Manufacturer)
+	assert.Equal(t, "fn=Living Room’s TV|md=Chromecast Ultra|mf=Google Inc.", castSvc.Info)
+
+	matterEntry := &mdns.ServiceEntry{
+		Name:   "matter-node._matter._tcp.local.",
+		AddrV4: net.ParseIP("192.168.1.60"),
+		Port:   5540,
+		Info:   `ty=Smart\032Plug|model=KP115|mn=TP-Link`,
+	}
+	matterSvc, _, ok := convertMDNSEntry(matterEntry, "_matter._tcp", nil)
+	require.True(t, ok)
+	assert.Equal(t, "Smart Plug", matterSvc.FriendlyName)
+	assert.Equal(t, "KP115", matterSvc.ModelName)
+	assert.Equal(t, "TP-Link", matterSvc.Manufacturer)
+
+	fn, _, _ := extractFriendlyServiceMetadata(parseMDNSTXTFields([]string{"fn=550e8400-e29b-41d4-a716-446655440000", "md=Nest Hub"}, ""))
+	assert.Equal(t, "Nest Hub", fn)
+}
+
+func TestDedupeAndCapServicesMerge(t *testing.T) {
+	t.Parallel()
+	in := []DiscoveredService{
+		{Protocol: protocolMDNS, ServiceType: "_googlecast._tcp", Name: `Living\032Room._googlecast._tcp.local.`, IP: "192.168.1.50", Port: 8009, FriendlyName: "550e8400-e29b-41d4-a716-446655440000", Host: "cast.local"},
+		{Protocol: "MDNS", ServiceType: "_GOOGLECAST._TCP", Name: "living  room._googlecast._tcp.local", IP: "192.168.1.50", Port: 8009, FriendlyName: "Living Room", ModelName: "Chromecast", Manufacturer: "Google", Location: "http://192.168.1.50:8008", PresentationURL: "http://192.168.1.50", Info: "md=Chromecast"},
+	}
+	out, truncated := dedupeAndCapServices(in, 10)
+	assert.False(t, truncated)
+	require.Len(t, out, 1)
+	assert.Equal(t, "Living Room", out[0].FriendlyName)
+	assert.Equal(t, "Chromecast", out[0].ModelName)
+	assert.Equal(t, "Google", out[0].Manufacturer)
+	assert.Equal(t, "cast.local", out[0].Host)
+	assert.Equal(t, "http://192.168.1.50:8008", out[0].Location)
+	assert.Equal(t, "http://192.168.1.50", out[0].PresentationURL)
+	assert.Equal(t, "md=Chromecast", out[0].Info)
+}

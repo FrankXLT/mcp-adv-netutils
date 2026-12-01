@@ -388,6 +388,16 @@ func TestHTTPHandler_WebAndHealthz(t *testing.T) {
 	h.ServeHTTP(redirRec, newTestReq(t, http.MethodGet, "http://192.168.3.167:8000/web?demo=1", ""))
 	assert.Equal(t, http.StatusMovedPermanently, redirRec.Code)
 	assert.Equal(t, "/web/?demo=1", redirRec.Header().Get("Location"))
+	for _, tc := range [][2]string{
+		{"http://192.168.3.167:8000/web?passphrase=my-secret", "/web/?passphrase=my-secret"},
+		{"http://192.168.3.167:8000/web?demo=1&theme=dark&passphrase=s%20p%0d%0a", "/web/?demo=1&theme=dark&passphrase=s+p"},
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, newTestReq(t, http.MethodGet, tc[0], ""))
+		assert.Equal(t, http.StatusFound, rec.Code, tc[0])
+		assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"), tc[0])
+		assert.Equal(t, tc[1], rec.Header().Get("Location"), tc[0])
+	}
 
 	evilRec := httptest.NewRecorder()
 	h.ServeHTTP(evilRec, newTestReq(t, http.MethodPost, "http://192.168.3.167:8000/web/api/run", "", [2]string{"Origin", "https://evil.example"}))

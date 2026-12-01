@@ -3,6 +3,7 @@ package recipes
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,13 +70,14 @@ func executeLANRadar(ctx context.Context, deps Dependencies, params LANRadarPara
 		return nil, fmt.Errorf("LAN ARP sweep failed: %w", arpErr)
 	}
 
+	targetCIDR := resolveTargetCIDR(params.CIDR, arpRes)
 	var nbMap map[string]probe.NetBIOSInfo
-	uniqueIPs := collectUniqueLANIPs(arpRes, scanRes)
+	uniqueIPs := collectUniqueLANIPs(targetCIDR, arpRes, discRes, scanRes)
 	if len(uniqueIPs) > 0 && (params.NetBIOS || params.DiscoverServices || params.TCPProbe) {
 		nbMap = probe.EnrichNetBIOSBatch(ctx, uniqueIPs, defaultLANNetBIOSTimeout)
 	}
 
-	devices, phys, virt, rows, health := fuseLANRadarData(arpRes, discRes, scanRes, nbMap)
+	devices, phys, virt, rows, health := fuseLANRadarDataWithCIDR(targetCIDR, arpRes, discRes, scanRes, nbMap)
 	status, discWarn, notes := collectLANWarnings(discErr, scanErr)
 	var services []probe.DiscoveredService
 	if discRes != nil {
@@ -99,10 +101,35 @@ func executeLANRadar(ctx context.Context, deps Dependencies, params LANRadarPara
 	}), nil
 }
 
-func collectUniqueLANIPs(arpRes *probe.ARPSweepResult, scanRes []probe.SubnetHostProbe) []string {
+func resolveTargetCIDR(paramCIDR string, arpRes *probe.ARPSweepResult) string {
+	arpCIDR := ""
+	if arpRes != nil {
+		arpCIDR = arpRes.CIDR
+	}
+	return firstNonEmpty(strings.TrimSpace(paramCIDR), strings.TrimSpace(arpCIDR))
+}
+
+func parseTargetPrefix(targetCIDR string) netip.Prefix {
+	if prefix, err := netip.ParsePrefix(strings.TrimSpace(targetCIDR)); err == nil {
+		return prefix.Masked()
+	}
+	return netip.Prefix{}
+}
+
+func isPromotableServiceIP(rawIP string, targetPrefix netip.Prefix) bool {
+	addr, err := netip.ParseAddr(strings.TrimSpace(rawIP))
+	if err != nil {
+		return false
+	}
+	addr = addr.Unmap()
+	return !addr.IsLoopback() && (!targetPrefix.IsValid() || targetPrefix.Contains(addr))
+}
+
+func collectUniqueLANIPs(targetCIDR string, arpRes *probe.ARPSweepResult, discRes *probe.DiscoverResult, scanRes []probe.SubnetHostProbe) []string {
 	seen := make(map[string]struct{})
 	var ips []string
-	add := func(ip string) {
+	add := func(rawIP string) {
+		ip := strings.TrimSpace(rawIP)
 		if ip == "" {
 			return
 		}
@@ -119,6 +146,14 @@ func collectUniqueLANIPs(arpRes *probe.ARPSweepResult, scanRes []probe.SubnetHos
 	for i := range scanRes {
 		if scanRes[i].Alive {
 			add(scanRes[i].IP)
+		}
+	}
+	if discRes != nil {
+		targetPrefix := parseTargetPrefix(targetCIDR)
+		for i := range discRes.Services {
+			if isPromotableServiceIP(discRes.Services[i].IP, targetPrefix) {
+				add(discRes.Services[i].IP)
+			}
 		}
 	}
 	return ips
@@ -156,10 +191,20 @@ func fuseLANRadarData(
 	scanRes []probe.SubnetHostProbe,
 	nbMap map[string]probe.NetBIOSInfo,
 ) ([]LANFusedDevice, []probe.ARPNeighbor, []probe.ARPNeighbor, []ascii.TableRow, []string) {
+	return fuseLANRadarDataWithCIDR(resolveTargetCIDR("", arpRes), arpRes, discRes, scanRes, nbMap)
+}
+
+func fuseLANRadarDataWithCIDR(
+	targetCIDR string,
+	arpRes *probe.ARPSweepResult,
+	discRes *probe.DiscoverResult,
+	scanRes []probe.SubnetHostProbe,
+	nbMap map[string]probe.NetBIOSInfo,
+) ([]LANFusedDevice, []probe.ARPNeighbor, []probe.ARPNeighbor, []ascii.TableRow, []string) {
 	devices, byIP, phys, virt := initDevicesFromARP(arpRes)
 	devices = mergeSubnetScansIntoDevices(devices, byIP, scanRes)
-	mergeNetBIOSIntoDevices(devices, nbMap)
-	mergeServicesIntoDevices(devices, byIP, discRes)
+	devices = mergeServicesIntoDevices(devices, byIP, discRes, targetCIDR)
+	devices = mergeNetBIOSIntoDevices(devices, byIP, nbMap)
 	rows, health := buildFusedLANRows(devices, discRes)
 	return devices, phys, virt, rows, health
 }
@@ -220,43 +265,72 @@ func mergeSubnetScansIntoDevices(devices []LANFusedDevice, byIP map[string]int, 
 	return devices
 }
 
-func mergeNetBIOSIntoDevices(devices []LANFusedDevice, nbMap map[string]probe.NetBIOSInfo) {
+func mergeNetBIOSIntoDevices(devices []LANFusedDevice, byIP map[string]int, nbMap map[string]probe.NetBIOSInfo) []LANFusedDevice {
 	if len(nbMap) == 0 {
-		return
+		return devices
 	}
-	for i := range devices {
-		if nb, ok := nbMap[devices[i].IP]; ok {
-			devices[i].NetBIOSName = nb.NetBIOSName
-			devices[i].Workgroup = nb.Workgroup
-			if devices[i].Hostname == "" && nb.NetBIOSName != "" {
-				devices[i].Hostname = nb.NetBIOSName
+	ips := make([]string, 0, len(nbMap))
+	for ip := range nbMap {
+		ips = append(ips, ip)
+	}
+	slices.Sort(ips)
+
+	for _, ip := range ips {
+		nb := nbMap[ip]
+		if idx, ok := byIP[ip]; ok {
+			devices[idx].NetBIOSName = nb.NetBIOSName
+			devices[idx].Workgroup = nb.Workgroup
+			if devices[idx].Hostname == "" && nb.NetBIOSName != "" {
+				devices[idx].Hostname = nb.NetBIOSName
 			}
+			continue
 		}
+		if ip == "" || (nb.NetBIOSName == "" && nb.Workgroup == "") {
+			continue
+		}
+		byIP[ip] = len(devices)
+		devices = append(devices, LANFusedDevice{
+			IP: ip, Hostname: nb.NetBIOSName, Segment: "routed",
+			LivenessVia: "netbios", NetBIOSName: nb.NetBIOSName, Workgroup: nb.Workgroup,
+		})
 	}
+	return devices
 }
 
-func mergeServicesIntoDevices(devices []LANFusedDevice, byIP map[string]int, discRes *probe.DiscoverResult) {
+func mergeServicesIntoDevices(devices []LANFusedDevice, byIP map[string]int, discRes *probe.DiscoverResult, targetCIDR string) []LANFusedDevice {
 	if discRes == nil {
-		return
+		return devices
 	}
+	targetPrefix := parseTargetPrefix(targetCIDR)
 	for i := range discRes.Services {
 		svc := &discRes.Services[i]
-		if svc.IP == "" {
+		ip := strings.TrimSpace(svc.IP)
+		if ip == "" {
 			continue
 		}
-		idx, ok := byIP[svc.IP]
-		if !ok {
+		if idx, ok := byIP[ip]; ok {
+			devices[idx].Services = append(devices[idx].Services, *svc)
+			devices[idx].FriendlyName = firstNonEmpty(devices[idx].FriendlyName, svc.FriendlyName)
+			devices[idx].Manufacturer = firstNonEmpty(devices[idx].Manufacturer, svc.Manufacturer)
+			devices[idx].ModelName = firstNonEmpty(devices[idx].ModelName, svc.ModelName)
+			devices[idx].PresentationURL = firstNonEmpty(devices[idx].PresentationURL, svc.PresentationURL)
+			if devices[idx].Hostname == "" && svc.Host != "" {
+				devices[idx].Hostname = svc.Host
+			}
 			continue
 		}
-		devices[idx].Services = append(devices[idx].Services, *svc)
-		devices[idx].FriendlyName = firstNonEmpty(devices[idx].FriendlyName, svc.FriendlyName)
-		devices[idx].Manufacturer = firstNonEmpty(devices[idx].Manufacturer, svc.Manufacturer)
-		devices[idx].ModelName = firstNonEmpty(devices[idx].ModelName, svc.ModelName)
-		devices[idx].PresentationURL = firstNonEmpty(devices[idx].PresentationURL, svc.PresentationURL)
-		if devices[idx].Hostname == "" && svc.Host != "" {
-			devices[idx].Hostname = svc.Host
+		if !isPromotableServiceIP(ip, targetPrefix) {
+			continue
 		}
+		byIP[ip] = len(devices)
+		devices = append(devices, LANFusedDevice{
+			IP: ip, Hostname: svc.Host, Segment: "routed", LivenessVia: svc.Protocol,
+			FriendlyName: svc.FriendlyName, Manufacturer: svc.Manufacturer,
+			ModelName: svc.ModelName, PresentationURL: svc.PresentationURL,
+			Services: []probe.DiscoveredService{*svc},
+		})
 	}
+	return devices
 }
 
 func buildFusedLANRows(devices []LANFusedDevice, discRes *probe.DiscoverResult) ([]ascii.TableRow, []string) {

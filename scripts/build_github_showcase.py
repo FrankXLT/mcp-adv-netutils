@@ -41,6 +41,7 @@ _DEMO_WEBUI_ASSETS = (
     "studio_home_views.js",
     "studio_destinations.js",
     "studio_tool_views.js",
+    "studio_discover_views.js",
     "studio_results.js",
     "studio_progress.js",
     "studio.js",

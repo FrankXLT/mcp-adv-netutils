@@ -6,7 +6,7 @@
     "healthy_targets": 5,
     "total_targets": 6,
     "active_alerts": 1,
-    "retained_jobs": 10,
+    "retained_jobs": 15,
     "archive_mb": 1.8,
     "archive_max_mb": 256,
     "saved_destinations": 6,
@@ -127,14 +127,29 @@
     "target": "1.1.1.1",
     "status": "OK",
     "duration_ms": 14,
-    "summary": "All 4 path hops reachable with 0% loss; average end-to-end latency 14.2 ms.",
+    "summary": "All 4 path stages reachable with 0% loss; WAN Reference 9.27 ms, Target 14.2 ms.",
     "created_at": "2026-11-26T22:45:00Z",
     "expires_at": "2026-12-26T22:45:00Z",
+    "data": {
+      "target": "1.1.1.1",
+      "resolved_ip": "1.1.1.1",
+      "diagnosis": "All 4 path stages reachable with 0% loss; WAN Reference 9.27 ms, Target 14.2 ms.",
+      "packets_sent": 12,
+      "packets_received": 12,
+      "arp_neighbors": 8,
+      "gateway_source": "routing_table",
+      "hops": [
+        { "stage": "[1] Local Adapter", "address": "127.0.0.1", "probe_mode": "icmp", "packets_sent": 3, "packets_received": 3, "loss_pct": 0, "avg_rtt_ms": 0.18, "status": "OK", "detail": "3/3 ok" },
+        { "stage": "[2] Gateway", "address": "192.0.2.1", "probe_mode": "icmp", "packets_sent": 3, "packets_received": 3, "loss_pct": 0, "avg_rtt_ms": 0.82, "status": "OK", "detail": "3/3 ok", "arp_mac": "00:00:5E:00:53:01", "arp_present": true },
+        { "stage": "[3] WAN Reference", "address": "203.0.113.53", "probe_mode": "icmp", "packets_sent": 3, "packets_received": 3, "loss_pct": 0, "avg_rtt_ms": 9.27, "status": "OK", "detail": "3/3 ok" },
+        { "stage": "[4] Target", "address": "1.1.1.1", "probe_mode": "icmp", "packets_sent": 3, "packets_received": 3, "loss_pct": 0, "avg_rtt_ms": 14.2, "status": "OK", "detail": "3/3 ok" }
+      ]
+    },
     "whiskers": [
-      { "label": "[1] Local Adapter", "segment": "Local Adapter", "minMs": 0.12, "avgMs": 0.18, "maxMs": 0.31, "lossPct": 0 },
-      { "label": "[2] Gateway (192.0.2.1)", "segment": "LAN Gateway", "hostname": "gw-core.example", "minMs": 0.41, "avgMs": 0.82, "maxMs": 1.45, "lossPct": 0 },
-      { "label": "[3] ISP Transit", "segment": "ISP Core", "hostname": "core-transit.example.net", "minMs": 7.9, "avgMs": 9.27, "maxMs": 13.4, "lossPct": 0 },
-      { "label": "[4] Destination", "segment": "Destination", "hostname": "one.one.one.one", "minMs": 12.1, "avgMs": 14.2, "maxMs": 19.8, "lossPct": 0 }
+      { "label": "[1] Local Adapter", "segment": "Local Adapter", "hostname": "127.0.0.1", "minMs": 0.12, "avgMs": 0.18, "maxMs": 0.31, "lossPct": 0, "packets_sent": 3, "packets_received": 3 },
+      { "label": "[2] Gateway", "segment": "Gateway", "hostname": "gw-core.example", "ip": "192.0.2.1", "minMs": 0.41, "avgMs": 0.82, "maxMs": 1.45, "lossPct": 0, "packets_sent": 3, "packets_received": 3 },
+      { "label": "[3] WAN Reference", "segment": "WAN Reference", "hostname": "wan-ref.example.net", "ip": "203.0.113.53", "minMs": 7.9, "avgMs": 9.27, "maxMs": 13.4, "lossPct": 0, "packets_sent": 3, "packets_received": 3 },
+      { "label": "[4] Target", "segment": "Target", "hostname": "one.one.one.one", "ip": "1.1.1.1", "minMs": 12.1, "avgMs": 14.2, "maxMs": 19.8, "lossPct": 0, "packets_sent": 3, "packets_received": 3 }
     ]
   },
   "lan_inventory": {
@@ -165,54 +180,56 @@
   "cron": {
     "warmup": false,
     "range": "30d",
+    "window_start": "2026-10-27T23:00:00Z",
+    "window_end": "2026-11-26T23:00:00Z",
     "timeseries_by_range": {
       "24h": [
-        { "ts": 1795651200, "label": "00:00", "avg_ms": 11.2, "max_ms": 16.8, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795658400, "label": "02:00", "avg_ms": 10.8, "max_ms": 15.9, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795665600, "label": "04:00", "avg_ms": 10.6, "max_ms": 15.4, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795672800, "label": "06:00", "avg_ms": 11.9, "max_ms": 18.2, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795680000, "label": "08:00", "avg_ms": 13.4, "max_ms": 24.5, "min_ms": 0.5, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795687200, "label": "10:00", "avg_ms": 15.1, "max_ms": 29.8, "min_ms": 0.5, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795694400, "label": "12:00", "avg_ms": 18.6, "max_ms": 42.1, "min_ms": 0.5, "ok_count": 11, "warn_count": 1, "fail_count": 0, "total_count": 12, "uptime_pct": 91.7, "status": "WARN" },
-        { "ts": 1795701600, "label": "14:00", "avg_ms": 14.2, "max_ms": 26.4, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795708800, "label": "16:00", "avg_ms": 13.9, "max_ms": 22.8, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795716000, "label": "18:00", "avg_ms": 24.8, "max_ms": 58.2, "min_ms": 0.5, "ok_count": 10, "warn_count": 1, "fail_count": 1, "total_count": 12, "uptime_pct": 83.3, "status": "FAIL" },
-        { "ts": 1795723200, "label": "20:00", "avg_ms": 16.4, "max_ms": 34.0, "min_ms": 0.4, "ok_count": 11, "warn_count": 1, "fail_count": 0, "total_count": 12, "uptime_pct": 91.7, "status": "WARN" },
-        { "ts": 1795730400, "label": "22:00", "avg_ms": 14.2, "max_ms": 25.1, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" }
+        { "ts": 1795651200, "bucket_start": "2026-11-26T00:00:00Z", "window_start": "2026-11-25T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "00:00", "avg_ms": 11.2, "max_ms": 16.8, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795658400, "bucket_start": "2026-11-26T02:00:00Z", "window_start": "2026-11-25T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "02:00", "avg_ms": 10.8, "max_ms": 15.9, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795665600, "bucket_start": "2026-11-26T04:00:00Z", "window_start": "2026-11-25T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "04:00", "avg_ms": 10.6, "max_ms": 15.4, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795672800, "bucket_start": "2026-11-26T06:00:00Z", "window_start": "2026-11-25T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "06:00", "avg_ms": 11.9, "max_ms": 18.2, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795680000, "bucket_start": "2026-11-26T08:00:00Z", "window_start": "2026-11-25T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "08:00", "avg_ms": 13.4, "max_ms": 24.5, "min_ms": 0.5, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795687200, "bucket_start": "2026-11-26T10:00:00Z", "window_start": "2026-11-25T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "10:00", "avg_ms": 15.1, "max_ms": 29.8, "min_ms": 0.5, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795694400, "bucket_start": "2026-11-26T12:00:00Z", "window_start": "2026-11-25T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "12:00", "avg_ms": 18.6, "max_ms": 42.1, "min_ms": 0.5, "ok_count": 11, "warn_count": 1, "fail_count": 0, "total_count": 12, "uptime_pct": 91.7, "status": "WARN" },
+        { "ts": 1795701600, "bucket_start": "2026-11-26T14:00:00Z", "window_start": "2026-11-25T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "14:00", "avg_ms": 14.2, "max_ms": 26.4, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795708800, "bucket_start": "2026-11-26T16:00:00Z", "window_start": "2026-11-25T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "16:00", "avg_ms": 13.9, "max_ms": 22.8, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795716000, "bucket_start": "2026-11-26T18:00:00Z", "window_start": "2026-11-25T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "18:00", "avg_ms": 24.8, "max_ms": 58.2, "min_ms": 0.5, "ok_count": 10, "warn_count": 1, "fail_count": 1, "total_count": 12, "uptime_pct": 83.3, "status": "FAIL" },
+        { "ts": 1795723200, "bucket_start": "2026-11-26T20:00:00Z", "window_start": "2026-11-25T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "20:00", "avg_ms": 16.4, "max_ms": 34.0, "min_ms": 0.4, "ok_count": 11, "warn_count": 1, "fail_count": 0, "total_count": 12, "uptime_pct": 91.7, "status": "WARN" },
+        { "ts": 1795730400, "bucket_start": "2026-11-26T22:00:00Z", "window_start": "2026-11-25T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "22:00", "avg_ms": 14.2, "max_ms": 25.1, "min_ms": 0.4, "ok_count": 12, "warn_count": 0, "fail_count": 0, "total_count": 12, "uptime_pct": 100.0, "status": "OK" }
       ],
       "7d": [
-        { "ts": 1795132800, "label": "11-20 00:00", "avg_ms": 11.4, "max_ms": 19.2, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795176000, "label": "11-20 12:00", "avg_ms": 12.6, "max_ms": 24.8, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795219200, "label": "11-21 00:00", "avg_ms": 11.1, "max_ms": 18.4, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795262400, "label": "11-21 12:00", "avg_ms": 11.8, "max_ms": 21.1, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795305600, "label": "11-22 00:00", "avg_ms": 10.9, "max_ms": 17.6, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795348800, "label": "11-22 12:00", "avg_ms": 12.1, "max_ms": 22.9, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795392000, "label": "11-23 00:00", "avg_ms": 11.5, "max_ms": 20.4, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795435200, "label": "11-23 12:00", "avg_ms": 13.7, "max_ms": 28.4, "min_ms": 0.4, "ok_count": 23, "warn_count": 1, "fail_count": 0, "total_count": 24, "uptime_pct": 95.8, "status": "WARN" },
-        { "ts": 1795478400, "label": "11-24 00:00", "avg_ms": 11.2, "max_ms": 18.8, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795521600, "label": "11-24 12:00", "avg_ms": 11.6, "max_ms": 21.0, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795564800, "label": "11-25 00:00", "avg_ms": 11.3, "max_ms": 19.6, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795608000, "label": "11-25 12:00", "avg_ms": 12.2, "max_ms": 24.2, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795651200, "label": "11-26 00:00", "avg_ms": 14.1, "max_ms": 31.8, "min_ms": 0.4, "ok_count": 23, "warn_count": 1, "fail_count": 0, "total_count": 24, "uptime_pct": 95.8, "status": "WARN" },
-        { "ts": 1795694400, "label": "11-26 12:00", "avg_ms": 22.4, "max_ms": 64.2, "min_ms": 0.4, "ok_count": 21, "warn_count": 2, "fail_count": 1, "total_count": 24, "uptime_pct": 87.5, "status": "FAIL" }
+        { "ts": 1795132800, "bucket_start": "2026-11-20T00:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-20 00:00", "avg_ms": 11.4, "max_ms": 19.2, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795176000, "bucket_start": "2026-11-20T12:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-20 12:00", "avg_ms": 12.6, "max_ms": 24.8, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795219200, "bucket_start": "2026-11-21T00:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-21 00:00", "avg_ms": 11.1, "max_ms": 18.4, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795262400, "bucket_start": "2026-11-21T12:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-21 12:00", "avg_ms": 11.8, "max_ms": 21.1, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795305600, "bucket_start": "2026-11-22T00:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-22 00:00", "avg_ms": 10.9, "max_ms": 17.6, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795348800, "bucket_start": "2026-11-22T12:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-22 12:00", "avg_ms": 12.1, "max_ms": 22.9, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795392000, "bucket_start": "2026-11-23T00:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-23 00:00", "avg_ms": 11.5, "max_ms": 20.4, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795435200, "bucket_start": "2026-11-23T12:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-23 12:00", "avg_ms": 13.7, "max_ms": 28.4, "min_ms": 0.4, "ok_count": 23, "warn_count": 1, "fail_count": 0, "total_count": 24, "uptime_pct": 95.8, "status": "WARN" },
+        { "ts": 1795478400, "bucket_start": "2026-11-24T00:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-24 00:00", "avg_ms": 11.2, "max_ms": 18.8, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795521600, "bucket_start": "2026-11-24T12:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-24 12:00", "avg_ms": 11.6, "max_ms": 21.0, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795564800, "bucket_start": "2026-11-25T00:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-25 00:00", "avg_ms": 11.3, "max_ms": 19.6, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795608000, "bucket_start": "2026-11-25T12:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-25 12:00", "avg_ms": 12.2, "max_ms": 24.2, "min_ms": 0.4, "ok_count": 24, "warn_count": 0, "fail_count": 0, "total_count": 24, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795651200, "bucket_start": "2026-11-26T00:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-26 00:00", "avg_ms": 14.1, "max_ms": 31.8, "min_ms": 0.4, "ok_count": 23, "warn_count": 1, "fail_count": 0, "total_count": 24, "uptime_pct": 95.8, "status": "WARN" },
+        { "ts": 1795694400, "bucket_start": "2026-11-26T12:00:00Z", "window_start": "2026-11-19T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "11-26 12:00", "avg_ms": 22.4, "max_ms": 64.2, "min_ms": 0.4, "ok_count": 21, "warn_count": 2, "fail_count": 1, "total_count": 24, "uptime_pct": 87.5, "status": "FAIL" }
       ],
       "30d": [
-        { "ts": 1793232000, "label": "2026-10-28", "avg_ms": 11.2, "max_ms": 18.4, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1793404800, "label": "2026-10-30", "avg_ms": 11.5, "max_ms": 19.8, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1793577600, "label": "2026-11-01", "avg_ms": 10.9, "max_ms": 17.5, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1793750400, "label": "2026-11-03", "avg_ms": 11.8, "max_ms": 21.0, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1793836800, "label": "2026-11-04", "avg_ms": 18.4, "max_ms": 38.2, "min_ms": 0.4, "ok_count": 45, "warn_count": 3, "fail_count": 0, "total_count": 48, "uptime_pct": 93.8, "status": "WARN" },
-        { "ts": 1794009600, "label": "2026-11-06", "avg_ms": 11.0, "max_ms": 18.1, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1794182400, "label": "2026-11-08", "avg_ms": 11.6, "max_ms": 20.4, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1794355200, "label": "2026-11-10", "avg_ms": 11.4, "max_ms": 19.6, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1794528000, "label": "2026-11-12", "avg_ms": 11.1, "max_ms": 18.9, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1794700800, "label": "2026-11-14", "avg_ms": 11.7, "max_ms": 22.1, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1794873600, "label": "2026-11-16", "avg_ms": 10.8, "max_ms": 17.9, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795046400, "label": "2026-11-18", "avg_ms": 42.6, "max_ms": 118.4, "min_ms": 0.5, "ok_count": 42, "warn_count": 2, "fail_count": 4, "total_count": 48, "uptime_pct": 87.5, "status": "FAIL" },
-        { "ts": 1795219200, "label": "2026-11-20", "avg_ms": 11.2, "max_ms": 18.4, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795392000, "label": "2026-11-22", "avg_ms": 10.9, "max_ms": 17.8, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795564800, "label": "2026-11-24", "avg_ms": 11.1, "max_ms": 18.6, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
-        { "ts": 1795737600, "label": "2026-11-26", "avg_ms": 28.4, "max_ms": 64.2, "min_ms": 0.4, "ok_count": 44, "warn_count": 3, "fail_count": 1, "total_count": 48, "uptime_pct": 91.7, "status": "WARN" }
+        { "ts": 1793145600, "bucket_start": "2026-10-28T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-10-28", "avg_ms": 11.2, "max_ms": 18.4, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1793318400, "bucket_start": "2026-10-30T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-10-30", "avg_ms": 11.5, "max_ms": 19.8, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1793491200, "bucket_start": "2026-11-01T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-01", "avg_ms": 10.9, "max_ms": 17.5, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1793664000, "bucket_start": "2026-11-03T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-03", "avg_ms": 11.8, "max_ms": 21.0, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1793750400, "bucket_start": "2026-11-04T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-04", "avg_ms": 18.4, "max_ms": 38.2, "min_ms": 0.4, "ok_count": 45, "warn_count": 3, "fail_count": 0, "total_count": 48, "uptime_pct": 93.8, "status": "WARN" },
+        { "ts": 1793923200, "bucket_start": "2026-11-06T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-06", "avg_ms": 11.0, "max_ms": 18.1, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1794096000, "bucket_start": "2026-11-08T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-08", "avg_ms": 11.6, "max_ms": 20.4, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1794268800, "bucket_start": "2026-11-10T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-10", "avg_ms": 11.4, "max_ms": 19.6, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1794441600, "bucket_start": "2026-11-12T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-12", "avg_ms": 11.1, "max_ms": 18.9, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1794614400, "bucket_start": "2026-11-14T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-14", "avg_ms": 11.7, "max_ms": 22.1, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1794787200, "bucket_start": "2026-11-16T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-16", "avg_ms": 10.8, "max_ms": 17.9, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1794960000, "bucket_start": "2026-11-18T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-18", "avg_ms": 42.6, "max_ms": 118.4, "min_ms": 0.5, "ok_count": 42, "warn_count": 2, "fail_count": 4, "total_count": 48, "uptime_pct": 87.5, "status": "FAIL" },
+        { "ts": 1795132800, "bucket_start": "2026-11-20T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-20", "avg_ms": 11.2, "max_ms": 18.4, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795305600, "bucket_start": "2026-11-22T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-22", "avg_ms": 10.9, "max_ms": 17.8, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795478400, "bucket_start": "2026-11-24T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-24", "avg_ms": 11.1, "max_ms": 18.6, "min_ms": 0.4, "ok_count": 48, "warn_count": 0, "fail_count": 0, "total_count": 48, "uptime_pct": 100.0, "status": "OK" },
+        { "ts": 1795651200, "bucket_start": "2026-11-26T00:00:00Z", "window_start": "2026-10-27T23:00:00Z", "window_end": "2026-11-26T23:00:00Z", "label": "2026-11-26", "avg_ms": 28.4, "max_ms": 64.2, "min_ms": 0.4, "ok_count": 44, "warn_count": 3, "fail_count": 1, "total_count": 48, "uptime_pct": 91.7, "status": "WARN" }
       ]
     },
     "strip": [
@@ -242,14 +259,29 @@
         "target": "1.1.1.1",
         "status": "OK",
         "duration_ms": 14,
-        "summary": "All 4 path hops reachable with 0% loss; average end-to-end latency 14.2 ms.",
+        "summary": "All 4 path stages reachable with 0% loss; WAN Reference 9.27 ms, Target 14.2 ms.",
         "created_at": "2026-11-26T22:45:00Z",
         "expires_at": "2026-12-26T22:45:00Z",
+        "data": {
+          "target": "1.1.1.1",
+          "resolved_ip": "1.1.1.1",
+          "diagnosis": "All 4 path stages reachable with 0% loss; WAN Reference 9.27 ms, Target 14.2 ms.",
+          "packets_sent": 12,
+          "packets_received": 12,
+          "arp_neighbors": 8,
+          "gateway_source": "routing_table",
+          "hops": [
+            { "stage": "[1] Local Adapter", "address": "127.0.0.1", "probe_mode": "icmp", "packets_sent": 3, "packets_received": 3, "loss_pct": 0, "avg_rtt_ms": 0.18, "status": "OK", "detail": "3/3 ok" },
+            { "stage": "[2] Gateway", "address": "192.0.2.1", "probe_mode": "icmp", "packets_sent": 3, "packets_received": 3, "loss_pct": 0, "avg_rtt_ms": 0.82, "status": "OK", "detail": "3/3 ok", "arp_mac": "00:00:5E:00:53:01", "arp_present": true },
+            { "stage": "[3] WAN Reference", "address": "203.0.113.53", "probe_mode": "icmp", "packets_sent": 3, "packets_received": 3, "loss_pct": 0, "avg_rtt_ms": 9.27, "status": "OK", "detail": "3/3 ok" },
+            { "stage": "[4] Target", "address": "1.1.1.1", "probe_mode": "icmp", "packets_sent": 3, "packets_received": 3, "loss_pct": 0, "avg_rtt_ms": 14.2, "status": "OK", "detail": "3/3 ok" }
+          ]
+        },
         "whiskers": [
-          { "label": "[1] Local Adapter", "segment": "Host NIC", "hostname": "workstation.example", "minMs": 0.12, "avgMs": 0.18, "maxMs": 0.31, "lossPct": 0 },
-          { "label": "[2] Gateway", "segment": "LAN Gateway", "hostname": "gw-core.example", "minMs": 0.41, "avgMs": 0.82, "maxMs": 1.45, "lossPct": 0 },
-          { "label": "[3] ISP Transit", "segment": "ISP Core", "hostname": "core-01.transit.example.net", "minMs": 7.9, "avgMs": 9.27, "maxMs": 13.4, "lossPct": 0 },
-          { "label": "[4] Destination", "segment": "Anycast Edge", "hostname": "one.one.one.one", "minMs": 12.1, "avgMs": 14.2, "maxMs": 19.8, "lossPct": 0 }
+          { "label": "[1] Local Adapter", "segment": "Local Adapter", "hostname": "127.0.0.1", "minMs": 0.12, "avgMs": 0.18, "maxMs": 0.31, "lossPct": 0, "packets_sent": 3, "packets_received": 3 },
+          { "label": "[2] Gateway", "segment": "Gateway", "hostname": "gw-core.example", "ip": "192.0.2.1", "minMs": 0.41, "avgMs": 0.82, "maxMs": 1.45, "lossPct": 0, "packets_sent": 3, "packets_received": 3 },
+          { "label": "[3] WAN Reference", "segment": "WAN Reference", "hostname": "wan-ref.example.net", "ip": "203.0.113.53", "minMs": 7.9, "avgMs": 9.27, "maxMs": 13.4, "lossPct": 0, "packets_sent": 3, "packets_received": 3 },
+          { "label": "[4] Target", "segment": "Target", "hostname": "one.one.one.one", "ip": "1.1.1.1", "minMs": 12.1, "avgMs": 14.2, "maxMs": 19.8, "lossPct": 0, "packets_sent": 3, "packets_received": 3 }
         ]
       },
       {
@@ -261,12 +293,113 @@
         "summary": "Discovered 5 physical hardware devices and 3 containers/VMs on 192.0.2.0/24.",
         "created_at": "2026-11-26T22:40:00Z",
         "expires_at": "2026-12-26T22:40:00Z",
+        "data": {
+          "cidr": "192.0.2.0/24",
+          "physical_count": 5,
+          "virtual_count": 3,
+          "hosts": [
+            { "ip": "192.0.2.1", "hostname": "gw-core.example", "mac": "00:00:5E:00:53:01", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.42, "open_ports": [22, 53, 443], "liveness_via": "ARP + TCP 443" },
+            { "ip": "192.0.2.10", "hostname": "nas-01.example", "netbios_name": "NAS-01", "mac": "00:00:5E:00:53:10", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.68, "open_ports": [22, 443, 445, 9100], "liveness_via": "ARP + NBSTAT" },
+            { "ip": "192.0.2.14", "hostname": "switch-core.example", "mac": "00:00:5E:00:53:14", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.54, "open_ports": [22, 161, 443], "liveness_via": "ARP + SNMP" },
+            { "ip": "192.0.2.21", "hostname": "edge-ap.example", "mac": "00:00:5E:00:53:21", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 1.15, "open_ports": [22, 443], "liveness_via": "ARP" },
+            { "ip": "192.0.2.42", "hostname": "workstation-02.example", "mac": "00:00:5E:00:53:42", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.89, "open_ports": [22], "liveness_via": "ARP" },
+            { "ip": "198.51.100.11", "hostname": "proxy-edge.container.example", "mac": "02:42:00:00:02:11", "vendor": "Virtual MAC (Docker / VM)", "segment": "laa", "rtt_ms": 0.24, "open_ports": [80, 443, 8443] },
+            { "ip": "198.51.100.12", "hostname": "metrics-db.container.example", "mac": "02:42:00:00:02:12", "vendor": "Virtual MAC (Docker / VM)", "segment": "laa", "rtt_ms": 0.29, "open_ports": [5432, 9090] },
+            { "ip": "198.51.100.24", "hostname": "vm-runner.example", "mac": "02:42:00:00:02:24", "vendor": "Virtual MAC (Docker / VM)", "segment": "laa", "rtt_ms": 0.51, "open_ports": [22, 8080] }
+          ]
+        },
         "whiskers": [
           { "label": "gw-core.example", "minMs": 0.31, "avgMs": 0.42, "maxMs": 0.78, "lossPct": 0 },
           { "label": "nas-01.example", "minMs": 0.51, "avgMs": 0.68, "maxMs": 1.12, "lossPct": 0 },
           { "label": "switch-core.example", "minMs": 0.44, "avgMs": 0.54, "maxMs": 0.89, "lossPct": 0 },
           { "label": "edge-ap.example", "minMs": 0.85, "avgMs": 1.15, "maxMs": 1.94, "lossPct": 0 }
         ]
+      },
+      {
+        "job_id": "job-20261126-223500-sd11",
+        "tool": "split_dns_audit",
+        "target": "internal.example.com",
+        "status": "WARN",
+        "duration_ms": 21,
+        "summary": "Public DoH resolver unreachable during audit; local DNS resolved A=192.0.2.10, AAAA=NXDOMAIN.",
+        "created_at": "2026-11-26T22:35:00Z",
+        "expires_at": "2026-12-26T22:35:00Z",
+        "data": {
+          "domain": "internal.example.com",
+          "overall_status": "PUBLIC-UNREACHABLE",
+          "split_detected": false,
+          "split_status": "unknown",
+          "shared_remote_error": "Public DoH resolver timed out after 2000ms",
+          "comparisons": [
+            { "record_type": "A", "status": "PUBLIC-UNREACHABLE", "remote_unreachable": true, "local_answers": ["192.0.2.10"], "local_ttl": 300, "remote_err": "Public DoH resolver timed out after 2000ms" },
+            { "record_type": "AAAA", "status": "BOTH-NXDOMAIN", "local_answers": [], "remote_answers": [] },
+            { "record_type": "CNAME", "status": "MATCH", "local_answers": [], "remote_answers": [] }
+          ]
+        },
+        "dns_comparisons": [
+          { "resolver": "Local Router DNS (A)", "latency_ms": 3.4, "answers": ["192.0.2.10"], "status": "OK", "match": true },
+          { "resolver": "Public DoH (A)", "latency_ms": 0, "answers": [], "status": "PUBLIC-UNREACHABLE", "match": false },
+          { "resolver": "Local Router DNS (AAAA)", "latency_ms": 3.1, "answers": [], "status": "NXDOMAIN", "match": true },
+          { "resolver": "Public DoH (AAAA)", "latency_ms": 11.8, "answers": [], "status": "NXDOMAIN", "match": true }
+        ]
+      },
+      {
+        "job_id": "job-20261126-222000-ps12",
+        "tool": "tcp_port_scan",
+        "target": "192.0.2.10",
+        "status": "OK",
+        "duration_ms": 34,
+        "summary": "4 open TCP ports found on 192.0.2.10 (8 scanned): 22, 443, 445, 9100.",
+        "created_at": "2026-11-26T22:20:00Z",
+        "expires_at": "2026-12-26T22:20:00Z",
+        "data": {
+          "target": "192.0.2.10",
+          "ip": "192.0.2.10",
+          "open_count": 4,
+          "ports": [
+            { "port": 22, "service": "SSH", "state": "open", "rtt_ms": 0.62 },
+            { "port": 443, "service": "HTTPS", "state": "open", "rtt_ms": 0.74 },
+            { "port": 445, "service": "SMB", "state": "open", "rtt_ms": 0.81 },
+            { "port": 9100, "service": "Metrics", "state": "open", "rtt_ms": 0.68 },
+            { "port": 21, "service": "FTP", "state": "closed", "rtt_ms": 0.38 },
+            { "port": 80, "service": "HTTP", "state": "closed", "rtt_ms": 0.41 },
+            { "port": 3306, "service": "MySQL", "state": "closed", "rtt_ms": 0.45 },
+            { "port": 8080, "service": "HTTP-Proxy", "state": "closed", "rtt_ms": 0.44 }
+          ]
+        }
+      },
+      {
+        "job_id": "job-20261126-220500-tr13",
+        "tool": "traceroute",
+        "target": "203.0.113.8",
+        "status": "OK",
+        "duration_ms": 29,
+        "summary": "Reached 203.0.113.8 via ICMP in 5 hops (2 silent transit routers flowing, 14.2 ms final hop).",
+        "created_at": "2026-11-26T22:05:00Z",
+        "expires_at": "2026-12-26T22:05:00Z",
+        "data": {
+          "target": "203.0.113.8",
+          "resolved_ip": "203.0.113.8",
+          "protocol": "auto",
+          "probe_mode": "icmp",
+          "max_hops": 30,
+          "reached_destination": true,
+          "silent_transit_hops": 2,
+          "dest_loss_pct": 0,
+          "hops": [
+            { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "rtt_ms": [0.48, 0.82, 1.16], "avg_rtt_ms": 0.82, "best_ms": 0.48, "worst_ms": 1.16, "loss_pct": 0, "timed_out": false },
+            { "hop": 2, "ip": "*", "hostname": "", "timed_out": true, "silent": true, "loss_pct": 100 },
+            { "hop": 3, "ip": "*", "hostname": "", "timed_out": true, "silent": true, "loss_pct": 100 },
+            {
+              "hop": 4, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "rtt_ms": [7.9, 9.2, 13.4], "avg_rtt_ms": 9.27, "best_ms": 7.9, "worst_ms": 13.4, "loss_pct": 0, "timed_out": false,
+              "responders": [
+                { "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "probe_rtts": [7.9, 9.2, null], "avg_rtt_ms": 8.55 },
+                { "ip": "198.51.100.2", "hostname": "edge-02.transit.example.net", "probe_rtts": [null, null, 13.4], "avg_rtt_ms": 13.4 }
+              ]
+            },
+            { "hop": 5, "ip": "203.0.113.8", "hostname": "edge.example", "rtt_ms": [12.1, 14.2, 16.3], "avg_rtt_ms": 14.2, "best_ms": 12.1, "worst_ms": 16.3, "loss_pct": 0, "timed_out": false }
+          ]
+        }
       },
       {
         "job_id": "job-20261126-215800-pa03",
@@ -338,18 +471,70 @@
         }
       },
       {
+        "job_id": "job-20261125-201500-dq14",
+        "tool": "local_dns_query",
+        "target": "example.com",
+        "status": "OK",
+        "duration_ms": 14,
+        "summary": "AUTO sweep completed 7 record types for example.com (6 answers; CNAME returned NODATA).",
+        "created_at": "2026-11-25T20:15:00Z",
+        "expires_at": "2026-12-25T20:15:00Z",
+        "data": {
+          "status": 0, "statusMessage": "NOERROR", "truncated": false, "authenticatedData": true, "checkingDisabled": false,
+          "resolver": "192.0.2.1:53", "query_duration_ms": 14.2,
+          "question": [
+            { "name": "example.com.", "type": 1, "typeName": "A" },
+            { "name": "example.com.", "type": 28, "typeName": "AAAA" },
+            { "name": "example.com.", "type": 5, "typeName": "CNAME" },
+            { "name": "example.com.", "type": 15, "typeName": "MX" },
+            { "name": "example.com.", "type": 2, "typeName": "NS" },
+            { "name": "example.com.", "type": 16, "typeName": "TXT" },
+            { "name": "example.com.", "type": 6, "typeName": "SOA" }
+          ],
+          "answer": [
+            { "name": "example.com.", "type": 1, "typeName": "A", "TTL": 300, "data": "93.184.216.34", "raw_text": "example.com.\t300\tIN\tA\t93.184.216.34" },
+            { "name": "example.com.", "type": 28, "typeName": "AAAA", "TTL": 300, "data": "2001:db8::34", "raw_text": "example.com.\t300\tIN\tAAAA\t2001:db8::34" },
+            { "name": "example.com.", "type": 15, "typeName": "MX", "TTL": 3600, "data": "10 mail.example.com.", "raw_text": "example.com.\t3600\tIN\tMX\t10 mail.example.com." },
+            { "name": "example.com.", "type": 2, "typeName": "NS", "TTL": 86400, "data": "ns1.example.com.", "raw_text": "example.com.\t86400\tIN\tNS\tns1.example.com." },
+            { "name": "example.com.", "type": 16, "typeName": "TXT", "TTL": 300, "data": "v=spf1 -all", "raw_text": "example.com.\t300\tIN\tTXT\t\"v=spf1 -all\"" },
+            { "name": "example.com.", "type": 6, "typeName": "SOA", "TTL": 3600, "data": "ns1.example.com. hostmaster.example.com. 2026112601 7200 900 1209600 300", "raw_text": "example.com.\t3600\tIN\tSOA\tns1.example.com. hostmaster.example.com. 2026112601 7200 900 1209600 300", "parsed_soa": { "mname": "ns1.example.com.", "rname": "hostmaster.example.com.", "serial": 2026112601, "refresh": 7200, "retry": 900, "expire": 1209600, "min_ttl": 300 } }
+          ],
+          "record_timings": [
+            { "type_name": "A", "duration_ms": 3.4, "answer_count": 1, "status": 0 },
+            { "type_name": "AAAA", "duration_ms": 3.9, "answer_count": 1, "status": 0 },
+            { "type_name": "CNAME", "duration_ms": 2.8, "answer_count": 0, "status": 0 },
+            { "type_name": "MX", "duration_ms": 4.2, "answer_count": 1, "status": 0 },
+            { "type_name": "NS", "duration_ms": 3.6, "answer_count": 1, "status": 0 },
+            { "type_name": "TXT", "duration_ms": 4.8, "answer_count": 1, "status": 0 },
+            { "type_name": "SOA", "duration_ms": 4.1, "answer_count": 1, "status": 0 }
+          ]
+        }
+      },
+      {
         "job_id": "job-20261125-181000-dd05",
         "tool": "recipe_diff_dns",
         "target": "api.example.com",
         "status": "OK",
         "duration_ms": 15,
-        "summary": "Local router DNS and public resolvers agree on 203.0.113.44.",
+        "summary": "Local router DNS and public DoH resolvers agree on 203.0.113.44 and 2001:db8::44.",
         "created_at": "2026-11-25T18:10:00Z",
         "expires_at": "2026-12-25T18:10:00Z",
+        "data": {
+          "domain": "api.example.com",
+          "overall_status": "MATCH",
+          "split_detected": false,
+          "split_status": "no",
+          "comparisons": [
+            { "record_type": "A", "status": "MATCH", "local_answers": ["203.0.113.44"], "remote_answers": ["203.0.113.44"], "local_ttl": 300, "remote_ttl": 300 },
+            { "record_type": "AAAA", "status": "MATCH", "local_answers": ["2001:db8::44"], "remote_answers": ["2001:db8::44"], "local_ttl": 300, "remote_ttl": 300 },
+            { "record_type": "CNAME", "status": "MATCH", "local_answers": [], "remote_answers": [] }
+          ]
+        },
         "dns_comparisons": [
           { "resolver": "Local Router DNS (A)", "latency_ms": 3.8, "answers": ["203.0.113.44"], "status": "MATCH", "match": true },
           { "resolver": "Public DoH (A)", "latency_ms": 11.4, "answers": ["203.0.113.44"], "status": "MATCH", "match": true },
-          { "resolver": "System Resolver", "latency_ms": 2.9, "answers": ["203.0.113.44", "2001:db8::44"], "status": "OK", "match": true }
+          { "resolver": "Local Router DNS (AAAA)", "latency_ms": 4.2, "answers": ["2001:db8::44"], "status": "MATCH", "match": true },
+          { "resolver": "Public DoH (AAAA)", "latency_ms": 12.1, "answers": ["2001:db8::44"], "status": "MATCH", "match": true }
         ]
       },
       {
@@ -373,6 +558,24 @@
           "hostname_match": true,
           "protocol": "TLSv1.3",
           "cipher": "TLS_AES_128_GCM_SHA256"
+        }
+      },
+      {
+        "job_id": "job-20261123-103000-wq15",
+        "tool": "whois_query",
+        "target": "example.net",
+        "status": "OK",
+        "duration_ms": 42,
+        "summary": "example.net registered under IANA Reserved Domains.",
+        "created_at": "2026-11-23T10:30:00Z",
+        "expires_at": "2026-12-23T10:30:00Z",
+        "data": {
+          "domain": "example.net",
+          "registrar": "IANA Reserved Domains",
+          "status": "reserved",
+          "created_date": "1995-08-31T04:00:00Z",
+          "expiry_date": "2027-08-13T04:00:00Z",
+          "name_servers": ["a.iana-servers.net", "b.iana-servers.net"]
         }
       },
       {
@@ -508,16 +711,39 @@
       "status": "OK",
       "duration_ms": 15,
       "summary": "Local router DNS (3.8 ms) and public DoH (11.4 ms) agree on 203.0.113.44.",
+      "data": {
+        "domain": "api.example.com",
+        "overall_status": "MATCH",
+        "split_detected": false,
+        "split_status": "no",
+        "comparisons": [
+          { "record_type": "A", "status": "MATCH", "local_answers": ["203.0.113.44"], "remote_answers": ["203.0.113.44"], "local_ttl": 300, "remote_ttl": 300 },
+          { "record_type": "AAAA", "status": "MATCH", "local_answers": ["2001:db8::44"], "remote_answers": ["2001:db8::44"], "local_ttl": 300, "remote_ttl": 300 },
+          { "record_type": "CNAME", "status": "MATCH", "local_answers": [], "remote_answers": [] }
+        ]
+      },
       "dns_comparisons": [
         { "resolver": "Local Router DNS (A)", "latency_ms": 3.8, "answers": ["203.0.113.44"], "status": "MATCH", "match": true },
         { "resolver": "Public DoH (A)", "latency_ms": 11.4, "answers": ["203.0.113.44"], "status": "MATCH", "match": true },
-        { "resolver": "System Resolver", "latency_ms": 2.9, "answers": ["203.0.113.44", "2001:db8::44"], "status": "OK", "match": true }
+        { "resolver": "Local Router DNS (AAAA)", "latency_ms": 4.2, "answers": ["2001:db8::44"], "status": "MATCH", "match": true },
+        { "resolver": "Public DoH (AAAA)", "latency_ms": 12.1, "answers": ["2001:db8::44"], "status": "MATCH", "match": true }
       ]
     },
     "split_dns_audit": {
       "status": "OK",
       "duration_ms": 16,
-      "summary": "No split-DNS discrepancy detected for api.example.com.",
+      "summary": "No split-DNS discrepancy detected for api.example.com (A/AAAA match; CNAME NODATA).",
+      "data": {
+        "domain": "api.example.com",
+        "overall_status": "MATCH",
+        "split_detected": false,
+        "split_status": "no",
+        "comparisons": [
+          { "record_type": "A", "status": "MATCH", "local_answers": ["203.0.113.44"], "remote_answers": ["203.0.113.44"], "local_ttl": 300, "remote_ttl": 300 },
+          { "record_type": "AAAA", "status": "MATCH", "local_answers": ["2001:db8::44"], "remote_answers": ["2001:db8::44"], "local_ttl": 300, "remote_ttl": 300 },
+          { "record_type": "CNAME", "status": "MATCH", "local_answers": [], "remote_answers": [] }
+        ]
+      },
       "dns_comparisons": [
         { "resolver": "Local Router DNS (A)", "latency_ms": 3.8, "answers": ["203.0.113.44"], "status": "MATCH", "match": true },
         { "resolver": "Public DoH (A)", "latency_ms": 11.4, "answers": ["203.0.113.44"], "status": "MATCH", "match": true },
@@ -581,11 +807,13 @@
     "traceroute": {
       "status": "OK",
       "duration_ms": 29,
-      "summary": "Reached 203.0.113.8 via TCP 443 in 5 hops (2 silent transit routers flowing, 14.2 ms final hop).",
+      "summary": "Reached 203.0.113.8 via ICMP in 5 hops (2 silent transit routers flowing, 14.2 ms final hop).",
       "data": {
         "target": "edge.example",
         "resolved_ip": "203.0.113.8",
-        "probe_mode": "TCP 443",
+        "protocol": "auto",
+        "probe_mode": "icmp",
+        "max_hops": 30,
         "reached_destination": true,
         "silent_transit_hops": 2,
         "dest_loss_pct": 0,
@@ -594,7 +822,7 @@
           { "hop": 2, "ip": "*", "hostname": "", "timed_out": true, "silent": true, "loss_pct": 100 },
           { "hop": 3, "ip": "*", "hostname": "", "timed_out": true, "silent": true, "loss_pct": 100 },
           {
-            "hop": 4, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "avg_rtt_ms": 9.27, "best_ms": 7.9, "worst_ms": 13.4, "loss_pct": 0, "timed_out": false,
+            "hop": 4, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "rtt_ms": [7.9, 9.2, 13.4], "avg_rtt_ms": 9.27, "best_ms": 7.9, "worst_ms": 13.4, "loss_pct": 0, "timed_out": false,
             "responders": [
               { "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "probe_rtts": [7.9, 9.2, null], "avg_rtt_ms": 8.55 },
               { "ip": "198.51.100.2", "hostname": "edge-02.transit.example.net", "probe_rtts": [null, null, 13.4], "avg_rtt_ms": 13.4 }
@@ -678,14 +906,20 @@
     "tcp_port_scan": {
       "status": "OK",
       "duration_ms": 34,
-      "summary": "4 open TCP ports found on 192.0.2.10: 22, 443, 445, 9100.",
+      "summary": "4 open TCP ports found on 192.0.2.10 (8 scanned): 22, 443, 445, 9100.",
       "data": {
         "target": "192.0.2.10",
-        "open_ports": [
-          { "port": 22, "service": "ssh", "latency_ms": 0.62 },
-          { "port": 443, "service": "https", "latency_ms": 0.74 },
-          { "port": 445, "service": "smb", "latency_ms": 0.81 },
-          { "port": 9100, "service": "metrics", "latency_ms": 0.68 }
+        "ip": "192.0.2.10",
+        "open_count": 4,
+        "ports": [
+          { "port": 22, "service": "SSH", "state": "open", "rtt_ms": 0.62 },
+          { "port": 443, "service": "HTTPS", "state": "open", "rtt_ms": 0.74 },
+          { "port": 445, "service": "SMB", "state": "open", "rtt_ms": 0.81 },
+          { "port": 9100, "service": "Metrics", "state": "open", "rtt_ms": 0.68 },
+          { "port": 21, "service": "FTP", "state": "closed", "rtt_ms": 0.38 },
+          { "port": 80, "service": "HTTP", "state": "closed", "rtt_ms": 0.41 },
+          { "port": 3306, "service": "MySQL", "state": "closed", "rtt_ms": 0.45 },
+          { "port": 8080, "service": "HTTP-Proxy", "state": "closed", "rtt_ms": 0.44 }
         ]
       }
     },
@@ -700,9 +934,11 @@
       "duration_ms": 55,
       "summary": "Discovered 2 advertised local services (_ssh._tcp.local, _https._tcp.local).",
       "data": {
+        "protocol": "mdns",
+        "count": 2,
         "services": [
-          { "protocol": "mdns", "name": "nas-01", "service_type": "_ssh._tcp.local", "host": "nas-01.example", "ip": "192.0.2.10", "port": 22 },
-          { "protocol": "mdns", "name": "gw-core", "service_type": "_https._tcp.local", "host": "gw-core.example", "ip": "192.0.2.1", "port": 443 }
+          { "protocol": "mdns", "friendly_name": "Storage NAS-01 SSH", "name": "Storage NAS-01 SSH", "service_type": "_ssh._tcp.local", "host": "nas-01.example", "ip": "192.0.2.10", "port": 22 },
+          { "protocol": "mdns", "friendly_name": "Core Edge Gateway HTTPS", "name": "Core Edge Gateway HTTPS", "service_type": "_https._tcp.local", "host": "gw-core.example", "ip": "192.0.2.1", "port": 443 }
         ]
       }
     },
@@ -724,10 +960,14 @@
       "summary": "Local router DNS (192.0.2.1) returned 203.0.113.44 in 3.8 ms.",
       "data": {
         "status": 0, "statusMessage": "NOERROR", "truncated": false, "authenticatedData": false, "checkingDisabled": false,
+        "resolver": "192.0.2.1:53", "query_duration_ms": 3.8,
         "question": [{ "name": "api.example.com.", "type": 1, "typeName": "A" }],
         "answer": [
           { "name": "api.example.com.", "type": 1, "typeName": "A", "TTL": 1876, "data": "203.0.113.44" },
           { "name": "api.example.com.", "type": 1, "typeName": "A", "TTL": 300, "data": "203.0.113.45" }
+        ],
+        "record_timings": [
+          { "type_name": "A", "duration_ms": 3.8, "answer_count": 2, "status": 0 }
         ]
       }
     },
@@ -737,10 +977,14 @@
       "summary": "Public DoH resolver (203.0.113.53) returned 203.0.113.44 in 11.4 ms.",
       "data": {
         "status": 0, "statusMessage": "NOERROR", "truncated": false, "authenticatedData": true, "checkingDisabled": false,
+        "resolver": "203.0.113.53:443", "query_duration_ms": 11.4,
         "question": [{ "name": "api.example.com.", "type": 1, "typeName": "A" }],
         "answer": [
           { "name": "api.example.com.", "type": 1, "typeName": "A", "TTL": 1876, "data": "203.0.113.44" },
           { "name": "api.example.com.", "type": 1, "typeName": "A", "TTL": 300, "data": "203.0.113.45" }
+        ],
+        "record_timings": [
+          { "type_name": "A", "duration_ms": 11.4, "answer_count": 2, "status": 0 }
         ]
       }
     },
@@ -898,13 +1142,28 @@
       "target": "1.1.1.1",
       "status": "OK",
       "duration_ms": 14,
-      "summary": "All 4 path hops reachable with 0% loss; average end-to-end latency 14.2 ms.",
+      "summary": "All 4 path stages reachable with 0% loss; WAN Reference 9.27 ms, Target 14.2 ms.",
       "created_at": "2026-11-26T22:45:00Z",
+      "data": {
+        "target": "1.1.1.1",
+        "resolved_ip": "1.1.1.1",
+        "diagnosis": "All 4 path stages reachable with 0% loss; WAN Reference 9.27 ms, Target 14.2 ms.",
+        "packets_sent": 12,
+        "packets_received": 12,
+        "arp_neighbors": 8,
+        "gateway_source": "routing_table",
+        "hops": [
+          { "stage": "[1] Local Adapter", "address": "127.0.0.1", "probe_mode": "icmp", "packets_sent": 3, "packets_received": 3, "loss_pct": 0, "avg_rtt_ms": 0.18, "status": "OK", "detail": "3/3 ok" },
+          { "stage": "[2] Gateway", "address": "192.0.2.1", "probe_mode": "icmp", "packets_sent": 3, "packets_received": 3, "loss_pct": 0, "avg_rtt_ms": 0.82, "status": "OK", "detail": "3/3 ok", "arp_mac": "00:00:5E:00:53:01", "arp_present": true },
+          { "stage": "[3] WAN Reference", "address": "203.0.113.53", "probe_mode": "icmp", "packets_sent": 3, "packets_received": 3, "loss_pct": 0, "avg_rtt_ms": 9.27, "status": "OK", "detail": "3/3 ok" },
+          { "stage": "[4] Target", "address": "1.1.1.1", "probe_mode": "icmp", "packets_sent": 3, "packets_received": 3, "loss_pct": 0, "avg_rtt_ms": 14.2, "status": "OK", "detail": "3/3 ok" }
+        ]
+      },
       "whiskers": [
-        { "label": "[1] Local Adapter", "segment": "Host NIC", "hostname": "workstation.example", "minMs": 0.12, "avgMs": 0.18, "maxMs": 0.31, "lossPct": 0 },
-        { "label": "[2] Gateway (192.0.2.1)", "segment": "LAN Gateway", "hostname": "gw-core.example", "minMs": 0.41, "avgMs": 0.82, "maxMs": 1.45, "lossPct": 0 },
-        { "label": "[3] ISP Transit", "segment": "ISP Core", "hostname": "core-transit.example.net", "minMs": 7.9, "avgMs": 9.27, "maxMs": 13.4, "lossPct": 0 },
-        { "label": "[4] Destination", "segment": "Destination", "hostname": "one.one.one.one", "minMs": 12.1, "avgMs": 14.2, "maxMs": 19.8, "lossPct": 0 }
+        { "label": "[1] Local Adapter", "segment": "Local Adapter", "hostname": "127.0.0.1", "minMs": 0.12, "avgMs": 0.18, "maxMs": 0.31, "lossPct": 0, "packets_sent": 3, "packets_received": 3 },
+        { "label": "[2] Gateway", "segment": "Gateway", "hostname": "gw-core.example", "ip": "192.0.2.1", "minMs": 0.41, "avgMs": 0.82, "maxMs": 1.45, "lossPct": 0, "packets_sent": 3, "packets_received": 3 },
+        { "label": "[3] WAN Reference", "segment": "WAN Reference", "hostname": "wan-ref.example.net", "ip": "203.0.113.53", "minMs": 7.9, "avgMs": 9.27, "maxMs": 13.4, "lossPct": 0, "packets_sent": 3, "packets_received": 3 },
+        { "label": "[4] Target", "segment": "Target", "hostname": "one.one.one.one", "ip": "1.1.1.1", "minMs": 12.1, "avgMs": 14.2, "maxMs": 19.8, "lossPct": 0, "packets_sent": 3, "packets_received": 3 }
       ]
     },
     "traceroute": {
@@ -913,16 +1172,16 @@
       "target": "203.0.113.8",
       "status": "OK",
       "duration_ms": 29,
-      "summary": "Reached 203.0.113.8 via TCP 443 in 5 hops (2 silent transit routers flowing, 14.2 ms final hop).",
+      "summary": "Reached 203.0.113.8 via ICMP in 5 hops (2 silent transit routers flowing, 14.2 ms final hop).",
       "created_at": "2026-11-26T22:46:00Z",
       "data": {
-        "target": "203.0.113.8", "resolved_ip": "203.0.113.8", "probe_mode": "TCP 443", "reached_destination": true, "silent_transit_hops": 2, "dest_loss_pct": 0,
+        "target": "203.0.113.8", "resolved_ip": "203.0.113.8", "protocol": "auto", "probe_mode": "icmp", "max_hops": 30, "reached_destination": true, "silent_transit_hops": 2, "dest_loss_pct": 0,
         "hops": [
           { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "rtt_ms": [0.48, 0.82, 1.16], "avg_rtt_ms": 0.82, "best_ms": 0.48, "worst_ms": 1.16, "loss_pct": 0, "timed_out": false },
           { "hop": 2, "ip": "*", "hostname": "", "timed_out": true, "silent": true, "loss_pct": 100 },
           { "hop": 3, "ip": "*", "hostname": "", "timed_out": true, "silent": true, "loss_pct": 100 },
           {
-            "hop": 4, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "avg_rtt_ms": 9.27, "best_ms": 7.9, "worst_ms": 13.4, "loss_pct": 0, "timed_out": false,
+            "hop": 4, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "rtt_ms": [7.9, 9.2, 13.4], "avg_rtt_ms": 9.27, "best_ms": 7.9, "worst_ms": 13.4, "loss_pct": 0, "timed_out": false,
             "responders": [
               { "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "probe_rtts": [7.9, 9.2, null], "avg_rtt_ms": 8.55 },
               { "ip": "198.51.100.2", "hostname": "edge-02.transit.example.net", "probe_rtts": [null, null, 13.4], "avg_rtt_ms": 13.4 }
@@ -977,29 +1236,35 @@
       "target": "192.0.2.10",
       "status": "OK",
       "duration_ms": 34,
-      "summary": "4 open TCP ports found on 192.0.2.10: 22, 443, 445, 9100.",
+      "summary": "4 open TCP ports found on 192.0.2.10 (8 scanned): 22, 443, 445, 9100.",
       "created_at": "2026-11-26T22:47:00Z",
       "data": {
         "target": "192.0.2.10",
+        "ip": "192.0.2.10",
         "open_count": 4,
-        "open_ports": [
-          { "port": 22, "service": "ssh", "state": "open", "latency_ms": 0.62 },
-          { "port": 443, "service": "https", "state": "open", "latency_ms": 0.74 },
-          { "port": 445, "service": "smb", "state": "open", "latency_ms": 0.81 },
-          { "port": 9100, "service": "metrics", "state": "open", "latency_ms": 0.68 }
+        "ports": [
+          { "port": 22, "service": "SSH", "state": "open", "rtt_ms": 0.62 },
+          { "port": 443, "service": "HTTPS", "state": "open", "rtt_ms": 0.74 },
+          { "port": 445, "service": "SMB", "state": "open", "rtt_ms": 0.81 },
+          { "port": 9100, "service": "Metrics", "state": "open", "rtt_ms": 0.68 },
+          { "port": 21, "service": "FTP", "state": "closed", "rtt_ms": 0.38 },
+          { "port": 80, "service": "HTTP", "state": "closed", "rtt_ms": 0.41 },
+          { "port": 3306, "service": "MySQL", "state": "closed", "rtt_ms": 0.45 },
+          { "port": 8080, "service": "HTTP-Proxy", "state": "closed", "rtt_ms": 0.44 }
         ]
       }
     },
     "upnp": {
       "job_id": "job-demo-upnp-09",
       "tool": "mdns_ssdp_discover",
-      "target": "ssdp",
+      "target": "",
       "status": "OK",
       "duration_ms": 58,
       "summary": "Discovered 2 UPnP/SSDP devices on the local network.",
       "created_at": "2026-11-26T22:48:00Z",
       "data": {
         "protocol": "ssdp",
+        "count": 2,
         "services": [
           { "protocol": "ssdp", "friendly_name": "Core Edge Gateway", "manufacturer": "Example Networks", "model_name": "EGW-400", "host": "gw-core.example", "ip": "192.0.2.1", "location": "http://192.0.2.1:5000/rootDesc.xml", "service_type": "urn:schemas-upnp-org:device:InternetGatewayDevice:1" },
           { "protocol": "ssdp", "friendly_name": "Storage NAS-01", "manufacturer": "Example Storage", "model_name": "NAS-4B", "host": "nas-01.example", "ip": "192.0.2.10", "location": "http://192.0.2.10:8200/rootDesc.xml", "service_type": "urn:schemas-upnp-org:device:MediaServer:1" }
@@ -1009,17 +1274,18 @@
     "bonjour": {
       "job_id": "job-demo-bonjour-10",
       "tool": "mdns_ssdp_discover",
-      "target": "mdns",
+      "target": "",
       "status": "OK",
       "duration_ms": 52,
       "summary": "Discovered 3 Bonjour/mDNS advertised services.",
       "created_at": "2026-11-26T22:49:00Z",
       "data": {
         "protocol": "mdns",
+        "count": 3,
         "services": [
-          { "protocol": "mdns", "service_type": "_ssh._tcp.local", "name": "nas-01", "host": "nas-01.example", "ip": "192.0.2.10", "port": 22 },
-          { "protocol": "mdns", "service_type": "_smb._tcp.local", "name": "nas-01", "host": "nas-01.example", "ip": "192.0.2.10", "port": 445 },
-          { "protocol": "mdns", "service_type": "_https._tcp.local", "name": "gw-core", "host": "gw-core.example", "ip": "192.0.2.1", "port": 443 }
+          { "protocol": "mdns", "service_type": "_ssh._tcp.local", "friendly_name": "Storage NAS-01 SSH", "name": "Storage NAS-01 SSH", "host": "nas-01.example", "ip": "192.0.2.10", "port": 22 },
+          { "protocol": "mdns", "service_type": "_smb._tcp.local", "friendly_name": "Storage NAS-01 SMB", "name": "Storage NAS-01 SMB", "host": "nas-01.example", "ip": "192.0.2.10", "port": 445 },
+          { "protocol": "mdns", "service_type": "_https._tcp.local", "friendly_name": "Core Edge Gateway HTTPS", "name": "Core Edge Gateway HTTPS", "host": "gw-core.example", "ip": "192.0.2.1", "port": 443 }
         ]
       }
     },
@@ -1068,12 +1334,24 @@
       "target": "api.example.com",
       "status": "OK",
       "duration_ms": 15,
-      "summary": "Local router DNS (3.8 ms) and public DoH (11.4 ms) agree on 203.0.113.44.",
+      "summary": "Local router DNS (3.8 ms) and public DoH (11.4 ms) agree on 203.0.113.44 and 2001:db8::44.",
       "created_at": "2026-11-26T22:51:00Z",
+      "data": {
+        "domain": "api.example.com",
+        "overall_status": "MATCH",
+        "split_detected": false,
+        "split_status": "no",
+        "comparisons": [
+          { "record_type": "A", "status": "MATCH", "local_answers": ["203.0.113.44"], "remote_answers": ["203.0.113.44"], "local_ttl": 300, "remote_ttl": 300 },
+          { "record_type": "AAAA", "status": "MATCH", "local_answers": ["2001:db8::44"], "remote_answers": ["2001:db8::44"], "local_ttl": 300, "remote_ttl": 300 },
+          { "record_type": "CNAME", "status": "MATCH", "local_answers": [], "remote_answers": [] }
+        ]
+      },
       "dns_comparisons": [
         { "resolver": "Local Router DNS (A)", "latency_ms": 3.8, "answers": ["203.0.113.44"], "status": "MATCH", "match": true },
         { "resolver": "Public DoH (A)", "latency_ms": 11.4, "answers": ["203.0.113.44"], "status": "MATCH", "match": true },
-        { "resolver": "System Resolver", "latency_ms": 2.9, "answers": ["203.0.113.44", "2001:db8::44"], "status": "OK", "match": true }
+        { "resolver": "Local Router DNS (AAAA)", "latency_ms": 4.2, "answers": ["2001:db8::44"], "status": "MATCH", "match": true },
+        { "resolver": "Public DoH (AAAA)", "latency_ms": 12.1, "answers": ["2001:db8::44"], "status": "MATCH", "match": true }
       ]
     },
     "http-tls": {

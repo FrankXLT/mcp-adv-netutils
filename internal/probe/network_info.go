@@ -12,13 +12,11 @@ import (
 	"os"
 	"runtime"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/FrankXLT/mcp-adv-netutils/internal/dns"
-	"github.com/FrankXLT/mcp-adv-netutils/internal/mac_lookup"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/ping"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/security"
 	miekgdns "github.com/miekg/dns"
@@ -175,9 +173,10 @@ func executeNetworkInfo(ctx context.Context, params NetworkInfoParams, guard *se
 	}()
 	wg.Wait()
 
+	allowActiveProbe := !(params.IncludeWAN != nil && !*params.IncludeWAN && params.RunQuickProbes != nil && !*params.RunQuickProbes)
 	return &NetworkInfoResult{
 		Host: host, Interfaces: ifaces, DefaultGateway: gw, DNSServers: dnsServers,
-		WAN: wan, Subnet24: buildSubnet24Map(ctx, explicitSubnet, ifaces, host, gw, effectiveGuard),
+		WAN: wan, Subnet24: buildSubnet24Map(ctx, explicitSubnet, ifaces, host, gw, effectiveGuard, allowActiveProbe),
 		QuickProbes: probes, Timestamp: time.Now().UTC().Format(time.RFC3339),
 	}, nil
 }
@@ -384,107 +383,4 @@ func probeQuickTarget(ctx context.Context, label, target string, guard *security
 		status = "reachable"
 	}
 	return QuickProbeResult{Label: label, Target: target, Status: status, RTTMs: resp.AvgRTT, Detail: fmt.Sprintf("mode=%s", resp.ProbeMode)}, true
-}
-
-func buildSubnet24Map(ctx context.Context, explicit *netip.Prefix, ifaces []InterfaceInfo, host HostInfo, gw GatewayInfo, guard *security.TargetGuard) Subnet24Map {
-	targetPrefix := selectSubnet24Prefix(explicit, ifaces, gw, guard)
-	if !targetPrefix.IsValid() {
-		return Subnet24Map{}
-	}
-	_, ipNet, err := net.ParseCIDR(targetPrefix.String())
-	if err != nil {
-		return Subnet24Map{}
-	}
-	dots := make(map[int]SubnetDot)
-	if rawARP, _, arpErr := collectARPEntries(ctx, ipNet, "", false, 500*time.Millisecond, guard); arpErr == nil {
-		neighbors, _, _ := buildARPNeighbors(rawARP, ipNet, "", guard)
-		for i := range neighbors {
-			addr, pErr := netip.ParseAddr(neighbors[i].IP)
-			if pErr != nil || !addr.Is4() {
-				continue
-			}
-			oct, cat := int(addr.As4()[3]), "physical"
-			if neighbors[i].IsLAA {
-				cat = "virtual"
-			}
-			dots[oct] = SubnetDot{Octet: oct, IP: neighbors[i].IP, Hostname: neighbors[i].Hostname, MAC: neighbors[i].MAC, Vendor: neighbors[i].Vendor, Category: cat}
-		}
-	}
-	res := Subnet24Map{CIDR: targetPrefix.String()}
-	overlaySelfAndGateway(&res, dots, targetPrefix, ifaces, host, gw)
-	active := make([]SubnetDot, 0, len(dots))
-	for _, dot := range dots {
-		active = append(active, dot)
-	}
-	sort.Slice(active, func(i, j int) bool { return active[i].Octet < active[j].Octet })
-	res.ActiveCount, res.ActiveHosts = len(active), active
-	return res
-}
-
-func selectSubnet24Prefix(explicit *netip.Prefix, ifaces []InterfaceInfo, gw GatewayInfo, guard *security.TargetGuard) netip.Prefix {
-	if explicit != nil {
-		return *explicit
-	}
-	var candidates []netip.Prefix
-	for i := range ifaces {
-		addr, err := netip.ParseAddr(ifaces[i].PrimaryIPv4)
-		if !ifaces[i].Up || err != nil || !addr.Is4() || addr.IsLoopback() {
-			continue
-		}
-		p24 := netip.PrefixFrom(addr, 24).Masked()
-		if gw.Interface != "" && ifaces[i].Name == gw.Interface {
-			if _, _, gErr := guard.ValidateCIDR(p24.String()); gErr == nil {
-				return p24
-			}
-		}
-		if !addr.IsLinkLocalUnicast() {
-			candidates = append(candidates, p24)
-		}
-	}
-	for _, p24 := range candidates {
-		if _, _, err := guard.ValidateCIDR(p24.String()); err == nil {
-			return p24
-		}
-	}
-	return netip.Prefix{}
-}
-
-func overlaySelfAndGateway(res *Subnet24Map, dots map[int]SubnetDot, p24 netip.Prefix, ifaces []InterfaceInfo, host HostInfo, gw GatewayInfo) {
-	for i := range ifaces {
-		addr, err := netip.ParseAddr(ifaces[i].PrimaryIPv4)
-		if err != nil || !addr.Is4() || !p24.Contains(addr) {
-			continue
-		}
-		oct := int(addr.As4()[3])
-		if res.SelfOctet == 0 {
-			res.SelfOctet = oct
-		}
-		dot := dots[oct]
-		dot.Octet, dot.IP, dot.Hostname, dot.Category, dot.RTTMs = oct, addr.String(), host.Hostname, "self", 0.05
-		if dot.MAC == "" && ifaces[i].MAC != "" {
-			if lookup, lErr := mac_lookup.Execute(ifaces[i].MAC); lErr == nil {
-				dot.MAC, dot.Vendor = lookup.NormalizedMAC, lookup.Vendor
-			} else {
-				dot.MAC = ifaces[i].MAC
-			}
-		}
-		dots[oct] = dot
-	}
-	if gwAddr, err := netip.ParseAddr(gw.IP); err == nil && gwAddr.Is4() && p24.Contains(gwAddr) {
-		oct := int(gwAddr.As4()[3])
-		res.GatewayOctet = oct
-		if dot, exists := dots[oct]; exists {
-			dot.Category = "gateway"
-			if gw.RTTMs > 0 {
-				dot.RTTMs = gw.RTTMs
-			}
-			dots[oct] = dot
-		} else if gw.Reachable {
-			dot := SubnetDot{Octet: oct, IP: gwAddr.String(), Category: "gateway"}
-			if gw.RTTMs > 0 {
-				dot.RTTMs = gw.RTTMs
-			}
-			dots[oct] = dot
-		}
-	}
 }

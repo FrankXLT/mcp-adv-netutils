@@ -52,10 +52,17 @@
     svg.appendChild(svgEl("line", { class: "inline-timing-track", x1: 2, y1: 7, x2: 70, y2: 7 }));
     if ((lo > 0 || avg > 0 || hi > 0) && scaleMax > 0) {
       const xFor = (v) => 2 + Math.min(1, Math.max(0, v / scaleMax)) * 68;
-      const xMin = lo > 0 ? xFor(lo) : 2;
-      const xMax = Math.min(70, Math.max(xMin + 4, hi > 0 ? xFor(hi) : (avg > 0 ? xFor(avg) : 6)));
-      svg.appendChild(svgEl("line", { class: "inline-timing-bar", x1: xMin.toFixed(1), y1: 7, x2: xMax.toFixed(1), y2: 7 }));
-      if (avg > 0) svg.appendChild(svgEl("circle", { class: "inline-timing-dot", cx: xFor(avg).toFixed(1), cy: 7, r: 2.6 }));
+      const isZeroFill = Boolean(o.fromZero) || (o.min == null && o.max == null && o.avg != null && avg > 0) || (o.fromZero !== false && avg > 0 && lo === avg && hi === avg);
+      if (isZeroFill) {
+        const xEnd = Math.min(70, Math.max(4, xFor(avg || hi)));
+        svg.appendChild(svgEl("line", { class: "inline-timing-bar", x1: 2, y1: 7, x2: xEnd.toFixed(1), y2: 7 }));
+        svg.appendChild(svgEl("circle", { class: "inline-timing-dot", cx: xEnd.toFixed(1), cy: 7, r: 2.6 }));
+      } else {
+        const xMin = lo > 0 ? xFor(lo) : 2;
+        const xMax = Math.min(70, Math.max(xMin + 4, hi > 0 ? xFor(hi) : (avg > 0 ? xFor(avg) : 6)));
+        svg.appendChild(svgEl("line", { class: "inline-timing-bar", x1: xMin.toFixed(1), y1: 7, x2: xMax.toFixed(1), y2: 7 }));
+        if (avg > 0) svg.appendChild(svgEl("circle", { class: "inline-timing-dot", cx: xFor(avg).toFixed(1), cy: 7, r: 2.6 }));
+      }
     }
     wrap.appendChild(svg);
     if (o.showText) wrap.appendChild(el("span", "card-meta tabular-nums", o.text || fmtMs(avg || hi)));
@@ -206,15 +213,37 @@
   function overviewDns(run, d) {
     const isSplit = run.tool === "split_dns_audit" || run.tool === "recipe_diff_dns";
     const comps = isSplit ? (Array.isArray(run.dns_comparisons) ? run.dns_comparisons : (Array.isArray(d.dns_comparisons) ? d.dns_comparisons : [])) : [];
-    if (comps.length) {
-      const aligned = comps.filter((c) => c && (c.match || c.status === "MATCH" || c.status === "OK")).length;
+    const dataComps = isSplit && Array.isArray(d.comparisons) ? d.comparisons : [];
+    if (isSplit && (comps.length || dataComps.length || d.overall_status !== undefined || d.split_status !== undefined)) {
+      const hasUnreachComp = comps.some((c) => c && String(c.status || "").toUpperCase() === "PUBLIC-UNREACHABLE") ||
+        dataComps.some((c) => c && (c.remote_unreachable || String(c.status || "").toUpperCase() === "PUBLIC-UNREACHABLE"));
+      const splitUnknown = String(d.split_status || "").toLowerCase() === "unknown" ||
+        String(d.overall_status || "").toUpperCase() === "PUBLIC-UNREACHABLE" || (!d.split_detected && hasUnreachComp);
+      const splitDetected = Boolean(d.split_detected) ||
+        comps.some((c) => c && (/MISMATCH|SPLIT/i.test(String(c.status || "")) || (!c.match && !/^(?:OK|MATCH|PUBLIC-UNREACHABLE)$/i.test(String(c.status || ""))))) ||
+        dataComps.some((c) => c && /SPLIT/i.test(String(c.status || "")));
+      const splitBadge = splitUnknown ? makeQuietStatus("Unknown", "warn") : makeQuietStatus(splitDetected ? "Yes" : "No", splitDetected ? "warn" : "ok");
+      const aligned = comps.length
+        ? comps.filter((c) => c && (c.match || c.status === "MATCH" || c.status === "OK")).length
+        : dataComps.filter((c) => c && /^(?:MATCH|OK)$/i.test(String(c.status || ""))).length;
+      const totalComps = comps.length || dataComps.length;
       const fastest = comps.filter((c) => c && posNum(c.latency_ms) > 0).sort((a, b) => a.latency_ms - b.latency_ms)[0];
-      const uniq = Array.from(new Set(comps.flatMap((c) => (Array.isArray(c && c.answers) ? c.answers : []))));
+      const uniq = comps.length
+        ? Array.from(new Set(comps.flatMap((c) => (Array.isArray(c && c.answers) ? c.answers : []))))
+        : Array.from(new Set(dataComps.flatMap((c) => [].concat(Array.isArray(c && c.local_answers) ? c.local_answers : [], Array.isArray(c && c.remote_answers) ? c.remote_answers : []))));
       return {
-        overview: kvClean([["Target", run.target || "—"], ["Consensus", aligned + " of " + comps.length + " aligned"],
-          ["Fastest Resolver", fastest ? (fastest.resolver + " · " + fmtMs(fastest.latency_ms)) : "—"],
-          ["Answers", uniq.length ? uniq.slice(0, 4).join(", ") : "None"], ["Duration", fmtMs(run.duration_ms)]]),
-        details: comps.map((c) => [c.resolver || "Resolver", (c.status || "OK") + (posNum(c.latency_ms) ? " · " + fmtMs(c.latency_ms) : "") + (Array.isArray(c.answers) && c.answers.length ? " (" + c.answers.join(", ") + ")" : "")])
+        overview: kvClean([
+          ["Target", d.domain || run.target || "—"],
+          (d.overall_status || run.status) ? ["Overall Status", d.overall_status || run.status] : null,
+          ["Split Detected", splitBadge],
+          totalComps ? ["Consensus", aligned + " of " + totalComps + " aligned"] : null,
+          fastest ? ["Fastest Resolver", fastest.resolver + " · " + fmtMs(fastest.latency_ms)] : null,
+          ["Answers", uniq.length ? uniq.slice(0, 4).join(", ") : "None"],
+          ["Duration", fmtMs(run.duration_ms)]
+        ]),
+        details: comps.length
+          ? comps.map((c) => [c.resolver || "Resolver", (c.status || "OK") + (posNum(c.latency_ms) ? " · " + fmtMs(c.latency_ms) : "") + (Array.isArray(c.answers) && c.answers.length ? " (" + c.answers.join(", ") + ")" : "")])
+          : dataComps.map((c) => [c.record_type || "A", (c.status || "OK") + " · Local: " + (Array.isArray(c.local_answers) && c.local_answers.length ? c.local_answers.join(", ") : (c.local_err || "None")) + " · Public: " + (Array.isArray(c.remote_answers) && c.remote_answers.length ? c.remote_answers.join(", ") : (c.remote_err || "None"))])
       };
     }
     const answers = Array.isArray(d.answer) ? d.answer : [], soa = parseSoa(d, answers);
@@ -233,14 +262,24 @@
 
   function overviewPortsAndLan(run, d) {
     if (run.tool === "tcp_port_scan") {
-      const ports = Array.isArray(d.open_ports) ? d.open_ports : [], openCount = d.open_count != null ? d.open_count : ports.length;
-      const fastest = ports.filter((p) => p && typeof p === "object" && posNum(p.latency_ms) > 0).sort((a, b) => a.latency_ms - b.latency_ms)[0];
-      const names = ports.slice(0, 10).map((p) => (typeof p === "object" ? p.port + (p.service ? "/" + p.service : "") : String(p))).join(", ");
+      const hasPorts = Array.isArray(d.ports) && d.ports.length > 0;
+      const rawPorts = hasPorts ? d.ports : (Array.isArray(d.open_ports) ? d.open_ports : []);
+      const openPorts = rawPorts.filter((p) => {
+        if (p == null) return false;
+        if (typeof p !== "object") return !hasPorts;
+        const st = String(p.state || "").toLowerCase();
+        return st === "open" || (!hasPorts && st === "");
+      }).map((p) => (typeof p === "object" ? { port: p.port, service: p.service || "", rtt: posNum(p.rtt_ms ?? p.latency_ms) } : { port: p, service: "", rtt: 0 }));
+      const openCount = d.open_count != null ? d.open_count : openPorts.length;
+      const fastest = openPorts.filter((p) => p.rtt > 0).sort((a, b) => a.rtt - b.rtt)[0];
+      const fastestTxt = fastest
+        ? (fastest.port + (fastest.service ? " (" + fastest.service + ")" : "") + " · " + fmtMs(fastest.rtt))
+        : (openPorts.length ? ":" + openPorts[0].port : "—");
+      const names = openPorts.slice(0, 10).map((p) => p.port + (p.service ? "/" + p.service : "")).join(", ");
       return {
         overview: kvClean([["Target", run.target || d.target || "—"], ["Status", run.status || "OK"], ["Open Ports", String(openCount)],
-          ["Fastest Open Port", fastest ? (fastest.port + (fastest.service ? " (" + fastest.service + ")" : "") + " · " + fmtMs(fastest.latency_ms)) : "—"],
-          ["Duration", fmtMs(run.duration_ms)]]),
-        details: kvClean([["Open Services", names || "None"], d.port_range ? ["Port Range", String(d.port_range)] : null])
+          ["Fastest Open Port", fastestTxt], ["Duration", fmtMs(run.duration_ms)]]),
+        details: kvClean([["Open Services", names || "None"], hasPorts && rawPorts.length > openPorts.length ? ["Scanned Ports", String(rawPorts.length)] : null, d.port_range ? ["Port Range", String(d.port_range)] : null])
       };
     }
     const lan = run.lan_inventory || d.lan_inventory || {}, phys = Array.isArray(lan.physical) ? lan.physical : (Array.isArray(d.physical) ? d.physical : []);
@@ -280,15 +319,27 @@
         details: kvClean([["Service Types", svcs.map((s) => s && (s.service_type || s.name)).filter(Boolean).slice(0, 6).join(", ") || "—"]])
       };
     }
-    const res = Array.isArray(d.results) ? d.results : [], whiskers = Array.isArray(run.whiskers) ? run.whiskers : [];
-    if (run.tool === "recipe_diff_ping" && whiskers.length) {
-      const bn = whiskers.filter((w) => w && !w.silent).sort((a, b) => posNum(b.avgMs) - posNum(a.avgMs))[0], e2e = whiskers[whiskers.length - 1];
-      const bnLbl = bn ? String(bn.label || "").replace(/^\[\d+\]\s*/, "") : "";
+    const res = Array.isArray(d.results) ? d.results : [], whiskers = Array.isArray(run.whiskers) ? run.whiskers : [], hops = Array.isArray(d.hops) ? d.hops : [];
+    if (run.tool === "recipe_diff_ping" && (whiskers.length || hops.length)) {
+      const stages = (whiskers.length ? whiskers : hops).map((w, idx) => {
+        const rawLbl = String(w.label || w.stage || ("Stage " + (idx + 1))), cleanLabel = rawLbl.replace(/^\[\d+\]\s*/, "");
+        const avg = posNum(w.avgMs ?? w.avg_rtt_ms ?? w.avg_ms), min = posNum(w.minMs ?? w.min_rtt_ms) || avg, max = Math.max(avg, posNum(w.maxMs ?? w.max_rtt_ms) || avg);
+        const isWanRef = /wan\s*ref(?:erence)?|public\s*dns/i.test(rawLbl) || /wan\s*ref(?:erence)?/i.test(String(w.segment || ""));
+        return { cleanLabel, host: w.hostname || w.address || w.ip || "", avg, min, max, loss: Number(w.lossPct ?? w.loss_pct ?? 0), silent: Boolean(w.silent), isWanRef };
+      });
+      const wanRef = stages.find((s) => s.isWanRef);
+      const tgtStage = stages.find((s) => /\b(target|destination)\b/i.test(s.cleanLabel)) || stages.filter((s) => !s.isWanRef).slice(-1)[0] || stages[stages.length - 1];
+      const bnPool = stages.filter((s) => !s.silent && !s.isWanRef && !(s.loss >= 100 && !(s.avg > 0)));
+      const bn = (bnPool.length ? bnPool : stages.filter((s) => !s.silent)).sort((a, b) => b.avg - a.avg)[0];
+      const tgtName = (run.target || d.target || "—") + (d.resolved_ip && d.resolved_ip !== (run.target || d.target) ? " (" + d.resolved_ip + ")" : "");
+      const tgtAvgTxt = tgtStage ? (tgtStage.loss >= 100 && !(tgtStage.avg > 0) ? "Unreachable (100% loss)" : fmtMs(tgtStage.avg)) : fmtMs(run.duration_ms);
+      const wanTxt = wanRef ? ((wanRef.host || "1.1.1.1") + " · " + (wanRef.loss >= 100 && !(wanRef.avg > 0) ? "Unreachable" : fmtMs(wanRef.avg))) : null;
       return {
-        overview: kvClean([["Target", run.target || "—"], ["Status", run.status || "OK"], ["Path Stages", String(whiskers.length)],
-          ["End-to-End Avg", e2e ? fmtMs(e2e.avgMs) : fmtMs(run.duration_ms)], ["Bottleneck Stage", bn ? (bnLbl + " · " + fmtMs(bn.avgMs)) : "—"],
-          ["Duration", fmtMs(run.duration_ms)]]),
-        details: whiskers.map((w) => [String(w.label || "Stage").replace(/^\[\d+\]\s*/, ""), fmtMs(w.avgMs) + " (min " + fmtMs(w.minMs) + " / max " + fmtMs(w.maxMs) + ")"])
+        overview: kvClean([["Target", tgtName], ["Status", run.status || "OK"], ["Path Stages", String(stages.length)],
+          ["Target Avg", tgtAvgTxt], wanTxt ? ["WAN Reference", wanTxt] : null,
+          ["Bottleneck Stage", bn ? (bn.cleanLabel + " · " + fmtMs(bn.avg)) : "—"],
+          d.diagnosis ? ["Diagnosis", d.diagnosis] : null, ["Duration", fmtMs(run.duration_ms)]]),
+        details: stages.map((s) => [s.cleanLabel + (s.host ? " (" + s.host + ")" : ""), (s.loss >= 100 && !(s.avg > 0) ? "Unreachable (100% loss)" : fmtMs(s.avg) + (s.max > s.min ? " (min " + fmtMs(s.min) + " / max " + fmtMs(s.max) + ")" : "")) + (s.loss > 0 && s.loss < 100 ? " · " + s.loss + "% loss" : "")])
       };
     }
     const rtts = res.map((r) => posNum(r && r.response_time_ms)).filter((v) => v > 0), w0 = whiskers[0] || {};

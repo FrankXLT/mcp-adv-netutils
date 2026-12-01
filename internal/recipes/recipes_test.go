@@ -65,8 +65,26 @@ func TestExecuteDiffPingAndTCPRSTDiagnosis(t *testing.T) {
 	assert.Equal(t, StatusOK, okSt)
 	assert.Contains(t, okDiag, "healthy")
 
+	refDiag, refSt := diagnoseDiffPing([]DiffPingHop{
+		{Stage: "[1] Local Adapter", Status: StatusOK},
+		{Stage: "[2] WAN Reference", Status: StatusFAIL},
+		{Stage: "[3] Target", Status: StatusFAIL},
+	}, nil)
+	assert.Equal(t, StatusFAIL, refSt)
+	assert.Contains(t, refDiag, "Upstream reference host")
+
+	assert.Equal(t, 3, defaultDiffPingCnt)
+
+	sparseSpecs := buildDiffPingSpecs("", "", "1.1.1.1", "8.8.8.8")
+	require.Len(t, sparseSpecs, 3)
+	assert.Equal(t, []string{"[1] Local Adapter", "[2] WAN Reference", "[3] Target"}, []string{sparseSpecs[0].stage, sparseSpecs[1].stage, sparseSpecs[2].stage})
+
+	fullSpecs := buildDiffPingSpecs("192.168.1.1", "10.0.0.1", "1.1.1.1", "8.8.8.8")
+	require.Len(t, fullSpecs, 5)
+	assert.Equal(t, []string{"[1] Local Adapter", "[2] Gateway", "[3] WG/WAN Peer", "[4] WAN Reference", "[5] Target"}, []string{fullSpecs[0].stage, fullSpecs[1].stage, fullSpecs[2].stage, fullSpecs[3].stage, fullSpecs[4].stage})
+
 	res, err := ExecuteDiffPing(ctx, Dependencies{}, DiffPingParams{
-		Target: "127.0.0.1", Gateway: "127.0.0.1", Canary: "127.0.0.1", Count: 1,
+		Target: "127.0.0.1", Gateway: "127.0.0.1", Canary: "127.0.0.1",
 	})
 	require.NoError(t, err)
 	assert.Contains(t, []string{StatusOK, StatusWARN}, res.Status)
@@ -76,6 +94,32 @@ func TestExecuteDiffPingAndTCPRSTDiagnosis(t *testing.T) {
 	require.NotNil(t, res.Card)
 	assert.NotEmpty(t, res.Card.Rows)
 	assert.NotEmpty(t, res.Card.SparkValues)
+
+	data, ok := res.Data.(DiffPingData)
+	require.True(t, ok)
+	require.Len(t, data.Hops, 3)
+	assert.Equal(t, "[1] Local Adapter", data.Hops[0].Stage)
+	assert.Equal(t, "[2] Gateway", data.Hops[1].Stage)
+	assert.Equal(t, "[3] Target", data.Hops[2].Stage)
+
+	var expectedSent, expectedRecv int
+	for i, h := range data.Hops {
+		assert.Equal(t, fmt.Sprintf("[%d] ", i+1), h.Stage[:4])
+		assert.Equal(t, defaultDiffPingCnt, h.PacketsSent)
+		expectedSent += h.PacketsSent
+		expectedRecv += h.PacketsReceived
+	}
+	assert.Equal(t, 9, data.PacketsSent)
+	assert.Equal(t, expectedSent, data.PacketsSent)
+	assert.Equal(t, expectedRecv, data.PacketsReceived)
+
+	zeroRecvPayload, err := json.Marshal(DiffPingData{
+		Target: "198.51.100.1", ResolvedIP: "198.51.100.1", Diagnosis: "Target unreachable",
+		PacketsSent: 3, PacketsReceived: 0,
+		Hops: []DiffPingHop{{Stage: "[1] Target", Address: "198.51.100.1", PacketsSent: 3, PacketsReceived: 0, LossPct: 100, Status: StatusFAIL}},
+	})
+	require.NoError(t, err)
+	assert.Contains(t, string(zeroRecvPayload), `"packets_sent":3,"packets_received":0`)
 }
 
 func TestExecuteDiffDNS(t *testing.T) {
@@ -144,6 +188,25 @@ func TestExecuteDiffDNS(t *testing.T) {
 	assert.Equal(t, "SPLIT-LOCAL", data.Comparisons[0].Status)
 	assert.Equal(t, "LOCAL-ONLY", data.Comparisons[1].Status)
 	assert.Equal(t, "PUBLIC-ONLY", data.Comparisons[2].Status)
+
+	pubUnreachRows, pubUnreachHealth, pubUnreachOverall := buildDiffDNSRows(&probe.SplitDNSResult{
+		OverallStatus: "PUBLIC-UNREACHABLE",
+		SplitStatus:   "unknown",
+		Comparisons: []probe.SplitDNSComparison{
+			{RecordType: "A", Status: "PUBLIC-UNREACHABLE", LocalAnswers: []string{"10.0.0.1"}, RemoteErr: "DoH timeout"},
+		},
+	})
+	require.Len(t, pubUnreachRows, 1)
+	assert.Equal(t, StatusWARN, pubUnreachRows[0].Status)
+	assert.Equal(t, []string{StatusWARN}, pubUnreachHealth)
+	assert.Equal(t, StatusWARN, pubUnreachOverall)
+	assert.NotEqual(t, StatusOK, pubUnreachOverall)
+
+	_, _, partialErrOverall := buildDiffDNSRows(&probe.SplitDNSResult{
+		OverallStatus: "PARTIAL-ERROR",
+		Comparisons:   []probe.SplitDNSComparison{{RecordType: "A", Status: "MATCH", LocalAnswers: []string{"1.1.1.1"}, RemoteAnswers: []string{"1.1.1.1"}}},
+	})
+	assert.Equal(t, StatusWARN, partialErrOverall)
 }
 
 func TestExecuteDiffHTTP(t *testing.T) {

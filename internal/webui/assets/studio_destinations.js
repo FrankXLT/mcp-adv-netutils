@@ -17,6 +17,32 @@
     return Boolean((err && err.name === "AbortError") || (prog && prog.signal && prog.signal.aborted));
   };
 
+  /** Normalize Gboard/mobile target strings while preserving URL path, query, and hash case. */
+  function normalizeTargetInput(raw) {
+    const s = String(raw ?? "").trim().replace(/^[,;]+|[\s,;]+$/g, "");
+    if (!s) return "";
+    const schemeMatch = s.match(/^(https?:\/\/)(.*)$/i);
+    const scheme = schemeMatch ? schemeMatch[1].toLowerCase() : "";
+    const body = schemeMatch ? schemeMatch[2] : s;
+    const splitMatch = body.match(/^([^/?#]*)(.*)$/);
+    const hostPart = splitMatch ? splitMatch[1] : body;
+    const rest = splitMatch ? splitMatch[2] : "";
+    const atIdx = hostPart.lastIndexOf("@");
+    const userInfo = atIdx >= 0 ? hostPart.slice(0, atIdx + 1) : "";
+    const rawHost = atIdx >= 0 ? hostPart.slice(atIdx + 1) : hostPart;
+    const host = rawHost.trim().replace(/[ \t]*\.[ \t]*/g, ".").replace(/\.+$/g, "").toLowerCase();
+    return scheme + userInfo + host + rest;
+  }
+
+  /** Split and normalize comma/whitespace-separated comparison URLs or hosts. */
+  function normalizeCompareTargets(raw) {
+    return String(raw ?? "")
+      .split(/\s*,\s*|\s+(?=https?:\/\/)/i)
+      .map((part) => normalizeTargetInput(part))
+      .flatMap((part) => part.split(/\s+/))
+      .filter(Boolean);
+  }
+
   function makeChip(label, attr, val, title) {
     const chip = el("button", "va-pill", label);
     chip.type = "button"; chip.setAttribute("data-variant", "chip"); chip.setAttribute(attr, val);
@@ -143,24 +169,26 @@
   }
 
   async function saveDestinationObj(payload) {
-    if (!payload || !String(payload.name || "").trim() || !String(payload.target || "").trim()) {
+    const cleanTarget = payload ? normalizeTargetInput(payload.target) : "";
+    if (!payload || !String(payload.name || "").trim() || !cleanTarget) {
       state.lastSaveError = "Enter a display name and target."; return false;
     }
+    const cleanPayload = Object.assign({}, payload, { target: cleanTarget });
     if (state.mode === "demo") {
       const nowSec = Math.floor(Date.now() / 1000);
       const copy = Object.assign({
         category: "Core", mac: "", default_check: "recipe_diff_ping",
         pinned: false, monitor_enabled: false, monitor_schedule: "*/5 * * * *", created_at: nowSec, updated_at: nowSec
-      }, payload, { id: payload.id || ("dest_demo_" + Date.now().toString(36)) });
+      }, cleanPayload, { id: cleanPayload.id || ("dest_demo_" + Date.now().toString(36)) });
       const idx = state.items.findIndex((x) => x.id === copy.id);
       if (idx >= 0) state.items[idx] = Object.assign({}, state.items[idx], copy, { updated_at: nowSec });
       else state.items.unshift(copy);
       state.items.sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.updated_at || 0) - (a.updated_at || 0));
       state.lastSaveError = ""; renderAll(); return true;
     }
-    const isEdit = Boolean(payload.id), url = isEdit ? "./api/destinations/" + encodeURIComponent(payload.id) : "./api/destinations";
+    const isEdit = Boolean(cleanPayload.id), url = isEdit ? "./api/destinations/" + encodeURIComponent(cleanPayload.id) : "./api/destinations";
     try {
-      const r = await state.deps.apiFetch(url, { method: isEdit ? "PUT" : "POST", bodyObj: payload });
+      const r = await state.deps.apiFetch(url, { method: isEdit ? "PUT" : "POST", bodyObj: cleanPayload });
       if (!r.res.ok) { state.lastSaveError = (r.data && r.data.error) || "Unable to save destination."; return false; }
       state.lastSaveError = "";
       if (Array.isArray(r.data.destinations)) setDestinations(r.data.destinations); else await refresh();
@@ -323,7 +351,9 @@
   async function handleDestFormSubmit(ev) {
     ev.preventDefault();
     const nameEl = $("destNameInput"), targetEl = $("destTargetInput"), macEl = $("destMacInput");
-    const name = nameEl.value.trim(), target = targetEl.value.trim(), mac = (macEl.value || "").trim();
+    const normTarget = normalizeTargetInput(targetEl.value);
+    if (normTarget !== targetEl.value) targetEl.value = normTarget;
+    const name = nameEl.value.trim(), target = normTarget, mac = (macEl.value || "").trim();
     if (!state.deps.syncValidity(nameEl, name ? "" : "Enter a display name.")) return nameEl.focus();
     if (!state.deps.syncValidity(targetEl, target ? "" : "Enter a host, IP, or URL.")) return targetEl.focus();
     if (!state.deps.syncValidity(macEl, !mac || MAC_RE.test(mac) ? "" : "Enter a valid MAC address (e.g. 00:00:5E:00:53:42).")) return macEl.focus();
@@ -439,8 +469,10 @@
     init, setMode, setDestinations,
     getDestinations: () => state.items.slice(), openManager, openEditor,
     openAddModal: (prefill) => openEditor(prefill, { returnToManager: false }),
-    renderAll, refresh
+    renderAll, refresh, normalizeTargetInput, normalizeCompareTargets
   };
   globalScope.NetutilsDestinations = apiObj;
   globalScope.NetUtilsDestinations = apiObj;
+  globalScope.StudioDestinations = apiObj;
+  globalScope.normalizeTargetInput = normalizeTargetInput;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -2,6 +2,7 @@ package webui
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
@@ -14,17 +15,24 @@ import (
 
 // CronTimeseriesBucket represents an aggregated latency and health bucket for /api/cron timeseries.
 type CronTimeseriesBucket struct {
-	TS         int64   `json:"ts"`
-	Label      string  `json:"label"`
-	AvgMS      float64 `json:"avg_ms"`
-	MaxMS      float64 `json:"max_ms"`
-	MinMS      float64 `json:"min_ms"`
-	OKCount    int64   `json:"ok_count"`
-	WarnCount  int64   `json:"warn_count"`
-	FailCount  int64   `json:"fail_count"`
-	TotalCount int64   `json:"total_count"`
-	UptimePct  float64 `json:"uptime_pct"`
-	Status     string  `json:"status"`
+	TS          int64    `json:"ts"`
+	BucketStart string   `json:"bucket_start,omitempty"`
+	WindowStart string   `json:"window_start,omitempty"`
+	WindowEnd   string   `json:"window_end,omitempty"`
+	Label       string   `json:"label"`
+	AvgMS       *float64 `json:"avg_ms,omitempty"`
+	MaxMS       *float64 `json:"max_ms,omitempty"`
+	MinMS       *float64 `json:"min_ms,omitempty"`
+	OKCount     int64    `json:"ok_count"`
+	WarnCount   int64    `json:"warn_count"`
+	FailCount   int64    `json:"fail_count"`
+	TotalCount  int64    `json:"total_count"`
+	UptimePct   float64  `json:"uptime_pct"`
+	Status      string   `json:"status"`
+}
+
+func floatPtr(v float64) *float64 {
+	return &v
 }
 
 type cronResponse struct {
@@ -36,22 +44,76 @@ type cronResponse struct {
 	Jobs         []jobSummaryRow            `json:"jobs"`
 	Timeseries   []CronTimeseriesBucket     `json:"timeseries"`
 	Range        string                     `json:"range"`
+	WindowStart  string                     `json:"window_start,omitempty"`
+	WindowEnd    string                     `json:"window_end,omitempty"`
 	LANInventory *dispatch.LANInventoryView `json:"lan_inventory,omitempty"`
 }
 
+// MarshalJSON populates window_start and window_end when unset so callers receive proportional window bounds.
+//
+//nolint:gocritic // hugeParam: value receiver is required for json.Marshaler on value cronResponse.
+func (r cronResponse) MarshalJSON() ([]byte, error) {
+	type cronResponseAlias cronResponse
+	out := cronResponseAlias(r)
+	out.WindowStart, out.WindowEnd = resolveResponseWindow(out.Timeseries, out.Range, out.WindowStart, out.WindowEnd)
+	b, err := json.Marshal(out)
+	if err != nil {
+		return nil, fmt.Errorf("marshal cron response: %w", err)
+	}
+	return b, nil
+}
+
+func resolveResponseWindow(ts []CronTimeseriesBucket, rawRange, winStart, winEnd string) (string, string) {
+	if winStart != "" && winEnd != "" {
+		return winStart, winEnd
+	}
+	if len(ts) > 0 && ts[0].WindowStart != "" && ts[0].WindowEnd != "" {
+		if winStart == "" {
+			winStart = ts[0].WindowStart
+		}
+		if winEnd == "" {
+			winEnd = ts[0].WindowEnd
+		}
+		return winStart, winEnd
+	}
+	window, _, _, err := parseTimeseriesRange(rawRange)
+	if err != nil {
+		return winStart, winEnd
+	}
+	end := time.Now().UTC()
+	if winEnd == "" {
+		winEnd = end.Format(time.RFC3339)
+	}
+	if winStart == "" {
+		winStart = end.Add(-window).Format(time.RFC3339)
+	}
+	return winStart, winEnd
+}
+
 type tsBucketAgg struct {
-	ts       int64
-	ok       int64
-	warn     int64
-	fail     int64
-	durSum   float64
-	minMS    float64
-	maxMS    float64
-	hasMin   bool
-	weighted bool
+	ts           int64
+	ok           int64
+	warn         int64
+	fail         int64
+	latencyCount int64
+	latencySumMS float64
+	minMS        float64
+	maxMS        float64
+	hasMin       bool
+	weighted     bool
 }
 
 const timeseriesJobsLimit = 10000
+
+func isLatencyComparableTool(toolName string) bool {
+	switch strings.ToLower(strings.TrimSpace(toolName)) {
+	case "", "ping", "http_ping", "recipe_diff_ping", "recipe_diff_http",
+		"local_dns_query", "remote_dns_query", "split_dns_audit", "recipe_diff_dns", "tcp_port_scan":
+		return true
+	default:
+		return false
+	}
+}
 
 func parseTimeseriesRange(raw string) (time.Duration, time.Duration, string, error) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
@@ -87,12 +149,28 @@ func buildCronTimeseries(
 	byTS, coveredDays := aggregateJobsToBuckets(jobs, int64(step.Seconds()))
 	if normRange == "24h" && len(jobs) >= 2 && len(byTS) < 4 {
 		buckets, sampleCount := buildPerRunBuckets(jobs)
+		applyWindowBounds(buckets, since, nowUTC)
 		return buckets, normRange, sampleCount, nil
 	}
 	if cronStatus != nil && (normRange != "24h" || len(byTS) == 0) {
-		mergeDailyStatsIntoBuckets(byTS, coveredDays, cronStatus.DailyStats, since.Format("2006-01-02"), nowUTC.Format("2006-01-02"))
+		dailyToolByKey := buildDailyToolMap(cronStatus)
+		mergeDailyStatsIntoBuckets(byTS, coveredDays, cronStatus.DailyStats, dailyToolByKey, since.Format("2006-01-02"), nowUTC.Format("2006-01-02"))
 	}
-	return finalizeTimeseriesBuckets(byTS, normRange)
+	buckets, outRange, sampleCount, err := finalizeTimeseriesBuckets(byTS, normRange)
+	if err != nil {
+		return nil, "", 0, err
+	}
+	applyWindowBounds(buckets, since, nowUTC)
+	return buckets, outRange, sampleCount, nil
+}
+
+func applyWindowBounds(buckets []CronTimeseriesBucket, since, nowUTC time.Time) {
+	winStart := since.UTC().Format(time.RFC3339)
+	winEnd := nowUTC.UTC().Format(time.RFC3339)
+	for i := range buckets {
+		buckets[i].WindowStart = winStart
+		buckets[i].WindowEnd = winEnd
+	}
 }
 
 func buildPerRunBuckets(jobs []store.JobRecord) ([]CronTimeseriesBucket, int64) {
@@ -125,19 +203,25 @@ func buildPerRunBuckets(jobs []store.JobRecord) ([]CronTimeseriesBucket, int64) 
 		default:
 			failCnt = 1
 		}
-		dur := float64(j.DurationMS)
+		var avgMS, minMS, maxMS *float64
+		if isLatencyComparableTool(j.ToolName) {
+			dur := float64(j.DurationMS)
+			avgMS, minMS, maxMS = floatPtr(dur), floatPtr(dur), floatPtr(dur)
+		}
+		tsTime := time.Unix(j.CreatedAt, 0).UTC()
 		out = append(out, CronTimeseriesBucket{
-			TS:         j.CreatedAt,
-			Label:      time.Unix(j.CreatedAt, 0).UTC().Format("15:04:05"),
-			AvgMS:      dur,
-			MaxMS:      dur,
-			MinMS:      dur,
-			OKCount:    okCnt,
-			WarnCount:  warnCnt,
-			FailCount:  failCnt,
-			TotalCount: 1,
-			UptimePct:  uptimePct,
-			Status:     st,
+			TS:          j.CreatedAt,
+			BucketStart: tsTime.Format(time.RFC3339),
+			Label:       tsTime.Format("15:04:05"),
+			AvgMS:       avgMS,
+			MaxMS:       maxMS,
+			MinMS:       minMS,
+			OKCount:     okCnt,
+			WarnCount:   warnCnt,
+			FailCount:   failCnt,
+			TotalCount:  1,
+			UptimePct:   uptimePct,
+			Status:      st,
 		})
 	}
 	return out, sampleCount
@@ -159,21 +243,48 @@ func aggregateJobsToBuckets(jobs []store.JobRecord, stepSec int64) (map[int64]*t
 		default:
 			b.fail++
 		}
-		dur := float64(j.DurationMS)
-		b.durSum += dur
-		if !b.hasMin || dur < b.minMS {
-			b.minMS = dur
-			b.hasMin = true
-		}
-		if dur > b.maxMS {
-			b.maxMS = dur
+		if isLatencyComparableTool(j.ToolName) {
+			dur := float64(j.DurationMS)
+			b.latencyCount++
+			b.latencySumMS += dur
+			if !b.hasMin || dur < b.minMS {
+				b.minMS = dur
+				b.hasMin = true
+			}
+			if dur > b.maxMS {
+				b.maxMS = dur
+			}
 		}
 	}
 	return byTS, coveredDays
 }
 
+func buildDailyToolMap(cronStatus *store.CronSummary) map[string]string {
+	if cronStatus == nil || len(cronStatus.States) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(cronStatus.States))
+	for i := range cronStatus.States {
+		st := &cronStatus.States[i]
+		if st.JobKey != "" && st.ToolName != "" {
+			out[st.JobKey] = st.ToolName
+		}
+	}
+	return out
+}
+
+func resolveDailyTool(jobKey string, toolByKey map[string]string) string {
+	if tool := strings.TrimSpace(toolByKey[jobKey]); tool != "" {
+		return tool
+	}
+	if prefix, _, ok := strings.Cut(jobKey, ":"); ok {
+		return strings.TrimSpace(prefix)
+	}
+	return ""
+}
+
 func mergeDailyStatsIntoBuckets(
-	byTS map[int64]*tsBucketAgg, coveredDays map[string]bool, daily []store.CronDailyStat, sinceDay, nowDay string,
+	byTS map[int64]*tsBucketAgg, coveredDays map[string]bool, daily []store.CronDailyStat, toolByKey map[string]string, sinceDay, nowDay string,
 ) {
 	for i := range daily {
 		d := &daily[i]
@@ -193,13 +304,16 @@ func mergeDailyStatsIntoBuckets(
 		b.ok += d.OKCount
 		b.warn += d.WarnCount
 		b.fail += d.FailCount
-		b.durSum += d.AvgDurationMS * float64(ticks)
-		if !b.hasMin || d.AvgDurationMS < b.minMS {
-			b.minMS = d.AvgDurationMS
-			b.hasMin = true
-		}
-		if d.AvgDurationMS > b.maxMS {
-			b.maxMS = d.AvgDurationMS
+		if isLatencyComparableTool(resolveDailyTool(d.JobKey, toolByKey)) {
+			b.latencyCount += ticks
+			b.latencySumMS += d.AvgDurationMS * float64(ticks)
+			if !b.hasMin || d.AvgDurationMS < b.minMS {
+				b.minMS = d.AvgDurationMS
+				b.hasMin = true
+			}
+			if d.AvgDurationMS > b.maxMS {
+				b.maxMS = d.AvgDurationMS
+			}
 		}
 	}
 }
@@ -226,9 +340,14 @@ func finalizeTimeseriesBuckets(byTS map[int64]*tsBucketAgg, normRange string) ([
 		b := byTS[ts]
 		total := b.ok + b.warn + b.fail
 		sampleCount += total
-		var avgMS, uptimePct float64
+		var avgMS, minMS, maxMS *float64
+		if b.latencyCount > 0 {
+			avgMS = floatPtr(roundTo(b.latencySumMS/float64(b.latencyCount), 2))
+			minMS = floatPtr(roundTo(b.minMS, 2))
+			maxMS = floatPtr(roundTo(b.maxMS, 2))
+		}
+		var uptimePct float64
 		if total > 0 {
-			avgMS = roundTo(b.durSum/float64(total), 2)
 			uptimePct = roundTo((float64(b.ok)/float64(total))*100, 1)
 		}
 		status := "OK"
@@ -238,17 +357,18 @@ func finalizeTimeseriesBuckets(byTS map[int64]*tsBucketAgg, normRange string) ([
 			status = "WARN"
 		}
 		out = append(out, CronTimeseriesBucket{
-			TS:         ts,
-			Label:      formatBucketLabel(ts, normRange),
-			AvgMS:      avgMS,
-			MaxMS:      roundTo(b.maxMS, 2),
-			MinMS:      roundTo(b.minMS, 2),
-			OKCount:    b.ok,
-			WarnCount:  b.warn,
-			FailCount:  b.fail,
-			TotalCount: total,
-			UptimePct:  uptimePct,
-			Status:     status,
+			TS:          ts,
+			BucketStart: time.Unix(ts, 0).UTC().Format(time.RFC3339),
+			Label:       formatBucketLabel(ts, normRange),
+			AvgMS:       avgMS,
+			MaxMS:       maxMS,
+			MinMS:       minMS,
+			OKCount:     b.ok,
+			WarnCount:   b.warn,
+			FailCount:   b.fail,
+			TotalCount:  total,
+			UptimePct:   uptimePct,
+			Status:      status,
 		})
 	}
 	return out, normRange, sampleCount, nil

@@ -336,12 +336,10 @@ func TestDispatchCoreTools(t *testing.T) {
 	}
 
 	for _, errReq := range []Request{
-		{Tool: "local_dns_query", Args: map[string]any{"domain": ""}}, {Tool: "remote_dns_query", Args: map[string]any{"domain": "-bad"}},
-		{Tool: "whois_query", Args: map[string]any{"domain": "169.254.169.254"}}, {Tool: "resolve_hostname", Args: map[string]any{"hostname": "localhost", "ip_version": "v9"}},
-		{Tool: "tls_certificate_check", Args: map[string]any{"domain": "127.0.0.1", "port": "bad"}}, {Tool: "http_ping", Args: map[string]any{"url": env.tlsOK.URL, "count": "bad"}},
-		{Tool: "tcp_port_scan", Args: map[string]any{"target": "127.0.0.1", "timeout_ms": "bad"}}, {Tool: "ping", Args: map[string]any{"target": "169.254.169.254"}},
-		{Tool: "traceroute", Args: map[string]any{"target": "-bad"}}, {Tool: "traceroute", Args: map[string]any{"target": "127.0.0.1", "max_hops": "bad"}},
-		{Tool: "dns_reverse_batch", Args: map[string]any{"ips": "not-an-ip"}}, {Tool: "dns_reverse_batch", Args: map[string]any{"ips": "127.0.0.1", "timeout_ms": "bad"}},
+		{Tool: "local_dns_query", Args: map[string]any{"domain": ""}}, {Tool: "remote_dns_query", Args: map[string]any{"domain": "-bad"}}, {Tool: "whois_query", Args: map[string]any{"domain": "169.254.169.254"}},
+		{Tool: "resolve_hostname", Args: map[string]any{"hostname": "localhost", "ip_version": "v9"}}, {Tool: "tls_certificate_check", Args: map[string]any{"domain": "127.0.0.1", "port": "bad"}}, {Tool: "http_ping", Args: map[string]any{"url": env.tlsOK.URL, "count": "bad"}},
+		{Tool: "tcp_port_scan", Args: map[string]any{"target": "127.0.0.1", "timeout_ms": "bad"}}, {Tool: "ping", Args: map[string]any{"target": "169.254.169.254"}}, {Tool: "traceroute", Args: map[string]any{"target": "-bad"}},
+		{Tool: "traceroute", Args: map[string]any{"target": "127.0.0.1", "max_hops": "bad"}}, {Tool: "dns_reverse_batch", Args: map[string]any{"ips": "not-an-ip"}}, {Tool: "dns_reverse_batch", Args: map[string]any{"ips": "127.0.0.1", "timeout_ms": "bad"}},
 		{Tool: "wol_wake", Args: map[string]any{"mac": "invalid"}}, {Tool: "wol_wake", Args: map[string]any{"mac": "aa:bb:cc:dd:ee:ff", "port": "bad"}},
 	} {
 		_, err := env.disp.Dispatch(ctx, errReq)
@@ -387,11 +385,9 @@ func TestDispatchProbeAndRecipeTools(t *testing.T) {
 		}
 	}
 	for _, errReq := range []Request{
-		{Tool: "arp_neighbor_sweep", Args: map[string]any{"active_probe": "bad"}}, {Tool: "mtu_path_probe", Args: map[string]any{"target": "127.0.0.1", "min_mtu": "bad"}},
-		{Tool: "mtr_path_quality", Args: map[string]any{"target": "127.0.0.1", "cycles": "bad"}}, {Tool: "mdns_ssdp_discover", Args: map[string]any{"protocol": "ssdp", "timeout_ms": "bad"}},
-		{Tool: "split_dns_audit", Args: map[string]any{"domain": "localhost", "record_types": []any{123}}}, {Tool: "snmp_switch_port", Args: map[string]any{"target": "127.0.0.1", "port": 70000}},
-		{Tool: "snmp_switch_port", Args: map[string]any{"target": "127.0.0.1", "port": "bad"}}, {Tool: "recipe_host_card", Args: map[string]any{"target": "127.0.0.1", "snmp_params": "bad"}},
-		{Tool: "recipe_host_card", Args: map[string]any{"target": "127.0.0.1", "snmp_params": map[string]any{"port": 70000}}},
+		{Tool: "arp_neighbor_sweep", Args: map[string]any{"active_probe": "bad"}}, {Tool: "mtu_path_probe", Args: map[string]any{"target": "127.0.0.1", "min_mtu": "bad"}}, {Tool: "mtr_path_quality", Args: map[string]any{"target": "127.0.0.1", "cycles": "bad"}},
+		{Tool: "mdns_ssdp_discover", Args: map[string]any{"protocol": "ssdp", "timeout_ms": "bad"}}, {Tool: "split_dns_audit", Args: map[string]any{"domain": "localhost", "record_types": []any{123}}}, {Tool: "snmp_switch_port", Args: map[string]any{"target": "127.0.0.1", "port": 70000}},
+		{Tool: "snmp_switch_port", Args: map[string]any{"target": "127.0.0.1", "port": "bad"}}, {Tool: "recipe_host_card", Args: map[string]any{"target": "127.0.0.1", "snmp_params": "bad"}}, {Tool: "recipe_host_card", Args: map[string]any{"target": "127.0.0.1", "snmp_params": map[string]any{"port": 70000}}},
 	} {
 		_, err := env.disp.Dispatch(ctx, errReq)
 		require.Error(t, err, errReq.Tool)
@@ -433,13 +429,9 @@ func TestSyntheticExtractorsBuildersAndArgReader(t *testing.T) {
 	lr := buildRecipeExec("recipe_lan_radar", &recipes.RecipeResult{Data: recipes.LANRadarData{PhysicalUAA: []probe.ARPNeighbor{{IP: "192.168.1.2", MAC: "9C:8E:CD:0A:91:0C"}}, VirtualLAA: []probe.ARPNeighbor{{IP: "172.17.0.2", MAC: "02:42:ac:11:00:02", IsLAA: true}}}}, "lan", 5, now)
 	assert.Equal(t, []int{1, 1}, []int{len(lr.LANInventory.Physical), len(lr.LANInventory.Virtual)})
 	assert.Equal(t, "Virtual MAC (Docker / VM)", lr.LANInventory.Virtual[0].Runtime)
-	assert.Equal(t, "Let's Encrypt (R11)", formatCertIssuer("CN=R11,O=Let's Encrypt,C=US"))
-	assert.Equal(t, "Example, Inc. (Root CA)", formatCertIssuer(`O=Example\, Inc.,CN=Root CA`))
-	assert.Equal(t, "Google Trust Services", formatCertIssuer("O=Google Trust Services,C=US"))
-	assert.Equal(t, "GlobalSign Root CA", formatCertIssuer("CN=GlobalSign Root CA,C=BE"))
-	assert.Equal(t, "ACME Corp", formatCertIssuer("O=ACME Corp,CN=acme corp"))
-	assert.Equal(t, "C=US", formatCertIssuer(" C=US "))
-	assert.Equal(t, "", formatCertIssuer("   "))
+	for _, tc := range []struct{ in, want string }{{"CN=R11,O=Let's Encrypt,C=US", "Let's Encrypt (R11)"}, {`O=Example\, Inc.,CN=Root CA`, "Example, Inc. (Root CA)"}, {"O=Google Trust Services,C=US", "Google Trust Services"}, {"CN=GlobalSign Root CA,C=BE", "GlobalSign Root CA"}, {"O=ACME Corp,CN=acme corp", "ACME Corp"}, {" C=US ", "C=US"}, {"   ", ""}} {
+		assert.Equal(t, tc.want, formatCertIssuer(tc.in))
+	}
 	paMTR := buildRecipeExec("recipe_path_autopsy", &recipes.RecipeResult{Data: recipes.PathAutopsyData{
 		MTR:        &probe.MTRResult{Reached: true, Hops: []probe.MTRHop{{Hop: 1, IP: "*", Segment: "Transit", Silent: true}, {Hop: 2, IP: "10.0.0.1", Hostname: "edge.lan", Segment: "Destination", BestMs: 1, AvgMs: 2, WorstMs: 3}}},
 		Traceroute: &traceroute.TracerouteResponse{ReachedDestination: true, Hops: []traceroute.HopResult{{Hop: 1, IP: "10.0.0.9"}}},
@@ -507,6 +499,16 @@ func TestSyntheticExtractorsBuildersAndArgReader(t *testing.T) {
 	} {
 		assert.Equal(t, tc.want, tc.exec.Status)
 	}
+	discFriendly := buildDiscoverExec(&probe.DiscoverResult{Protocol: "both", Count: 1, Services: []probe.DiscoveredService{{Protocol: "mdns", IP: "192.168.1.50", Port: 8009, FriendlyName: "Living Room Speaker", Name: "Google-Cast-deadbeef", ServiceType: "_googlecast._tcp", Server: "cast"}}}, 1)
+	assert.Equal(t, []string{"", "", "BOTH", "Living Room Speaker"}, []string{discFriendly.Target, discFriendly.Card.Target, discFriendly.Card.Subtitle, discFriendly.Card.Rows[0].Cells[3]})
+	splitUnreach := buildSplitDNSExec(&probe.SplitDNSResult{Domain: "a", OverallStatus: "PUBLIC-UNREACHABLE", SplitStatus: "unknown", SharedLocalError: "servfail", SharedRemoteError: "doh down", Comparisons: []probe.SplitDNSComparison{{RecordType: "A", Status: "PUBLIC-UNREACHABLE", RemoteUnreachable: true, RemoteErr: "doh down"}}}, 1)
+	assert.Equal(t, []string{statusWARN, statusWARN}, []string{splitUnreach.Status, splitUnreach.Card.Rows[0].Status})
+	assert.Equal(t, []ascii.MetricKV{{Label: "Overall", Value: "PUBLIC-UNREACHABLE"}, {Label: "Split", Value: "Unknown"}}, splitUnreach.Card.Metrics)
+	assert.Equal(t, []string{"Local DNS: servfail", "Public DoH: doh down"}, splitUnreach.Card.Notes)
+	timings := extractDNSRecordTimings([]dns.DNSRecordTiming{{TypeName: "A", Status: 0, AnswerCount: 1}, {TypeName: "AAAA", Status: 0, AnswerCount: 0}, {TypeName: "TXT", Status: 3}, {TypeName: "MX", Status: 2}, {TypeName: "SRV", Error: "timeout"}})
+	assert.Equal(t, []string{"NOERROR", "NODATA", "NXDOMAIN", "SERVFAIL", "ERROR"}, []string{timings[0].Status, timings[1].Status, timings[2].Status, timings[3].Status, timings[4].Status})
+	whoisEPP := buildWhoisExec(&whois.WhoisResponse{Domain: "example.com", Result: "Registrar: Example\nDomain Status: clientTransferProhibited https://icann.org/epp#clientTransferProhibited\nDomain Status: CLIENTTRANSFERPROHIBITED\nDomain Status: serverDeleteProhibited (https://icann.org/epp#serverDeleteProhibited)\nName Server: NS1.EXAMPLE.COM.\nName Server: ns1.example.com\n"}, 1)
+	assert.Equal(t, []ascii.TableRow{{Status: statusOK, Cells: []string{"Registrar", "Example"}}, {Status: statusOK, Cells: []string{"Name Server", "ns1.example.com"}}, {Status: statusOK, Cells: []string{"Status", "clientTransferProhibited"}}, {Status: statusOK, Cells: []string{"Status", "serverDeleteProhibited"}}}, whoisEPP.Card.Rows)
 
 	r := &argReader{m: map[string]any{"i64": int64(3), "f": float64(4), "f_bad": 1.5, "jn": json.Number("7"), "jn_bad": json.Number("x"), "s0": " ", "s1": "9", "s_bad": "z", "b": true, "bs": "true", "b_bad": "maybe", "sl": []string{"a", " "}, "sl_bad": []any{1}, "bad_t": 9}}
 	assert.Equal(t, []int{3, 4, 7, 9}, []int{r.i("i64"), r.i("f"), r.i("jn"), r.i("s0", "s1")})
@@ -517,7 +519,6 @@ func TestSyntheticExtractorsBuildersAndArgReader(t *testing.T) {
 		fn()
 		require.Error(t, r.err)
 	}
-
 	out, err := finalizeOutcome("ping", ascii.StyleDefault, &toolExec{Target: "t", Status: "OK", Summary: "s", Data: map[string]any{"k": 1}, TLSHealth: &TLSHealthView{Valid: true, Subject: "t"}, DNSComparisons: []DNSComparisonRow{{Resolver: "Local", Status: "MATCH", Match: true}}}, now, 0, 0, "j1", now.Add(time.Hour))
 	require.NoError(t, err)
 	assert.Equal(t, "j1", out.JobID)
@@ -530,20 +531,18 @@ func TestSyntheticExtractorsBuildersAndArgReader(t *testing.T) {
 	require.Len(t, hydrated.DNSComparisons, 1)
 	dNoStore, err := New(Config{})
 	require.NoError(t, err)
-	canceledCtx, cancelFn := context.WithCancel(context.Background())
+	bgCtx, envDisp := context.Background(), newMockEnv(t).disp
+	canceledCtx, cancelFn := context.WithCancel(bgCtx)
 	cancelFn()
-	//nolint:staticcheck // intentionally testing nil context defense
-	_, err = dNoStore.Dispatch(nil, Request{Tool: "ping"})
-	require.Error(t, err)
-	_, err = dNoStore.Dispatch(canceledCtx, Request{Tool: "ping"})
-	require.Error(t, err)
-	//nolint:staticcheck // intentionally testing nil context defense
-	_, err = dNoStore.GetJobReport(nil, "j1", "default")
-	require.Error(t, err)
-	_, err = dNoStore.GetJobReport(context.Background(), "j1", "default")
-	require.Error(t, err)
-	_, err = newMockEnv(t).disp.GetJobReport(context.Background(), "nonexistent", "default")
-	require.Error(t, err)
+	for _, fn := range []func() error{
+		func() error { _, e := dNoStore.Dispatch(nil, Request{Tool: "ping"}); return e }, //nolint:staticcheck // intentionally testing nil context defense
+		func() error { _, e := dNoStore.Dispatch(canceledCtx, Request{Tool: "ping"}); return e },
+		func() error { _, e := dNoStore.GetJobReport(nil, "j1", "default"); return e }, //nolint:staticcheck // intentionally testing nil context defense
+		func() error { _, e := dNoStore.GetJobReport(bgCtx, "j1", "default"); return e },
+		func() error { _, e := envDisp.GetJobReport(bgCtx, "nonexistent", "default"); return e },
+	} {
+		require.Error(t, fn())
+	}
 	recOut, err := outcomeFromJobRecord(&store.JobRecord{JobID: "j2", ToolName: "ping", Target: "1.1.1.1", Status: "OK", PayloadJSON: `{"legacy":true}`}, ascii.StyleDefault)
 	require.NoError(t, err)
 	assert.Equal(t, "j2", recOut.JobID)
