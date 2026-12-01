@@ -23,7 +23,7 @@
   const ESC_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" };
   const escHtml = (str) => String(str == null ? "" : str).replace(/[&<>"']/g, (c) => ESC_MAP[c]);
   const isChartFreeTool = (t) => t === "whois_query" || t === "wol_wake" || t === "ip_subnet_calc";
-  const isStandaloneChartTool = (t) => t === "ping" || t === "render_run_digest";
+  const isStandaloneChartTool = (t) => t === "ping" || t === "render_run_digest" || t === "iperf3_probe" || t === "wan_speed_test";
   function cssVar(name, fb, csObj) {
     try { const v = (csObj || getComputedStyle(document.documentElement)).getPropertyValue(name).trim(); if (v) return v; } catch (_) {}
     return fb || "currentColor";
@@ -432,19 +432,15 @@
     const maxVal = Math.max.apply(null, valid.concat([avg, 1]));
     return mountChart(hostEl, (tok, el) => {
       const narrow = (el.clientWidth || 640) < 460, scale = computeNiceMax(maxVal), cs = getComputedStyle(document.documentElement);
-      const accent = cssVar("--accent-primary", tok.accentPrimary, cs), avgColor = cssVar("--chart-2", tok.chart2, cs);
-      const warnColor = cssVar("--status-warn", tok.statusWarn, cs), errColor = cssVar("--status-danger", tok.statusDanger, cs);
-      const surface = cssVar("--bg-surface", tok.bgSurface, cs), elevated = cssVar("--bg-elevated", tok.bgElevated, cs);
+      const accent = cssVar("--accent-primary", tok.accentPrimary, cs), avgColor = cssVar("--chart-2", tok.chart2, cs), warnColor = cssVar("--status-warn", tok.statusWarn, cs);
+      const errColor = cssVar("--status-danger", tok.statusDanger, cs), surface = cssVar("--bg-surface", tok.bgSurface, cs), elevated = cssVar("--bg-elevated", tok.bgElevated, cs);
       const areaFill = { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: accent }, { offset: 1, color: surface }] };
       return verticalChartBase(tok, {
         narrow, scale, cats: rows.map((r) => r.label), xMono: true, xInterval: narrow && rows.length > 8 ? 1 : 0, legendData: ["Packet RTT", "Sample"],
         tipFmt: (params) => {
           const first = Array.isArray(params) ? params[0] : params, r = rows[first ? first.dataIndex : 0];
-          if (!r) return "";
-          const lines = ["<strong>Sequence " + escHtml(r.label) + "</strong>", r.ok ? "RTT: " + escHtml(fmtMs(r.rtt)) + " ms" : "Status: Timed out"];
-          if (r.ttl != null) lines.push("TTL: " + escHtml(r.ttl));
-          if (avg > 0) lines.push("Average: " + escHtml(fmtMs(avg)) + " ms");
-          return lines.join("<br/>");
+          return r ? ["<strong>Sequence " + escHtml(r.label) + "</strong>", r.ok ? "RTT: " + escHtml(fmtMs(r.rtt)) + " ms" : "Status: Timed out",
+            r.ttl != null ? "TTL: " + escHtml(r.ttl) : "", avg > 0 ? "Average: " + escHtml(fmtMs(avg)) + " ms" : ""].filter(Boolean).join("<br/>") : "";
         },
         series: [
           { name: "Packet RTT", type: "line", smooth: false, symbol: "none", connectNulls: false, z: 3, lineStyle: { color: accent, width: 2.2 }, areaStyle: { color: areaFill, opacity: 0.2 }, data: rows.map((r) => r.rtt),
@@ -455,29 +451,30 @@
       });
     }, "No ping packet latency data available.", optPrefix);
   }
+  const _helpers = { mountChart, disposeHost, tooltipStyle, computeNiceMax, fmtMs, escHtml, cssVar, toNum };
   function renderOutcomeCharts(arg1, arg2) {
     const pfxFirst = typeof arg1 === "string", pfx = (pfxFirst ? arg1 : arg2) || "run", run = (pfxFirst ? arg2 : arg1) || {}, $ = (id) => document.getElementById(id);
     disposeByPrefix(pfx);
+    const w2 = globalScope.NetUtilsChartsWave2, isW2 = w2 && typeof w2.isWave2StandaloneChart === "function" ? w2.isWave2StandaloneChart(run.tool) : (run.tool === "iperf3_probe" || run.tool === "wan_speed_test");
+    const callW2 = () => { const fn = w2 && (w2.renderWave2Charts || w2.renderOutcomeCharts); if (typeof fn === "function") fn(pfx, run, _helpers); };
     if (pfx === "run") {
       ["runWhiskersHost", "runWaterfallHost", "runDnsHost", "runToolChartHost"].forEach((id) => disposeHost($(id)));
       ["runWhiskersWrap", "runWaterfallWrap", "runDnsWrap", "runToolChartWrap"].forEach((id) => { const n = $(id); if (n) n.hidden = true; });
-      if (isChartFreeTool(run.tool) || run.tool !== "ping") return;
-      const results = run.data && Array.isArray(run.data.results) ? run.data.results : [];
-      if (!results.length && !(Array.isArray(run.whiskers) && run.whiskers.length)) return;
-      const wrap = $("runWhiskersWrap");
-      if (wrap) { wrap.hidden = false; const hdr = wrap.querySelector(".chart-title"); if (hdr) hdr.textContent = "Ping Packet Latency"; }
-      renderPingWaveform($("runWhiskersHost"), run, "run");
-      return;
+      if (isChartFreeTool(run.tool)) return;
+      if (isW2) return callW2();
+      const results = run.tool === "ping" && run.data && Array.isArray(run.data.results) ? run.data.results : [];
+      if (run.tool !== "ping" || (!results.length && !(Array.isArray(run.whiskers) && run.whiskers.length))) return;
+      const wrap = $("runWhiskersWrap"); if (wrap) { wrap.hidden = false; const hdr = wrap.querySelector(".chart-title"); if (hdr) hdr.textContent = "Ping Packet Latency"; }
+      return renderPingWaveform($("runWhiskersHost"), run, "run");
     }
     if (pfx === "drawer" && !isChartFreeTool(run.tool)) {
       const host = $("jobDrawerChartsHost"); if (!host) return; host.replaceChildren();
+      if (isW2) return callW2();
       const addPanel = (title) => { const box = document.createElement("div"); box.className = "chart-panel"; const h = document.createElement("h3"); h.className = "chart-title"; h.textContent = title; const ch = document.createElement("div"); ch.className = "echart-host"; box.append(h, ch); host.appendChild(box); return ch; };
-      const isTrace = run.tool === "traceroute" || run.tool === "mtr_path_quality" || run.tool === "recipe_path_autopsy";
-      const hops = (run.data && (run.data.hops || (run.data.mtr && run.data.mtr.hops) || (run.data.traceroute && run.data.traceroute.hops))) || [];
-      const hasW = (Array.isArray(run.whiskers) && run.whiskers.length > 0) || (isTrace && hops.length > 0);
+      const d = run.data || {}, isTrace = run.tool === "traceroute" || run.tool === "mtr_path_quality" || run.tool === "recipe_path_autopsy";
+      const hops = d.hops || (d.mtr && d.mtr.hops) || (d.traceroute && d.traceroute.hops) || [], hasW = (Array.isArray(run.whiskers) && run.whiskers.length > 0) || (isTrace && hops.length > 0);
       const hasF = run.tool !== "recipe_diff_ping" && Array.isArray(run.waterfall) && run.waterfall.length > 0;
-      const recTimings = (run.data && Array.isArray(run.data.record_timings) && run.data.record_timings) || [];
-      const hasD = recTimings.length > 0 || (Array.isArray(run.dns_comparisons) && run.dns_comparisons.length > 0);
+      const recTimings = (Array.isArray(d.record_timings) && d.record_timings) || [], hasD = recTimings.length > 0 || (Array.isArray(run.dns_comparisons) && run.dns_comparisons.length > 0);
       if (run.tool === "ping") renderPingWaveform(addPanel("Ping Packet Latency"), run, "drawer");
       else if (hasW) { const ch = addPanel("Path Latency & Packet Loss"); isTrace ? renderLatencyStaircase(ch, run, "drawer") : renderWhiskers(ch, run.whiskers, "drawer"); }
       if (hasF) renderWaterfall(addPanel("Response Timing Breakdown"), run.waterfall, "drawer");
@@ -485,14 +482,9 @@
     }
   }
   const rethemeAll = () => Array.from(REGISTRY.entries()).forEach(([h, e]) => { if (!document.contains(h)) disposeHost(h); else mountChart(h, e.buildOption, "", e.prefix); });
-  const refreshInContainer = (rootEl) => {
-    const scope = rootEl || document;
-    globalScope.requestAnimationFrame(() => REGISTRY.forEach((e, h) => { if (!document.contains(h)) return disposeHost(h); if (scope.contains(h) && h.clientWidth > 0 && (!e.chart.isDisposed || !e.chart.isDisposed())) e.chart.resize(); }));
-  };
+  const refreshInContainer = (rootEl) => { const scope = rootEl || document; globalScope.requestAnimationFrame(() => REGISTRY.forEach((e, h) => { if (!document.contains(h)) return disposeHost(h); if (scope.contains(h) && h.clientWidth > 0 && (!e.chart.isDisposed || !e.chart.isDisposed())) e.chart.resize(); })); };
   const refreshAll = () => { rethemeAll(); refreshInContainer(document); };
   if (typeof MutationObserver === "function") new MutationObserver((m) => { if (m.some((x) => x.attributeName === "data-theme")) rethemeAll(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-
-  const api = { isChartFreeTool, isStandaloneChartTool, renderPingWaveform, renderWhiskers, renderLatencyStaircase, renderWaterfall, renderDnsComparison, renderDnsRecordTimings, renderHorizontalBars, renderHistoryTimeline, renderTimeline: renderHistoryTimeline, renderInfoSparkline, renderOutcomeCharts, disposeHost, disposeByPrefix, disposeAll, rethemeAll, refreshInContainer, refreshAll, fmtMs };
-  globalScope.NetUtilsCharts = api;
-  globalScope.NetutilsCharts = api;
+  const api = { isChartFreeTool, isStandaloneChartTool, renderPingWaveform, renderWhiskers, renderLatencyStaircase, renderWaterfall, renderDnsComparison, renderDnsRecordTimings, renderHorizontalBars, renderHistoryTimeline, renderTimeline: renderHistoryTimeline, renderInfoSparkline, renderOutcomeCharts, disposeHost, disposeByPrefix, disposeAll, rethemeAll, refreshInContainer, refreshAll, fmtMs, _helpers };
+  globalScope.NetUtilsCharts = api; globalScope.NetutilsCharts = api;
 })(typeof window !== "undefined" ? window : globalThis);

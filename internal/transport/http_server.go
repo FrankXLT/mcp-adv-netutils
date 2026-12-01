@@ -316,10 +316,9 @@ func (rt *transportRouter) handleWebRedirect(w http.ResponseWriter, r *http.Requ
 		w.Header().Set("Cache-Control", "no-store")
 		status = http.StatusFound
 	}
-	target := "/web/"
-	if len(parts) > 0 {
-		target += "?" + strings.Join(parts, "&")
-	}
+	u := url.URL{Path: "/web/", RawQuery: strings.Join(parts, "&")}
+	target := u.RequestURI()
+	// #nosec G710 -- fixed path "/web/" with strictly allowlisted query parameters.
 	http.Redirect(w, r, target, status)
 }
 

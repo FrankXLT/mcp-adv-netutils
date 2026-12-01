@@ -4,8 +4,9 @@
   const THEME_KEY = "netutils_theme", DENSITY_KEY = "netutils_density";
   const THEMES = { white: 1, paper: 1, dark: 1, "dark-paper": 1 };
   const activeMcpTool = (id, optMode) => { const m = optMode !== undefined ? optMode : ($("cmdModeSelect") ? $("cmdModeSelect").value : ""); return (id === "wol" && m === "wol_only") ? "wol_wake" : id === "ping" ? (m === "tcp" ? "tcp_port_scan" : m === "http" ? "http_ping" : "ping") : (getToolMeta(id).mcpTool || id); };
-  const TOOL_EXTRA = { "local-network": { lan: 1, optional: 1 }, "subnet-scan": { lan: 1 }, traceroute: { trace: 1 }, "path-autopsy": { trace: 1 }, "port-scan": { ports: 1 }, upnp: { optional: 1 }, bonjour: { optional: 1 }, "http-tls": { httpCompare: 1 }, wol: { mac: 1, optional: 1 }, "ip-calc": { ipCalc: 1, optional: 1 } };
-  const BACKEND_LABELS = { network_info: "Network Info", ip_subnet_calc: "IP Calculator", recipe_diff_ping: "Multi-Point Ping", ping: "Ping", recipe_path_autopsy: "Path Autopsy", mtr_path_quality: "MTR Path Quality", traceroute: "Traceroute", mtu_path_probe: "Path MTU Probe", recipe_diff_http: "Website & TLS", http_ping: "HTTP Timing", tls_certificate_check: "TLS Certificate", recipe_diff_dns: "Split DNS", split_dns_audit: "Split DNS Audit", resolve_hostname: "System DNS", local_dns_query: "DNS Lookup", remote_dns_query: "DoH Lookup", dns_reverse_batch: "Reverse PTR", whois_query: "Whois", tcp_port_scan: "Port Scanner", recipe_host_card: "Host Card", snmp_switch_port: "Switch Port", mac_vendor_lookup: "MAC Vendor", recipe_wake_verify: "Wake & Verify", wol_wake: "Wake on LAN", recipe_lan_radar: "Local Network", recipe_diff_snapshot: "Baseline Diff", arp_neighbor_sweep: "ARP Sweep", mdns_ssdp_discover: "Service Discovery", render_run_digest: "Run Digest" };
+  const TOOL_EXTRA = { "local-network": { lan: 1, optional: 1 }, "subnet-scan": { lan: 1 }, traceroute: { trace: 1 }, "path-autopsy": { trace: 1 }, "geo-ping": { geo: 1 }, iperf3: { iperf: 1 }, "wan-speed": { wan: 1, optional: 1 }, "port-scan": { ports: 1 }, upnp: { optional: 1 }, bonjour: { optional: 1 }, "http-tls": { httpCompare: 1 }, wol: { mac: 1, optional: 1 }, "ip-calc": { ipCalc: 1, optional: 1 } };
+  const BACKEND_LABELS = { network_info: "Network Info", ip_subnet_calc: "IP Calculator", recipe_diff_ping: "Multi-Point Ping", ping: "Ping", recipe_path_autopsy: "Path Autopsy", mtr_path_quality: "MTR Path Quality", traceroute: "Traceroute", mtu_path_probe: "Path MTU Probe", geo_ping: "Geo-Ping", iperf3_probe: "iPerf3 Probe", wan_speed_test: "WAN Speed", recipe_diff_http: "Website & TLS", http_ping: "HTTP Timing", tls_certificate_check: "TLS Certificate", recipe_diff_dns: "Split DNS", split_dns_audit: "Split DNS Audit", resolve_hostname: "System DNS", local_dns_query: "DNS Lookup", remote_dns_query: "DoH Lookup", dns_reverse_batch: "Reverse PTR", whois_query: "Whois", tcp_port_scan: "Port Scanner", recipe_host_card: "Host Card", snmp_switch_port: "Switch Port", mac_vendor_lookup: "MAC Vendor", recipe_wake_verify: "Wake & Verify", wol_wake: "Wake on LAN", recipe_lan_radar: "Local Network", recipe_diff_snapshot: "Baseline Diff", arp_neighbor_sweep: "ARP Sweep", mdns_ssdp_discover: "Service Discovery", render_run_digest: "Run Digest" };
+  const clampInt = (v, min, max, fb) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fb; };
 
   const state = {
     mode: "locked", deadboltEnabled: true, activeTool: "info", viewMode: "split", desktopViewMode: "split", narrowViewMode: "list", userViewMode: false,
@@ -44,8 +45,7 @@
   function syncThemeDom(theme) {
     const next = THEMES[theme] ? theme : "white"; document.documentElement.dataset.theme = next;
     const meta = document.querySelector('meta[name="color-scheme"]'); if (meta) meta.setAttribute("content", next === "dark" || next === "dark-paper" ? "dark" : "light");
-    document.querySelectorAll("[data-theme-opt]").forEach((b) => { const act = b.getAttribute("data-theme-opt") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); });
-    return next;
+    document.querySelectorAll("[data-theme-opt]").forEach((b) => { const act = b.getAttribute("data-theme-opt") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); }); return next;
   }
   function applyTheme(theme) { const next = syncThemeDom(theme); storeVal(globalScope.localStorage, THEME_KEY, next); if (typeof globalScope.CustomEvent === "function") globalScope.dispatchEvent(new globalScope.CustomEvent("netutils-theme-changed", { detail: { theme: next } })); }
   function applyDensity(density) { const next = density === "d3" ? "d3" : "d2"; document.documentElement.dataset.density = next; document.querySelectorAll("#densityToggle [data-density]").forEach((b) => { const act = b.getAttribute("data-density") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); }); storeVal(globalScope.localStorage, DENSITY_KEY, next); }
@@ -57,14 +57,9 @@
     const anchored = typeof globalScope.CSS !== "undefined" && typeof globalScope.CSS.supports === "function" && globalScope.CSS.supports("position-area", "block-end");
     if (anchored && rect.right <= vw - pad && rect.left >= pad && rect.bottom <= vh - pad && rect.top >= pad) return;
     const rawTop = trig.bottom + 6 + rect.height <= vh - pad ? trig.bottom + 6 : Math.max(pad, trig.top - rect.height - 6), rawLeft = alignEnd ? trig.right - rect.width : trig.left;
-    pop.style.setProperty("position-anchor", "none");
-    Object.assign(pop.style, { position: "fixed", margin: "0", inset: "auto", top: Math.round(Math.min(Math.max(pad, rawTop), Math.max(pad, vh - rect.height - pad))) + "px", left: Math.round(Math.min(Math.max(pad, rawLeft), Math.max(pad, vw - rect.width - pad))) + "px" });
+    pop.style.setProperty("position-anchor", "none"); Object.assign(pop.style, { position: "fixed", margin: "0", inset: "auto", top: Math.round(Math.min(Math.max(pad, rawTop), Math.max(pad, vh - rect.height - pad))) + "px", left: Math.round(Math.min(Math.max(pad, rawLeft), Math.max(pad, vw - rect.width - pad))) + "px" });
   }
-  function closePopover(btnId, popId) {
-    const pop = $(popId), btn = $(btnId); if (!pop) return;
-    if (isNativePopover()) { try { if (pop.matches(":popover-open")) pop.hidePopover(); } catch (_) {} return; }
-    pop.classList.remove("is-open"); clearPopoverPos(pop); if (btn) btn.setAttribute("aria-expanded", "false");
-  }
+  function closePopover(btnId, popId) { const pop = $(popId), btn = $(btnId); if (!pop) return; if (isNativePopover()) { try { if (pop.matches(":popover-open")) pop.hidePopover(); } catch (_) {} return; } pop.classList.remove("is-open"); clearPopoverPos(pop); if (btn) btn.setAttribute("aria-expanded", "false"); }
   const closeAllPopovers = () => { closePopover("appearanceBtn", "appearancePopover"); closePopover("demoBadgeBtn", "demoModePopover"); };
   async function apiFetch(url, opts) {
     const cfg = opts || {}, headers = { Accept: "application/json" }, req = { method: cfg.method || "GET", headers, credentials: "same-origin" };
@@ -80,7 +75,7 @@
     if (railApi()) { if (railApi().closeDrawer) railApi().closeDrawer(); if (railApi().closeOptionsPopover) railApi().closeOptionsPopover(); }
     if (inspectorApi()) inspectorApi().close();
     ["railDrawer", "inspectorSheet", "jobDrawer", "savedDestsDialog"].forEach((id) => { const d = $(id); if (d && (d.open || d.hasAttribute("open"))) { if (typeof d.close === "function") d.close(); else d.removeAttribute("open"); } });
-    ["runToolLedgerHost", "watchlistBody", "jobArchiveBody", "infoPathStrip", "infoQuickProbes", "infoSubnetGrid", "infoInterfacesWrap", "runResultTableHead", "runResultTableBody"].forEach((id) => { if ($(id)) $(id).replaceChildren(); });
+    ["runToolLedgerHost", "watchlistBody", "incidentLogBody", "jobArchiveBody", "infoPathStrip", "infoQuickProbes", "infoSubnetGrid", "infoInterfacesWrap", "runResultTableHead", "runResultTableBody"].forEach((id) => { if ($(id)) $(id).replaceChildren(); });
     if ($("runToolLedgerHost")) $("runToolLedgerHost").hidden = true; if ($("snapshotDiffPanel")) $("snapshotDiffPanel").hidden = true;
   }
   function setStudioModeUI(mode, deadboltEnabled) {
@@ -147,19 +142,12 @@
     const note = ($("historyTimelineHost") && $("historyTimelineHost").dataset ? $("historyTimelineHost").dataset.scaleNote || "" : "").trim();
     if ($("historyScaleNote")) { $("historyScaleNote").hidden = !note; $("historyScaleNote").textContent = note; }
     $("watchlistEmptyState").hidden = wl.length > 0; $("watchlistTableWrap").hidden = wl.length === 0;
-    renderTableRows($("watchlistBody"), wl, (w) => {
-      const pill = el("span", "va-pill", String(w.health || "OK").toUpperCase()), wrap = el("div", "uptime-strip-cell"), segs = el("span", "uptime-segments"); setStatusPill(pill, pill.textContent);
-      const rowHist = Array.isArray(w.recent_statuses) && w.recent_statuses.length ? w.recent_statuses.slice(-8) : [pill.textContent], cnt = Math.max(6, rowHist.length), pad = Math.max(0, cnt - rowHist.length);
-      for (let i = 0; i < cnt; i += 1) { const seg = el("span", "uptime-seg"); if (i < pad) seg.setAttribute("data-state", "empty"); else { const st = String(rowHist[i - pad] || "OK").toUpperCase(); seg.setAttribute("data-state", /^(FAIL|ERROR)$/.test(st) ? "fail" : /^(WARN|WARNING)$/.test(st) ? "warn" : "ok"); } segs.appendChild(seg); }
-      const rtt = (w.avg_ms !== undefined ? Number(w.avg_ms).toFixed(1) : "—") + " / " + (w.max_ms !== undefined ? Number(w.max_ms).toFixed(1) : "—") + " ms";
-      wrap.append(segs, el("span", "tabular-nums card-meta", w.uptime_pct !== undefined ? (Number(w.uptime_pct).toFixed(1) + "% · " + plainHysteresis(w.hysteresis)) : plainHysteresis(w.hysteresis)));
-      return { cells: [["Destination", w.target], ["Check", getCheckLabel(w.check)], ["Status", pill], ["Uptime & Trend", wrap], ["Avg / Peak Time", rtt, "tabular-nums"], ["Last Checked", fmtTime(w.last_tick), "tabular-nums"]] };
-    });
+    const wApi = globalScope.NetUtilsWatcher || globalScope.NetutilsWatcher;
+    if (wApi && typeof wApi.renderNodeGroupedWatchlist === "function") wApi.renderNodeGroupedWatchlist($("watchlistBody"), wl, { getCheckLabel, setStatusPill, plainHysteresis, fmtTime });
+    else renderTableRows($("watchlistBody"), wl, (w) => { const pill = el("span", "va-pill", String(w.health || "OK").toUpperCase()); setStatusPill(pill, pill.textContent); return { cells: [["Destination", w.target], ["Check", getCheckLabel(w.check)], ["Status", pill], ["Uptime & Trend", plainHysteresis(w.hysteresis)], ["Avg / Peak Time", (w.avg_ms !== undefined ? Number(w.avg_ms).toFixed(1) : "—") + " / " + (w.max_ms !== undefined ? Number(w.max_ms).toFixed(1) : "—") + " ms", "tabular-nums"], ["Last Checked", fmtTime(w.last_tick), "tabular-nums"]] }; });
+    if (wApi && typeof wApi.renderIncidentLog === "function") wApi.renderIncidentLog(cron, { getCheckLabel, renderTableRows, openJobDrawer: (jid) => { if (resultsApi()) resultsApi().openJobDrawer(jid); }, fmtTime });
     $("jobArchiveEmpty").hidden = jobs.length > 0; $("jobArchiveTableWrap").hidden = jobs.length === 0;
-    renderTableRows($("jobArchiveBody"), jobs, (job) => {
-      const pill = el("span", "va-pill", String(job.status || "OK").toUpperCase()), jid = job.job_id || ""; setStatusPill(pill, pill.textContent);
-      return { jobId: jid, onClick: jid ? () => { if (resultsApi()) resultsApi().openJobDrawer(jid); } : null, cells: [["Check", getCheckLabel(job.tool)], ["Destination", job.target], ["Status", pill], ["Summary", job.summary || "—"], ["Recorded", fmtTime(job.created_at), "tabular-nums"]] };
-    });
+    renderTableRows($("jobArchiveBody"), jobs, (job) => { const pill = el("span", "va-pill", String(job.status || "OK").toUpperCase()), jid = job.job_id || ""; setStatusPill(pill, pill.textContent); return { jobId: jid, onClick: jid ? () => { if (resultsApi()) resultsApi().openJobDrawer(jid); } : null, cells: [["Check", getCheckLabel(job.tool)], ["Destination", job.target], ["Status", pill], ["Summary", job.summary || "—"], ["Recorded", fmtTime(job.created_at), "tabular-nums"]] }; });
     $("jobArchiveCount").textContent = jobs.length + (jobs.length === 1 ? " run" : " runs");
   }
   function syncInspectorOverview(viewMode, narrow) {
@@ -170,7 +158,7 @@
       if (s) insp.openOverview({ isOverview: true, title: s.title, subtitle: s.subtitle, narrative: s.narrative || "", overviewRows: s.overview || [], detailRows: s.details || [], rawData: s.raw !== undefined ? s.raw : state.lastRun });
     }
   }
-  const isStandaloneChart = (t) => { const c = chartsApi(); return Boolean(c && typeof c.isStandaloneChartTool === "function" ? c.isStandaloneChartTool(t) : (t === "ping" || t === "render_run_digest")); };
+  const isStandaloneChart = (t) => { const c = chartsApi(); return Boolean(c && typeof c.isStandaloneChartTool === "function" ? c.isStandaloneChartTool(t) : (t === "ping" || t === "render_run_digest" || t === "iperf3_probe" || t === "wan_speed_test")); };
   const applyViewDom = (next) => { state.viewMode = next; if ($("workspaceSplitBody")) $("workspaceSplitBody").setAttribute("data-view", next); document.querySelectorAll("#viewModeGroup [data-view-mode]").forEach((b) => { const act = b.getAttribute("data-view-mode") === next; b.classList.toggle("is-active", act); b.setAttribute("aria-pressed", act ? "true" : "false"); }); };
   function setViewMode(mode, force) {
     const charts = chartsApi(), mcp = activeMcpTool(state.activeTool), narrow = (globalScope.innerWidth || 1200) < 900;
@@ -198,7 +186,7 @@
   function syncToolInputs(toolId) {
     const meta = getToolMeta(toolId), modeSel = $("cmdModeSelect"), targetEl = $("targetInput"), isDiscover = isDiscoverTool(toolId);
     if (modeSel) { const modes = Array.isArray(meta.modes) ? meta.modes : [], frag = document.createDocumentFragment(); modes.forEach((m) => { const o = document.createElement("option"); o.value = m.value; o.textContent = m.label; frag.appendChild(o); }); modeSel.replaceChildren(frag); modeSel.hidden = modes.length === 0; }
-    if ($("saveCurrentDestBtn")) $("saveCurrentDestBtn").hidden = isDiscover; if ($("discoverFilterInput")) $("discoverFilterInput").hidden = !isDiscover;
+    if ($("saveCurrentDestBtn")) $("saveCurrentDestBtn").hidden = isDiscover || meta.allowSavedDest === false; if ($("discoverFilterInput")) $("discoverFilterInput").hidden = !isDiscover;
     if (targetEl) {
       targetEl.hidden = isDiscover;
       if (isDiscover) { targetEl.required = false; syncValidity(targetEl, ""); }
@@ -208,7 +196,7 @@
         targetEl.required = !meta.optional && !(meta.mac && $("wakeMacInput") && $("wakeMacInput").value.trim()); if (!targetEl.required) syncValidity(targetEl, "");
       }
     }
-    const extraFlags = [["portsWrap", Boolean(meta && meta["ports"])], ["traceMaxHopsWrap", Boolean(meta && meta["trace"])], ["wakeMacWrap", Boolean(meta && meta["mac"])], ["ipCalcOptsWrap", Boolean(meta && meta["ipCalc"])], ["lanOptsWrap", Boolean(meta && meta["lan"])], ["httpCompareWrap", Boolean(meta && meta["httpCompare"])]];
+    const extraFlags = [["portsWrap", Boolean(meta && meta["ports"])], ["traceMaxHopsWrap", Boolean(meta && meta["trace"])], ["wakeMacWrap", Boolean(meta && meta["mac"])], ["ipCalcOptsWrap", Boolean(meta && meta["ipCalc"])], ["lanOptsWrap", Boolean(meta && meta["lan"])], ["httpCompareWrap", Boolean(meta && meta["httpCompare"])], ["geoPingOptsWrap", Boolean(meta && meta.geo)], ["iperfOptsWrap", Boolean(meta && meta.iperf)], ["wanSpeedOptsWrap", Boolean(meta && meta.wan)]];
     extraFlags.forEach(([id, show]) => { if ($(id)) $(id).hidden = !show; });
     if ($("cmdExtraRow")) $("cmdExtraRow").hidden = !extraFlags.some(([, show]) => show);
     if ($("customPortsWrap")) $("customPortsWrap").hidden = !meta.ports || (($("portsPresetSelect") && $("portsPresetSelect").value !== "custom") && (!modeSel || modeSel.value !== "custom"));
@@ -249,22 +237,35 @@
     return state.activeTool;
   }
 
+  function parseTlsTarget(raw) {
+    const auth = String(raw || "").trim().replace(/^https?:\/\//i, "").split(/[/?#]/)[0], hp = auth.includes("@") ? auth.slice(auth.lastIndexOf("@") + 1) : auth;
+    const m = hp.match(/^\[([^\]]+)\](?::(\d+))?$/) || ((hp.match(/:/g) || []).length === 1 ? hp.match(/^([^:]+):(\d+)$/) : null), p = m ? parseInt(m[2] || "", 10) : 0;
+    return { domain: m ? m[1] : hp, port: p > 0 && p <= 65535 ? p : 443 };
+  }
   function buildToolRequest(toolId) {
-    const mode = $("cmdModeSelect") ? $("cmdModeSelect").value : "", t = isDiscoverTool(toolId) ? "" : normalizeTarget($("targetInput") ? $("targetInput").value : ""), isMac = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i;
-    const hops = Math.min(30, Math.max(1, parseInt(($("cmdMaxHopsInput") && $("cmdMaxHopsInput").value) || "30", 10) || 30));
+    const mode = $("cmdModeSelect") ? $("cmdModeSelect").value : "", t = isDiscoverTool(toolId) ? "" : normalizeTarget($("targetInput") ? $("targetInput").value : ""), isMac = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i, hops = clampInt($("cmdMaxHopsInput") && $("cmdMaxHopsInput").value, 1, 30, 30);
     const lanCidr = t || deriveLanCidr(), baseCidr = lanCidr ? { cidr: lanCidr } : {}, mac = ($("wakeMacInput") ? $("wakeMacInput").value : "").trim() || (isMac.test(t) ? t : "");
     const preset = $("portsPresetSelect") ? $("portsPresetSelect").value : "", ports = (preset === "custom" || mode === "custom") ? $("customPortsInput").value.trim() : (preset || mode || "common");
     const cmp = normalizeCompare($("httpCompareInput") ? $("httpCompareInput").value : ""), sup = ($("ipSupernetInput") ? $("ipSupernetInput").value : "").split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
     const superCidrs = sup.length ? sup : (mode === "supernet" && t ? t.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean) : []);
-    const ipArgs = {}; if (t && mode !== "supernet") ipArgs.cidr = t;
-    const sp = parseInt(($("ipSplitPrefixInput") && $("ipSplitPrefixInput").value) || "", 10); if (sp > 0) ipArgs.split_prefix = sp;
-    const sc = parseInt(($("ipSubnetsCountInput") && $("ipSubnetsCountInput").value) || "", 10); if (sc > 0) ipArgs.subnets_count = sc;
-    if (superCidrs.length) ipArgs.supernet_cidrs = superCidrs;
+    const ipArgs = {}; if (t && mode !== "supernet") ipArgs.cidr = t; if (superCidrs.length) ipArgs.supernet_cidrs = superCidrs;
+    const sp = parseInt(($("ipSplitPrefixInput") && $("ipSplitPrefixInput").value) || "", 10), sc = parseInt(($("ipSubnetsCountInput") && $("ipSubnetsCountInput").value) || "", 10);
+    if (sp > 0) ipArgs.split_prefix = sp; if (sc > 0) ipArgs.subnets_count = sc;
+    const geoLocs = (($("geoLocationInput") && $("geoLocationInput").value.trim()) || "").split(/\s*[,+]\s*/).filter(Boolean), rawRegion = ($("geoRegionSelect") && $("geoRegionSelect").value) || "world";
+    const geoArgs = { target: t, type: mode || "ping", region: rawRegion === "custom" ? (geoLocs.length ? "" : "world") : rawRegion, limit: clampInt($("geoLimitInput") && $("geoLimitInput").value, 1, 16, 6) };
+    if (geoLocs.length) geoArgs.locations = geoLocs;
+    const ipfProto = mode.startsWith("udp") ? "udp" : "tcp", ipfArgs = { target: t, protocol: ipfProto, reverse: mode.endsWith("_down"), port: clampInt($("iperfPortInput") && $("iperfPortInput").value, 1, 65535, 5201), duration_seconds: clampInt($("iperfDurationInput") && $("iperfDurationInput").value, 1, 15, 5), parallel: clampInt($("iperfParallelInput") && $("iperfParallelInput").value, 1, 8, 1) };
+    if (ipfProto === "udp") ipfArgs.bandwidth_mbps = clampInt($("iperfBandwidthInput") && $("iperfBandwidthInput").value, 1, 1000, 10);
+    const wanArgs = { duration_seconds: mode === "quick" ? 4 : mode === "deep" ? 10 : clampInt($("wanDurationInput") && $("wanDurationInput").value, 2, 12, 4), parallel: clampInt($("wanParallelInput") && $("wanParallelInput").value, 1, 6, 3) };
+    if (t) wanArgs.target = t; if ($("wanProbeUrlInput") && $("wanProbeUrlInput").value.trim()) wanArgs.probe_url = $("wanProbeUrlInput").value.trim();
     const map = {
       traceroute: { tool: "traceroute", target: t, args: { target: t, protocol: mode || "auto", max_hops: hops } },
       "path-autopsy": { tool: "recipe_path_autopsy", target: t, args: { target: t, max_hops: hops } },
       ping: mode === "tcp" ? { tool: "tcp_port_scan", target: t, args: { target: t, ports: "80,443" } } : mode === "http" ? { tool: "http_ping", target: t, args: { url: /^https?:\/\//i.test(t) ? t : "https://" + t } } : { tool: "ping", target: t, args: { target: t } },
       "multi-ping": { tool: "recipe_diff_ping", target: t, args: { target: t } },
+      "geo-ping": { tool: "geo_ping", target: t, args: geoArgs },
+      iperf3: { tool: "iperf3_probe", target: t, args: ipfArgs },
+      "wan-speed": { tool: "wan_speed_test", target: t, args: wanArgs },
       dns: { tool: mode === "AUTO_REMOTE" ? "remote_dns_query" : "local_dns_query", target: t, args: { domain: t, record_type: mode === "AUTO_REMOTE" ? "AUTO" : (mode || "AUTO") } },
       "local-network": mode === "arp_passive" || mode === "arp_active" ? { tool: "arp_neighbor_sweep", target: lanCidr, args: Object.assign({ active_probe: mode === "arp_active", resolve_ptr: true }, baseCidr) } : { tool: "recipe_lan_radar", target: lanCidr, args: Object.assign({ active_arp: true, resolve_ptr: true, discover_services: true, tcp_probe: Boolean(lanCidr), netbios: true }, baseCidr) },
       "subnet-scan": { tool: "recipe_lan_radar", target: t, args: { cidr: t, active_arp: mode === "tcp_fused", resolve_ptr: true, discover_services: true, tcp_probe: true, netbios: true } },
@@ -272,7 +273,7 @@
       upnp: { tool: "mdns_ssdp_discover", target: "", args: { protocol: mode || "ssdp" } },
       bonjour: { tool: "mdns_ssdp_discover", target: "", args: { protocol: mode || "mdns" } },
       "split-dns": { tool: mode === "audit" ? "split_dns_audit" : "recipe_diff_dns", target: t, args: { domain: t } },
-      "http-tls": mode === "tls_only" ? { tool: "tls_certificate_check", target: t, args: { domain: t.replace(/^https?:\/\//i, "").split("/")[0] } } : mode === "http_only" ? { tool: "http_ping", target: t, args: { url: t } } : { tool: "recipe_diff_http", target: t, args: Object.assign({ url: t }, cmp.length ? { compare_urls: cmp } : {}) },
+      "http-tls": mode === "tls_only" ? { tool: "tls_certificate_check", target: t, args: parseTlsTarget(t) } : mode === "http_only" ? { tool: "http_ping", target: t, args: { url: t } } : { tool: "recipe_diff_http", target: t, args: Object.assign({ url: t }, cmp.length ? { compare_urls: cmp } : {}) },
       whois: { tool: "whois_query", target: t, args: { domain: t } },
       wol: mode === "wol_only" ? { tool: "wol_wake", target: mac || t, args: { mac: mac || t } } : { tool: "recipe_wake_verify", target: (!isMac.test(t) ? t : "") || mac, args: Object.assign({ mac }, t && !isMac.test(t) ? { target: t } : {}) },
       "ip-calc": { tool: "ip_subnet_calc", target: mode === "supernet" ? "" : (t || sup.join(", ")), args: ipArgs }
@@ -333,7 +334,7 @@
     const tsMap = snap.cron.timeseries_by_range || {}, ts = Array.isArray(tsMap[range]) ? tsMap[range] : (snap.cron.timeseries || []);
     const refMs = Date.parse(snap.generated_at || "2026-11-26T23:00:00Z"), maxAge = (range === "24h" ? 1 : range === "7d" ? 7 : 30) * 86400000;
     const jobs = (snap.cron.jobs || []).filter((j) => { const t = Date.parse(j.created_at || ""); return !Number.isFinite(t) || !Number.isFinite(refMs) || (refMs - t) <= maxAge; });
-    renderHistory({ warmup: snap.cron.warmup, strip: snap.cron.strip, watchlist: snap.cron.watchlist, timeseries: ts, summary: snap.summary }, jobs);
+    renderHistory({ warmup: snap.cron.warmup, strip: snap.cron.strip, watchlist: snap.cron.watchlist, incident_log: snap.cron.incident_log, recent_incidents: snap.cron.recent_incidents, timeseries: ts, summary: snap.summary }, jobs);
   }
   async function loadLiveWorkspace() {
     const wsSeq = ++state.wsReqSeq;
@@ -457,11 +458,7 @@
     if (!state.userSelectedRange) { state.historyRange = (snap && snap.cron && snap.cron.warmup) ? "24h" : ((snap && snap.cron && snap.cron.range) || "30d"); syncHistoryRangeUI(state.historyRange); }
     applyDemoRange(state.historyRange); selectTool(initialToolFromHash());
   }
-  function scrubUrlPassphrase() {
-    const urlParams = new URLSearchParams(globalScope.location.search), urlPassphrase = urlParams.has("passphrase") ? (urlParams.get("passphrase") || "").trim() : "";
-    if (urlParams.has("passphrase")) { urlParams.delete("passphrase"); const qs = urlParams.toString(), nextUrl = globalScope.location.pathname + (qs ? "?" + qs : "") + (globalScope.location.hash || ""); if (globalScope.history && typeof globalScope.history.replaceState === "function") { try { globalScope.history.replaceState(null, "", nextUrl); } catch (_) {} } }
-    return { urlParams, urlPassphrase };
-  }
+  function scrubUrlPassphrase() { const u = new URLSearchParams(globalScope.location.search), p = u.has("passphrase") ? (u.get("passphrase") || "").trim() : ""; if (u.has("passphrase")) { u.delete("passphrase"); const qs = u.toString(), nxt = globalScope.location.pathname + (qs ? "?" + qs : "") + (globalScope.location.hash || ""); if (globalScope.history && typeof globalScope.history.replaceState === "function") { try { globalScope.history.replaceState(null, "", nxt); } catch (_) {} } } return { urlParams: u, urlPassphrase: p }; }
   async function init() {
     const { urlParams, urlPassphrase } = scrubUrlPassphrase();
     applyTheme(document.documentElement.dataset.theme || storeVal(globalScope.localStorage, THEME_KEY) || "white"); applyDensity(storeVal(globalScope.localStorage, DENSITY_KEY) || document.documentElement.dataset.density || "d2");
@@ -477,7 +474,7 @@
     });
     if (destsApi()) destsApi().init({
       apiFetch, announce, getCheckLabel, renderTableRows, wireRequired, syncValidity, bindDialogDismiss, runDemoTool: buildDemoOutcome,
-      getCheckCatalog: () => Object.keys(BACKEND_LABELS).map((id) => ({ id, label: BACKEND_LABELS[id], groupLabel: "Checks", allowSavedDest: id !== "render_run_digest" })),
+      getCheckCatalog: () => Object.keys(BACKEND_LABELS).map((id) => ({ id, label: BACKEND_LABELS[id], groupLabel: "Checks", allowSavedDest: id !== "render_run_digest" && id !== "iperf3_probe" && id !== "wan_speed_test" })),
       onBeforeRun: (tool, target, isAsync) => { if (state.runningRuns.size) { abortAllRunning(); syncActiveRunUI(); } const runSeq = ++state.liveJobSeq; if (resultsApi()) resultsApi().beginRunFocus(tool, target, isAsync); return runSeq; },
       onRunCancelled: (runSeq, surface) => { if (surface !== "drawer" && (runSeq == null || runSeq === state.liveJobSeq)) state.liveJobSeq += 1; },
       onFocusSection: (sec) => { if (resultsApi()) resultsApi().focusTargetSection(sec); }, onLiveWorkspaceRefresh: () => { if (state.mode === "live") loadLiveWorkspace(); },

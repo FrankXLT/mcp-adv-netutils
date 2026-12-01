@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -272,4 +273,132 @@ func TestHandleHTTPPing_MCPWrapper(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, toolRes)
 	assert.False(t, toolRes.IsError)
+}
+
+func TestExecute_AssertionsStatusAndBody(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/created":
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"status":"created","version":"2.4.1"}`))
+		default:
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"status":"ok","version":"1.2.3"}`))
+		}
+	}))
+	defer srv.Close()
+
+	tests := []struct {
+		name       string
+		path       string
+		assertions *http_ping.HTTPAssertions
+		wantPass   bool
+		wantErrSub string
+	}{
+		{name: "single status pass", path: "/", assertions: &http_ping.HTTPAssertions{ExpectedStatus: "200"}, wantPass: true},
+		{name: "range status pass", path: "/created", assertions: &http_ping.HTTPAssertions{ExpectedStatus: "200-299"}, wantPass: true},
+		{name: "comma status pass", path: "/created", assertions: &http_ping.HTTPAssertions{ExpectedStatus: "200,201"}, wantPass: true},
+		{name: "comma status fail", path: "/created", assertions: &http_ping.HTTPAssertions{ExpectedStatus: "200,204"}, wantPass: false, wantErrSub: "status 201 did not match 200,204"},
+		{name: "body substring pass", path: "/", assertions: &http_ping.HTTPAssertions{BodyContains: `"status":"ok"`}, wantPass: true},
+		{name: "body substring fail", path: "/", assertions: &http_ping.HTTPAssertions{BodyContains: "missing-token"}, wantPass: false, wantErrSub: `missing "missing-token"`},
+		{name: "body regex pass", path: "/", assertions: &http_ping.HTTPAssertions{BodyRegex: `version":"[0-9]+\.[0-9]+\.[0-9]+"`}, wantPass: true},
+		{name: "body regex fail", path: "/", assertions: &http_ping.HTTPAssertions{BodyRegex: `^nope$`}, wantPass: false, wantErrSub: "did not match"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			res, err := http_ping.Execute(context.Background(), http_ping.HTTPPingParams{
+				URL: srv.URL + tc.path, Assertions: tc.assertions,
+			}, nil)
+			require.NoError(t, err)
+			require.Len(t, res.Results, 1)
+			require.NotNil(t, res.AssertionPassed)
+			assert.Equal(t, tc.wantPass, *res.AssertionPassed)
+			assert.Equal(t, tc.wantPass, res.Results[0].Success)
+			if tc.wantPass {
+				assert.Equal(t, 1, res.SuccessCount)
+				assert.Empty(t, res.Results[0].Error)
+			} else {
+				assert.Equal(t, 1, res.FailureCount)
+				assert.Contains(t, res.Results[0].Error, tc.wantErrSub)
+				assert.Contains(t, res.FailureReason, tc.wantErrSub)
+			}
+		})
+	}
+}
+
+func TestExecute_AssertionValidationRejections(t *testing.T) {
+	t.Parallel()
+
+	invalidCases := []struct {
+		name       string
+		assertions *http_ping.HTTPAssertions
+		errSub     string
+	}{
+		{name: "oversized regex", assertions: &http_ping.HTTPAssertions{BodyRegex: strings.Repeat("a", 257)}, errSub: "exceeds maximum length"},
+		{name: "invalid regex syntax", assertions: &http_ping.HTTPAssertions{BodyRegex: "[unclosed"}, errSub: "invalid body_regex"},
+		{name: "inverted status range", assertions: &http_ping.HTTPAssertions{ExpectedStatus: "299-200"}, errSub: "start > end"},
+		{name: "out of range status", assertions: &http_ping.HTTPAssertions{ExpectedStatus: "999"}, errSub: "between 100 and 599"},
+		{name: "negative min tls days", assertions: &http_ping.HTTPAssertions{MinTLSDays: -1}, errSub: "min_tls_days must be >= 0"},
+	}
+
+	for _, tc := range invalidCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			res, err := http_ping.Execute(context.Background(), http_ping.HTTPPingParams{
+				URL: "https://example.com", Assertions: tc.assertions,
+			}, nil)
+			require.Error(t, err)
+			assert.Nil(t, res)
+			assert.Contains(t, err.Error(), tc.errSub)
+		})
+	}
+}
+
+func TestExecute_AssertionsTLSMinDays(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("tls-ok"))
+	}))
+	defer srv.Close()
+
+	certPool := x509.NewCertPool()
+	certPool.AddCert(srv.Certificate())
+	guard, err := security.NewTargetGuard(nil, nil)
+	require.NoError(t, err)
+	cfg := &http_ping.Config{
+		Timeout: 10 * time.Second, Count: 1, Guard: guard,
+		TLSConfig: &tls.Config{RootCAs: certPool, MinVersion: tls.VersionTLS12},
+	}
+
+	daysRemaining := int(time.Until(srv.Certificate().NotAfter).Hours() / 24)
+
+	passRes, err := http_ping.Execute(context.Background(), http_ping.HTTPPingParams{
+		URL: srv.URL, Assertions: &http_ping.HTTPAssertions{ExpectedStatus: "200", MinTLSDays: 1, BodyContains: "tls-ok"},
+	}, cfg)
+	require.NoError(t, err)
+	require.NotNil(t, passRes.TLSExpiryDays)
+	require.NotNil(t, passRes.AssertionPassed)
+	assert.True(t, *passRes.AssertionPassed)
+	assert.Equal(t, 1, passRes.SuccessCount)
+	assert.GreaterOrEqual(t, *passRes.TLSExpiryDays, 1)
+
+	failRes, err := http_ping.Execute(context.Background(), http_ping.HTTPPingParams{
+		URL: srv.URL, Assertions: &http_ping.HTTPAssertions{MinTLSDays: daysRemaining + 30},
+	}, cfg)
+	require.NoError(t, err)
+	require.NotNil(t, failRes.AssertionPassed)
+	assert.False(t, *failRes.AssertionPassed)
+	assert.Equal(t, 1, failRes.FailureCount)
+	assert.False(t, failRes.Results[0].Success)
+	assert.Contains(t, failRes.Results[0].Error, "TLS certificate expires in")
+
+	noAssertRes, err := http_ping.Execute(context.Background(), http_ping.HTTPPingParams{URL: srv.URL}, cfg)
+	require.NoError(t, err)
+	assert.NotNil(t, noAssertRes.TLSExpiryDays)
+	assert.Nil(t, noAssertRes.Assertions)
 }

@@ -357,6 +357,74 @@
     };
   }
 
+  const fmtMbps = (v) => {
+    const n = posNum(v);
+    return n > 0 ? (n >= 100 ? Math.round(n) : n >= 10 ? n.toFixed(1) : n.toFixed(2)) + " Mbps" : "—";
+  };
+
+  function overviewGeoPing(run, d) {
+    const probes = Array.isArray(d.probes) ? d.probes : [];
+    const total = d.probe_count != null ? Number(d.probe_count) : probes.length;
+    const reach = d.reachable_count != null
+      ? Number(d.reachable_count)
+      : probes.filter((p) => p && !/^(?:fail|failed|unreachable|error)$/i.test(String(p.status || ""))).length;
+    const avg = posNum(d.avg_rtt_ms), minR = posNum(d.min_rtt_ms), maxR = posNum(d.max_rtt_ms);
+    const rttTxt = (avg > 0 || minR > 0 || maxR > 0) ? [fmtMs(avg), fmtMs(minR), fmtMs(maxR)].join(" / ") : "—";
+    const meas = String(d.type || "ping").toUpperCase(), region = d.region || "Global", tgt = run.target || d.target || "—";
+    return {
+      overview: kvClean([
+        ["Target", tgt], ["Measurement", meas], ["Region Filter", region],
+        ["Reachable Probes", total > 0 ? reach + " / " + total : String(reach)],
+        ["Avg / Min / Max RTT", rttTxt], ["Measurement ID", d.measurement_id || "—"]
+      ]),
+      details: kvClean([
+        ["Authenticated", d.authenticated ? "Yes (Token)" : "Anonymous"],
+        ["Duration", fmtMs(d.duration_ms || run.duration_ms)],
+        Array.isArray(d.notes) && d.notes.length ? ["Notes", d.notes.join("; ")] : null
+      ]),
+      narrative: "Globalping " + meas + " to " + tgt + " (" + region + "): " + reach + (total > 0 ? " of " + total : "") + " probe(s) reachable" + (avg > 0 ? ", avg " + fmtMs(avg) : "") + "."
+    };
+  }
+
+  function overviewIPerf3(run, d) {
+    const proto = String(d.protocol || "TCP").toUpperCase(), dir = String(d.direction || (d.reverse ? "download" : "upload"));
+    const rate = posNum(d.throughput_mbps || d.received_mbps || d.sent_mbps), tgt = (run.target || d.target || "—") + (d.port ? ":" + d.port : "");
+    return {
+      overview: kvClean([
+        ["Target", tgt], ["Status", d.status || run.status || "OK"],
+        ["Protocol / Direction", proto + " · " + dir + (d.parallel > 1 ? " (" + d.parallel + " streams)" : "")],
+        ["Throughput", fmtMbps(rate)],
+        proto === "UDP" ? ["Jitter / Loss", fmtMs(d.jitter_ms) + " · " + Number(d.loss_pct || 0).toFixed(2) + "%"] : ["Retransmits", String(d.retransmits ?? 0)]
+      ]),
+      details: kvClean([
+        ["Resolved IP", d.resolved_ip || "—"], ["Sent / Received", fmtMbps(d.sent_mbps) + " / " + fmtMbps(d.received_mbps)],
+        d.server_version ? ["Server Version", d.server_version] : null,
+        ["Intervals", String(Array.isArray(d.intervals) ? d.intervals.length : 0)], ["Duration", fmtMs(d.duration_ms || run.duration_ms)]
+      ]),
+      narrative: "iPerf3 " + proto + " " + dir + " test against " + tgt + " sustained " + fmtMbps(rate) + "."
+    };
+  }
+
+  function overviewWanSpeed(run, d) {
+    const grade = d.bufferbloat_grade || "—", idleMed = posNum(d.unloaded_rtt && (d.unloaded_rtt.median_ms ?? d.unloaded_rtt.avg_ms));
+    const dlMed = posNum(d.download_loaded_rtt && (d.download_loaded_rtt.median_ms ?? d.download_loaded_rtt.avg_ms));
+    const ulMed = posNum(d.upload_loaded_rtt && (d.upload_loaded_rtt.median_ms ?? d.upload_loaded_rtt.avg_ms));
+    return {
+      overview: kvClean([
+        ["Target", run.target || d.target || "—"], ["Bufferbloat Grade", grade],
+        ["Download / Upload", fmtMbps(d.download_mbps) + " / " + fmtMbps(d.upload_mbps)],
+        ["Idle RTT (Median)", fmtMs(idleMed)],
+        ["DL / UL Loaded RTT", fmtMs(dlMed) + " / " + fmtMs(ulMed)]
+      ]),
+      details: kvClean([
+        ["Download Bloat", d.download_bloat_ms != null ? "+" + fmtMs(d.download_bloat_ms) : "—"],
+        ["Upload Bloat", d.upload_bloat_ms != null ? "+" + fmtMs(d.upload_bloat_ms) : "—"],
+        ["Samples", String(Array.isArray(d.samples) ? d.samples.length : 0)], ["Duration", fmtMs(d.duration_ms || run.duration_ms)]
+      ]),
+      narrative: "WAN sweep measured " + fmtMbps(d.download_mbps) + " down / " + fmtMbps(d.upload_mbps) + " up with Bufferbloat Grade " + grade + "."
+    };
+  }
+
   function overviewFallback(run, d) {
     const scalars = Object.keys(d).filter((k) => {
       const v = d[k];
@@ -374,14 +442,16 @@
     local_dns_query: overviewDns, remote_dns_query: overviewDns, recipe_diff_dns: overviewDns, split_dns_audit: overviewDns,
     tcp_port_scan: overviewPortsAndLan, subnet_scan: overviewPortsAndLan, arp_neighbor_sweep: overviewPortsAndLan, recipe_lan_radar: overviewPortsAndLan,
     mdns_ssdp_discover: overviewHttpAndPing, http_ping: overviewHttpAndPing, recipe_diff_http: overviewHttpAndPing,
-    tls_certificate_check: overviewHttpAndPing, recipe_diff_ping: overviewHttpAndPing, ping: overviewHttpAndPing
+    tls_certificate_check: overviewHttpAndPing, recipe_diff_ping: overviewHttpAndPing, ping: overviewHttpAndPing,
+    geo_ping: overviewGeoPing, iperf3_probe: overviewIPerf3, wan_speed_test: overviewWanSpeed
   };
   const TOOL_TITLES = {
     traceroute: "Traceroute Path", mtr_path_quality: "Path Autopsy", recipe_path_autopsy: "Path Autopsy",
     local_dns_query: "DNS Lookup", remote_dns_query: "Remote DNS Lookup", recipe_diff_dns: "Split DNS Check", split_dns_audit: "Split DNS Audit",
     tcp_port_scan: "Port Scanner", subnet_scan: "Subnet Scanner", arp_neighbor_sweep: "ARP Sweep", recipe_lan_radar: "LAN Discovery",
     mdns_ssdp_discover: "Service Discovery", http_ping: "Website & TLS", recipe_diff_http: "Website & TLS",
-    tls_certificate_check: "TLS Certificate", recipe_diff_ping: "Multi-Point Ping", ping: "Ping Overview"
+    tls_certificate_check: "TLS Certificate", recipe_diff_ping: "Multi-Point Ping", ping: "Ping Overview",
+    geo_ping: "Geo-Ping", iperf3_probe: "iPerf3 Probe", wan_speed_test: "WAN Speed & Bufferbloat"
   };
 
   function buildDefaultOverviewSpec(run) {
@@ -389,7 +459,7 @@
     const title = TOOL_TITLES[r.tool] || String(r.tool || "check").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     const built = (BUILDERS[r.tool] || overviewFallback)(r, d);
     const subParts = [r.target || d.target, r.status || "OK", fmtMs(r.duration_ms)].filter((x) => x && x !== "—");
-    const narrative = String(r.summary || "").replace(/^\[[A-Z]+\]\s*/i, "").trim();
+    const narrative = String(r.summary || built.narrative || "").replace(/^\[[A-Z]+\]\s*/i, "").trim();
     return { isOverview: true, title, subtitle: subParts.join(" · "), narrative, overview: built.overview, details: built.details, raw: r.data !== undefined ? r.data : r };
   }
 

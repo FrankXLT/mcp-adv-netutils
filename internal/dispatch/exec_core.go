@@ -57,18 +57,22 @@ func (d *Dispatcher) runCoreTool(ctx context.Context, tool string, r *argReader,
 		return wrapExec(tool, err, func() *toolExec { return buildPingExec(res, msSince(started)) })
 	case "tls_certificate_check":
 		p := tls.TLSCheckParams{Domain: r.str("domain", "target"), Port: r.i("port"), IncludeChain: r.optB("include_chain"), CheckExpiry: r.optB("check_expiry"), ServerName: r.str("server_name")}
+		minDays := r.i("min_tls_days")
 		if r.err != nil {
 			return nil, r.err
 		}
+		if minDays < 0 {
+			return nil, fmt.Errorf("%w: min_tls_days must be >= 0", ErrInvalidArgs)
+		}
 		res, err := tls.Execute(ctx, p, d.tlsCfg)
-		return wrapExec(tool, err, func() *toolExec { return buildTLSExec(res, msSince(started)) })
+		return wrapExec(tool, err, func() *toolExec { return applyTLSMinDays(buildTLSExec(res, msSince(started)), res, minDays) })
 	case "http_ping":
-		p := http_ping.HTTPPingParams{URL: r.str("url", "target"), Method: r.str("method"), Count: r.optI("count")}
+		p := http_ping.HTTPPingParams{URL: r.str("url", "target"), Method: r.str("method"), Count: r.optI("count"), Assertions: parseHTTPAssertions(r)}
 		if r.err != nil {
 			return nil, r.err
 		}
 		res, err := http_ping.Execute(ctx, p, d.httpCfg)
-		return wrapExec(tool, err, func() *toolExec { return buildHTTPPingExec(res, msSince(started)) })
+		return wrapExec(tool, err, func() *toolExec { return applyHTTPAssertionStatus(buildHTTPPingExec(res, msSince(started)), res) })
 	case "mac_vendor_lookup":
 		res, err := mac_lookup.Execute(r.str("mac", "target"))
 		if err != nil {
@@ -460,4 +464,20 @@ func (r *argReader) setErr(err error) {
 	if r.err == nil {
 		r.err = err
 	}
+}
+
+func applyTLSMinDays(exec *toolExec, res *tls.CheckResult, minDays int) *toolExec {
+	if exec == nil || res == nil || minDays <= 0 || len(res.PeerCertificates) == 0 || res.PeerCertificates[0].ExpiresInDays >= minDays {
+		return exec
+	}
+	note := fmt.Sprintf("certificate expires in %d days (< min_tls_days %d)", res.PeerCertificates[0].ExpiresInDays, minDays)
+	exec.Status, exec.Summary = statusFAIL, fmt.Sprintf("%s; %s", exec.Summary, note)
+	if exec.Card != nil {
+		exec.Card.Status, exec.Card.Summary = statusFAIL, exec.Summary
+		exec.Card.Notes = append(exec.Card.Notes, note)
+		if len(exec.Card.Rows) > 0 {
+			exec.Card.Rows[0].Status = statusFAIL
+		}
+	}
+	return exec
 }

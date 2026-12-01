@@ -411,40 +411,24 @@
   };
 
   function buildToolView(run, deps) {
-    const r = run || {}, builder = TOOL_BUILDERS[r.tool], out = builder ? builder(r, deps) : buildFallbackView(r);
+    const r = run || {}, w2 = globalScope.NetUtilsWave2Views || globalScope.NetutilsWave2Views;
+    if (w2 && typeof w2.canRenderWave2 === "function" && w2.canRenderWave2(r.tool)) { const w2Out = w2.buildWave2ToolView(r, deps); if (w2Out) return view(w2Out.summaryFacts, w2Out.table, w2Out.chart); }
+    const builder = TOOL_BUILDERS[r.tool], out = builder ? builder(r, deps) : buildFallbackView(r);
     return view(out && out.summaryFacts, out && out.table, out && out.chart);
   }
-
-  function buildOutcomeSummaryRows(run, deps) {
-    const tv = buildToolView(run, deps);
-    if (tv.summaryFacts && tv.summaryFacts.length) return tv.summaryFacts;
-    const d = (run && run.data && typeof run.data === "object") ? run.data : {};
-    return Object.keys(d).slice(0, 8).map((k) => [humanizeKey(k), formatValueHuman(d[k])]);
-  }
-
+  function buildOutcomeSummaryRows(run, deps) { const tv = buildToolView(run, deps); if (tv.summaryFacts && tv.summaryFacts.length) return tv.summaryFacts; const d = (run && run.data && typeof run.data === "object") ? run.data : {}; return Object.keys(d).slice(0, 8).map((k) => [humanizeKey(k), formatValueHuman(d[k])]); }
   function renderRunFacts(dlEl, facts) {
     if (!dlEl) return;
     if (!Array.isArray(facts) || !facts.length) { dlEl.replaceChildren(); dlEl.hidden = true; return; }
     const frag = document.createDocumentFragment();
-    facts.forEach(([k, v]) => {
-      const box = document.createElement("div"); box.className = "fact-item";
-      const dt = document.createElement("dt"); dt.textContent = String(k || "");
-      const dd = document.createElement("dd");
-      if (v && typeof v === "object" && "pill" in v) {
-        const sp = document.createElement("span"); sp.className = "va-pill"; sp.textContent = String(v.pill);
-        sp.setAttribute("data-variant", "status"); sp.setAttribute("data-state", v.state || "nominal"); dd.appendChild(sp);
-      } else dd.textContent = String(v ?? "—");
-      box.append(dt, dd); frag.appendChild(box);
-    });
+    facts.forEach(([k, v]) => { const box = document.createElement("div"); box.className = "fact-item"; const dt = document.createElement("dt"); dt.textContent = String(k || ""); const dd = document.createElement("dd"); if (v && typeof v === "object" && "pill" in v) { const sp = document.createElement("span"); sp.className = "va-pill"; sp.textContent = String(v.pill); sp.setAttribute("data-variant", "status"); sp.setAttribute("data-state", v.state || "nominal"); dd.appendChild(sp); } else dd.textContent = String(v ?? "—"); box.append(dt, dd); frag.appendChild(box); });
     dlEl.replaceChildren(frag); dlEl.hidden = false;
   }
 
   function renderToolBreakdown(hostEl, run, deps) {
     if (!hostEl) return;
     const tv = buildToolView(run, deps); hostEl.replaceChildren();
-    if (tv.chart && globalScope.NetUtilsCharts && typeof globalScope.NetUtilsCharts.renderHorizontalBars === "function") {
-      const ch = document.createElement("div"); ch.className = "echart-host echart-host-sm"; hostEl.appendChild(ch); globalScope.NetUtilsCharts.renderHorizontalBars(ch, tv.chart);
-    }
+    if (tv.chart && globalScope.NetUtilsCharts && typeof globalScope.NetUtilsCharts.renderHorizontalBars === "function") { const ch = document.createElement("div"); ch.className = "echart-host echart-host-sm"; hostEl.appendChild(ch); globalScope.NetUtilsCharts.renderHorizontalBars(ch, tv.chart); }
     if (tv.summaryFacts && tv.summaryFacts.length) { const dl = document.createElement("dl"); dl.className = "facts-grid"; renderRunFacts(dl, tv.summaryFacts); hostEl.appendChild(dl); }
   }
 
@@ -463,9 +447,11 @@
     return { sent: sent ?? "—", recv: recv ?? "—", loss: loss + "%", minMs: d.min_rtt_ms > 0 ? Number(d.min_rtt_ms) : (mins.length ? Math.min(...mins) : undefined), avgMs: d.avg_rtt_ms > 0 ? Number(d.avg_rtt_ms) : (avgs.length ? avgs.reduce((a, b) => a + b, 0) / avgs.length : undefined), maxMs: d.max_rtt_ms > 0 ? Number(d.max_rtt_ms) : (maxs.length ? Math.max(...maxs) : undefined) };
   }
 
-  function computeTelemetryFooter(toolId, outcome, infoData, watcherSummary) {
-    const r = outcome || {}, d = r.data || {}, dur = Number(r.elapsed_ms) > 0 ? Number(r.elapsed_ms) : Number(r.duration_ms || 0);
+  function computeTelemetryFooter(toolId, outcome, infoData, watcherSummary, durOverride) {
+    const r = outcome || {}, d = r.data || {}, dur = durOverride != null ? Number(durOverride) : (Number(r.elapsed_ms) > 0 ? Number(r.elapsed_ms) : Number(r.duration_ms || 0));
     const t = toolId || r.tool || "info", m = (label, value) => ({ label, value: String(value ?? "—") });
+    const w2 = globalScope.NetUtilsWave2Views || globalScope.NetutilsWave2Views;
+    if (w2 && typeof w2.computeWave2TelemetryFooter === "function") { const w2f = w2.computeWave2TelemetryFooter(t, r, dur); if (w2f) return w2f; }
     if (t === "info" || r.tool === "network_info") {
       const inf = (infoData && infoData.data) || infoData || d || {}, gw = inf.default_gateway || {}, wan = inf.wan || {}, s24 = inf.subnet_24 || {};
       return { metrics: [m("HOST", (inf.host && inf.host.hostname) || "localhost"), m("GATEWAY", gw.ip ? (gw.ip + (gw.rtt_ms > 0 ? " (" + formatDuration(gw.rtt_ms) + ")" : "")) : "none"), m("ACTIVE /24", s24.active_count ?? 0), m("WAN", wan.skipped ? "skipped" : (wan.public_ip || "—"))], meta: s24.cidr || "" };

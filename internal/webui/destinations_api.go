@@ -13,6 +13,11 @@ import (
 	"github.com/FrankXLT/mcp-adv-netutils/internal/store"
 )
 
+type destinationPayload struct {
+	dispatch.DestinationParams
+	Assertions *store.MonitorAssertions `json:"assertions,omitempty"`
+}
+
 type pinnedScanResult struct {
 	Destination store.SavedDestination `json:"destination"`
 	Outcome     *dispatch.Outcome      `json:"outcome,omitempty"`
@@ -82,8 +87,8 @@ func (h *studioHandler) saveDestinationFromRequest(w http.ResponseWriter, r *htt
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "request body must not be empty"})
 		return
 	}
-	var params dispatch.DestinationParams
-	if err := json.Unmarshal(raw, &params); err != nil {
+	var payload destinationPayload
+	if err := json.Unmarshal(raw, &payload); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON payload"})
 		return
 	}
@@ -95,17 +100,39 @@ func (h *studioHandler) saveDestinationFromRequest(w http.ResponseWriter, r *htt
 	if rawMAC, ok := rawFields["mac"]; ok {
 		var macVal string
 		if err := json.Unmarshal(rawMAC, &macVal); err == nil && strings.TrimSpace(macVal) == "" {
-			params.ClearMAC = true
+			payload.ClearMAC = true
 		}
 	}
-	if pathID != "" {
-		params.ID = pathID
+	hasAssertions, validatedAssertions, ok := parseAndValidateAssertions(w, rawFields, payload.Assertions)
+	if !ok {
+		return
 	}
-	params.Action = "save"
-	res, err := h.dispatcher.ManageSavedDestinations(r.Context(), params)
+	if pathID != "" {
+		payload.ID = pathID
+	}
+	payload.Action = "save"
+	res, err := h.dispatcher.ManageSavedDestinations(r.Context(), payload.DestinationParams)
 	if err != nil {
 		writeMappedError(w, err)
 		return
+	}
+	if res.Item != nil {
+		if hasAssertions {
+			res.Item.Assertions = validatedAssertions
+			if h.store != nil {
+				if saveErr := h.store.SaveDestination(r.Context(), res.Item); saveErr != nil {
+					writeMappedError(w, saveErr)
+					return
+				}
+				if items, listErr := h.store.ListDestinations(r.Context()); listErr == nil {
+					res.Items = items
+				}
+			}
+		}
+		if syncErr := h.syncDestinationWatchlistAssertions(r.Context(), res.Item, hasAssertions && validatedAssertions == nil); syncErr != nil {
+			writeMappedError(w, syncErr)
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"item": res.Item, "destinations": nonNilDestinations(res.Items)})
 }

@@ -185,15 +185,6 @@ func countRoutedDevices(devices []LANFusedDevice) int {
 	return n
 }
 
-func fuseLANRadarData(
-	arpRes *probe.ARPSweepResult,
-	discRes *probe.DiscoverResult,
-	scanRes []probe.SubnetHostProbe,
-	nbMap map[string]probe.NetBIOSInfo,
-) ([]LANFusedDevice, []probe.ARPNeighbor, []probe.ARPNeighbor, []ascii.TableRow, []string) {
-	return fuseLANRadarDataWithCIDR(resolveTargetCIDR("", arpRes), arpRes, discRes, scanRes, nbMap)
-}
-
 func fuseLANRadarDataWithCIDR(
 	targetCIDR string,
 	arpRes *probe.ARPSweepResult,

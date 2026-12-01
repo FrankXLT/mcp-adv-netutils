@@ -42,6 +42,7 @@ type cronResponse struct {
 	Strip        []stripDay                 `json:"strip"`
 	Watchlist    []watchlistRow             `json:"watchlist"`
 	Jobs         []jobSummaryRow            `json:"jobs"`
+	IncidentLog  []incidentLogRow           `json:"incident_log"`
 	Timeseries   []CronTimeseriesBucket     `json:"timeseries"`
 	Range        string                     `json:"range"`
 	WindowStart  string                     `json:"window_start,omitempty"`
@@ -55,6 +56,9 @@ type cronResponse struct {
 func (r cronResponse) MarshalJSON() ([]byte, error) {
 	type cronResponseAlias cronResponse
 	out := cronResponseAlias(r)
+	if out.IncidentLog == nil {
+		out.IncidentLog = []incidentLogRow{}
+	}
 	out.WindowStart, out.WindowEnd = resolveResponseWindow(out.Timeseries, out.Range, out.WindowStart, out.WindowEnd)
 	b, err := json.Marshal(out)
 	if err != nil {
@@ -156,10 +160,7 @@ func buildCronTimeseries(
 		dailyToolByKey := buildDailyToolMap(cronStatus)
 		mergeDailyStatsIntoBuckets(byTS, coveredDays, cronStatus.DailyStats, dailyToolByKey, since.Format("2006-01-02"), nowUTC.Format("2006-01-02"))
 	}
-	buckets, outRange, sampleCount, err := finalizeTimeseriesBuckets(byTS, normRange)
-	if err != nil {
-		return nil, "", 0, err
-	}
+	buckets, outRange, sampleCount := finalizeTimeseriesBuckets(byTS, normRange)
 	applyWindowBounds(buckets, since, nowUTC)
 	return buckets, outRange, sampleCount, nil
 }
@@ -327,7 +328,7 @@ func getOrCreateTSBucket(byTS map[int64]*tsBucketAgg, ts int64) *tsBucketAgg {
 	return b
 }
 
-func finalizeTimeseriesBuckets(byTS map[int64]*tsBucketAgg, normRange string) ([]CronTimeseriesBucket, string, int64, error) {
+func finalizeTimeseriesBuckets(byTS map[int64]*tsBucketAgg, normRange string) ([]CronTimeseriesBucket, string, int64) {
 	keys := make([]int64, 0, len(byTS))
 	for ts := range byTS {
 		keys = append(keys, ts)
@@ -371,7 +372,7 @@ func finalizeTimeseriesBuckets(byTS map[int64]*tsBucketAgg, normRange string) ([
 			Status:      status,
 		})
 	}
-	return out, normRange, sampleCount, nil
+	return out, normRange, sampleCount
 }
 
 func formatBucketLabel(ts int64, normRange string) string {

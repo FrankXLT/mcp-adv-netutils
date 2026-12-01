@@ -109,6 +109,9 @@ func (s *JobStore) RunReaperOnce(ctx context.Context, now time.Time) (ReaperStat
 	if stats.ExpiredDeleted, err = res.RowsAffected(); err != nil {
 		return stats, fmt.Errorf("count expired jobs: %w", err)
 	}
+	if _, err := s.rwDB.ExecContext(ctx, "DELETE FROM cron_incidents WHERE expires_at <= ?;", now.UTC().Unix()); err != nil {
+		return stats, fmt.Errorf("delete expired cron incidents: %w", err)
+	}
 	if stats.EvictedForSize, err = s.enforceMaxStoreSize(ctx); err != nil {
 		return stats, err
 	}
@@ -170,44 +173,6 @@ func (s *JobStore) StartReaper(ctx context.Context, interval time.Duration) {
 	}()
 }
 
-func (s *JobStore) applyCronTick(
-	ctx context.Context, key, tool, target, status, jobID, summary string, durationMS int64, now time.Time,
-) (CronStateRecord, bool, error) {
-	if strings.TrimSpace(key) == "" {
-		return CronStateRecord{}, false, errors.New("cron job key must not be empty")
-	}
-	if now.IsZero() {
-		now = time.Now().UTC()
-	}
-	normStatus := strings.ToUpper(strings.TrimSpace(status))
-	if normStatus == "" {
-		normStatus = "FAIL"
-	}
-	tx, err := s.rwDB.BeginTx(ctx, nil)
-	if err != nil {
-		return CronStateRecord{}, false, fmt.Errorf("begin cron tick tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	prev, exists, err := readCronStateTx(ctx, tx, key)
-	if err != nil {
-		return CronStateRecord{}, false, err
-	}
-	next, flipped := nextCronHysteresisState(&prev, exists, key, tool, target, normStatus, jobID, summary, now.UTC().Unix())
-	if err := upsertCronStateTx(ctx, tx, &next); err != nil {
-		return CronStateRecord{}, false, err
-	}
-	if jobID != "" && durationMS > 0 {
-		if _, err := tx.ExecContext(ctx, "UPDATE jobs SET duration_ms = ? WHERE job_id = ? AND duration_ms = 0;", durationMS, jobID); err != nil {
-			return CronStateRecord{}, false, fmt.Errorf("backfill job duration: %w", err)
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return CronStateRecord{}, false, fmt.Errorf("commit cron tick tx: %w", err)
-	}
-	return next, flipped, nil
-}
-
 func (s *JobStore) readStorePragmas(ctx context.Context, stats *StoreStats) error {
 	for _, p := range []struct {
 		stmt string
@@ -224,70 +189,6 @@ func (s *JobStore) readStorePragmas(ctx context.Context, stats *StoreStats) erro
 	}
 	if err := s.roDB.QueryRowContext(ctx, "PRAGMA journal_mode;").Scan(&stats.JournalMode); err != nil {
 		return fmt.Errorf("query PRAGMA journal_mode: %w", err)
-	}
-	return nil
-}
-
-func scanCronState(scanner rowScanner) (CronStateRecord, error) {
-	var rec CronStateRecord
-	var activeInt int
-	if err := scanner.Scan(
-		&rec.JobKey, &rec.ToolName, &rec.Target, &rec.ConsecutiveNonOK, &activeInt,
-		&rec.LastStatus, &rec.LastTickAt, &rec.LastAlertFlipAt, &rec.LastJobID, &rec.LastSummary,
-	); err != nil {
-		return CronStateRecord{}, fmt.Errorf("scan cron state: %w", err)
-	}
-	rec.ActiveAlert = activeInt != 0
-	return rec, nil
-}
-
-func readCronStateTx(ctx context.Context, tx *sql.Tx, key string) (CronStateRecord, bool, error) {
-	const q = `SELECT job_key, tool_name, target, consecutive_non_ok, active_alert, last_status, last_tick_at, last_alert_flip_at, last_job_id, last_summary FROM cron_state WHERE job_key = ?;`
-	rec, err := scanCronState(tx.QueryRowContext(ctx, q, key))
-	if errors.Is(err, sql.ErrNoRows) {
-		return CronStateRecord{}, false, nil
-	}
-	if err != nil {
-		return CronStateRecord{}, false, fmt.Errorf("read cron state %q: %w", key, err)
-	}
-	return rec, true, nil
-}
-
-func nextCronHysteresisState(
-	prev *CronStateRecord, exists bool, key, tool, target, status, jobID, summary string, nowUnix int64,
-) (CronStateRecord, bool) {
-	next := CronStateRecord{
-		JobKey: key, ToolName: tool, Target: target, LastStatus: status,
-		LastTickAt: nowUnix, LastAlertFlipAt: prev.LastAlertFlipAt, LastJobID: jobID, LastSummary: summary,
-	}
-	if status == "OK" {
-		flipped := exists && prev.ActiveAlert
-		if flipped {
-			next.LastAlertFlipAt = nowUnix
-		}
-		return next, flipped
-	}
-	next.ConsecutiveNonOK = prev.ConsecutiveNonOK + 1
-	next.ActiveAlert = prev.ActiveAlert || next.ConsecutiveNonOK >= 2
-	flipped := next.ActiveAlert != prev.ActiveAlert
-	if flipped {
-		next.LastAlertFlipAt = nowUnix
-	}
-	return next, flipped
-}
-
-func upsertCronStateTx(ctx context.Context, tx *sql.Tx, rec *CronStateRecord) error {
-	const q = `INSERT INTO cron_state (job_key, tool_name, target, consecutive_non_ok, active_alert, last_status, last_tick_at, last_alert_flip_at, last_job_id, last_summary)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(job_key) DO UPDATE SET
-	tool_name=excluded.tool_name, target=excluded.target, consecutive_non_ok=excluded.consecutive_non_ok,
-	active_alert=excluded.active_alert, last_status=excluded.last_status, last_tick_at=excluded.last_tick_at,
-	last_alert_flip_at=excluded.last_alert_flip_at, last_job_id=excluded.last_job_id, last_summary=excluded.last_summary;`
-	if _, err := tx.ExecContext(
-		ctx, q, rec.JobKey, rec.ToolName, rec.Target, rec.ConsecutiveNonOK, boolToInt(rec.ActiveAlert),
-		rec.LastStatus, rec.LastTickAt, rec.LastAlertFlipAt, rec.LastJobID, rec.LastSummary,
-	); err != nil {
-		return fmt.Errorf("upsert cron state %q: %w", rec.JobKey, err)
 	}
 	return nil
 }
@@ -343,7 +244,13 @@ func (s *JobStore) buildCronSummary(ctx context.Context, period string) (*CronSu
 		}
 		return stats[i].JobKey < stats[j].JobKey
 	})
-	return &CronSummary{Period: normPeriod, Since: sinceUnix, States: states, DailyStats: stats}, nil
+	recentIncidents, err := s.ListCronIncidents(ctx, defaultIncidentLimit)
+	if err != nil {
+		return nil, err
+	}
+	return &CronSummary{
+		Period: normPeriod, Since: sinceUnix, States: states, DailyStats: stats, RecentIncidents: recentIncidents,
+	}, nil
 }
 
 func (s *JobStore) scanDailyBucketQuery(ctx context.Context, query string, arg any, dst map[string]CronDailyStat) error {
@@ -503,4 +410,69 @@ func (s *JobStore) currentDBSizeBytes(ctx context.Context) (int64, error) {
 		return 0, fmt.Errorf("stat wal file: %w", walErr)
 	}
 	return total, nil
+}
+
+func ensureColumnExists(ctx context.Context, db *sql.DB, table, column, columnDef string) error {
+	exists, err := columnExists(ctx, db, table, column)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return nil
+	}
+	if !isSafeSQLIdent(table) || !isSafeSQLIdent(column) {
+		return fmt.Errorf("invalid sqlite identifier %q.%q", table, column)
+	}
+	//nolint:gosec // G201: table and column identifiers are validated internal migration constants.
+	alterSQL := fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s;", table, column, columnDef)
+	if _, err := db.ExecContext(ctx, alterSQL); err != nil {
+		return fmt.Errorf("add column %s.%s: %w", table, column, err)
+	}
+	return nil
+}
+
+func columnExists(ctx context.Context, db *sql.DB, table, column string) (bool, error) {
+	if !isSafeSQLIdent(table) {
+		return false, fmt.Errorf("invalid sqlite table identifier %q", table)
+	}
+	//nolint:gosec // G201: table identifier is validated internal migration constant.
+	rows, err := db.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(%s);", table))
+	if err != nil {
+		return false, fmt.Errorf("query table_info(%s): %w", table, err)
+	}
+	defer rows.Close()
+
+	found := false
+	for rows.Next() {
+		var (
+			cid, notNull, pk int
+			name, colType    string
+			dfltVal          sql.NullString
+		)
+		if scanErr := rows.Scan(&cid, &name, &colType, &notNull, &dfltVal, &pk); scanErr != nil {
+			return false, fmt.Errorf("scan table_info(%s): %w", table, scanErr)
+		}
+		if strings.EqualFold(name, column) {
+			found = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("iterate table_info(%s): %w", table, err)
+	}
+	return found, nil
+}
+
+func isSafeSQLIdent(ident string) bool {
+	if ident == "" {
+		return false
+	}
+	for _, r := range ident {
+		isLower := r >= 'a' && r <= 'z'
+		isUpper := r >= 'A' && r <= 'Z'
+		isDigit := r >= '0' && r <= '9'
+		if !isLower && !isUpper && !isDigit && r != '_' {
+			return false
+		}
+	}
+	return true
 }

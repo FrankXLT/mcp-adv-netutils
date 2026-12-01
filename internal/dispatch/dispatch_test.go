@@ -71,7 +71,7 @@ func TestToolNamesAndConfigDefaults(t *testing.T) {
 	assert.Same(t, guard, d.tlsCfg.Guard)
 
 	names := d.ToolNames()
-	require.Len(t, names, 35)
+	require.Len(t, names, 38)
 	expected := []string{
 		"local_dns_query", "remote_dns_query", "whois_query", "resolve_hostname", "ping", "tls_certificate_check",
 		"http_ping", "ip_subnet_calc", "mac_vendor_lookup", "traceroute", "tcp_port_scan", "dns_reverse_batch", "wol_wake",
@@ -79,6 +79,7 @@ func TestToolNamesAndConfigDefaults(t *testing.T) {
 		"snmp_switch_port", "recipe_diff_ping", "recipe_diff_dns", "recipe_diff_http", "recipe_diff_snapshot",
 		"recipe_host_card", "recipe_lan_radar", "recipe_path_autopsy", "recipe_wake_verify", "render_run_digest",
 		"get_cron_status", "manage_cron_watchlist", "manage_saved_destinations", "get_job_report", "unlock_netutils", "lock_netutils",
+		"geo_ping", "iperf3_probe", "wan_speed_test",
 	}
 	for _, tool := range expected {
 		assert.Contains(t, names, tool)

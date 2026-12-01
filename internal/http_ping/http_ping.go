@@ -29,64 +29,62 @@ type Config struct {
 
 // HTTPPingParams represents the parameters for HTTP ping operations.
 type HTTPPingParams struct {
-	URL    string `json:"url"`
-	Method string `json:"method"`
-	Count  *int   `json:"count"`
+	URL        string          `json:"url"`
+	Method     string          `json:"method"`
+	Count      *int            `json:"count"`
+	Assertions *HTTPAssertions `json:"assertions,omitempty"`
 }
 
 // HTTPPingResult represents the result of a single HTTP ping.
 type HTTPPingResult struct {
-	Sequence   int     `json:"sequence"`
-	Method     string  `json:"method"`
-	URL        string  `json:"url"`
-	StatusCode int     `json:"status_code"`
-	Status     string  `json:"status"`
-	DNSTime    float64 `json:"dns_time_ms"`
-	ConnTime   float64 `json:"connect_time_ms"`
-	TLSTime    float64 `json:"tls_time_ms"`
-	TTFBTime   float64 `json:"ttfb_time_ms"`
-	TotalTime  float64 `json:"total_time_ms"`
-	Success    bool    `json:"success"`
-	Error      string  `json:"error,omitempty"`
-	OneLiner   string  `json:"one_liner"`
+	Sequence        int              `json:"sequence"`
+	Method          string           `json:"method"`
+	URL             string           `json:"url"`
+	StatusCode      int              `json:"status_code"`
+	Status          string           `json:"status"`
+	DNSTime         float64          `json:"dns_time_ms"`
+	ConnTime        float64          `json:"connect_time_ms"`
+	TLSTime         float64          `json:"tls_time_ms"`
+	TTFBTime        float64          `json:"ttfb_time_ms"`
+	TotalTime       float64          `json:"total_time_ms"`
+	TLSExpiryDays   *int             `json:"tls_expiry_days,omitempty"`
+	AssertionPassed *bool            `json:"assertion_passed,omitempty"`
+	Assertions      *AssertionReport `json:"assertions,omitempty"`
+	Success         bool             `json:"success"`
+	FailureReason   string           `json:"failure_reason,omitempty"`
+	Error           string           `json:"error,omitempty"`
+	OneLiner        string           `json:"one_liner"`
 }
 
 // HTTPPingResponse represents the complete HTTP ping response.
 type HTTPPingResponse struct {
-	Target       string           `json:"target"`
-	Method       string           `json:"method"`
-	RequestsSent int              `json:"requests_sent"`
-	SuccessCount int              `json:"success_count"`
-	FailureCount int              `json:"failure_count"`
-	Results      []HTTPPingResult `json:"results"`
-	AvgDNSTime   float64          `json:"avg_dns_time_ms"`
-	AvgConnTime  float64          `json:"avg_connect_time_ms"`
-	AvgTLSTime   float64          `json:"avg_tls_time_ms"`
-	AvgTTFBTime  float64          `json:"avg_ttfb_time_ms"`
-	AvgTotalTime float64          `json:"avg_total_time_ms"`
-	Timestamp    string           `json:"timestamp"`
+	Target          string           `json:"target"`
+	Method          string           `json:"method"`
+	RequestsSent    int              `json:"requests_sent"`
+	SuccessCount    int              `json:"success_count"`
+	FailureCount    int              `json:"failure_count"`
+	TLSExpiryDays   *int             `json:"tls_expiry_days,omitempty"`
+	AssertionPassed *bool            `json:"assertion_passed,omitempty"`
+	Assertions      *AssertionReport `json:"assertions,omitempty"`
+	FailureReason   string           `json:"failure_reason,omitempty"`
+	Results         []HTTPPingResult `json:"results"`
+	AvgDNSTime      float64          `json:"avg_dns_time_ms"`
+	AvgConnTime     float64          `json:"avg_connect_time_ms"`
+	AvgTLSTime      float64          `json:"avg_tls_time_ms"`
+	AvgTTFBTime     float64          `json:"avg_ttfb_time_ms"`
+	AvgTotalTime    float64          `json:"avg_total_time_ms"`
+	Timestamp       string           `json:"timestamp"`
 }
 
-// timingStats holds timing statistics for calculations.
 type timingStats struct {
-	totalDNS   float64
-	totalConn  float64
-	totalTLS   float64
-	totalTTFB  float64
-	totalTotal float64
-	count      int
+	totalDNS, totalConn, totalTLS, totalTTFB, totalTotal float64
+	count                                                int
 }
 
 type traceTimings struct {
-	mu        sync.Mutex
-	dnsStart  time.Time
-	dnsEnd    time.Time
-	connStart time.Time
-	connEnd   time.Time
-	tlsStart  time.Time
-	tlsEnd    time.Time
-	reqStart  time.Time
-	respStart time.Time
+	mu                                    sync.Mutex
+	dnsStart, dnsEnd, connStart, connEnd  time.Time
+	tlsStart, tlsEnd, reqStart, respStart time.Time
 }
 
 const (
@@ -136,6 +134,13 @@ func Execute(ctx context.Context, params HTTPPingParams, cfg *Config) (*HTTPPing
 		return nil, err
 	}
 
+	var assertions *HTTPAssertions
+	if params.Assertions != nil {
+		if assertions, err = prepareAssertions(params.Assertions); err != nil {
+			return nil, fmt.Errorf("invalid assertions: %w", err)
+		}
+	}
+
 	timeout, count, guard, tlsConfig := resolveConfig(cfg, params.Count)
 	if guard == nil {
 		if guard, err = security.NewTargetGuard(nil, nil); err != nil {
@@ -151,7 +156,7 @@ func Execute(ctx context.Context, params HTTPPingParams, cfg *Config) (*HTTPPing
 		return nil, fmt.Errorf("target blocked by security policy: %w", err)
 	}
 
-	return performHTTPPing(ctxWithTimeout, method, parsedURL, count, timeout, guard, tlsConfig), nil
+	return performHTTPPing(ctxWithTimeout, method, parsedURL, count, timeout, guard, tlsConfig, assertions), nil
 }
 
 func parseAndValidateURL(rawURL string) (*url.URL, error) {
@@ -226,6 +231,7 @@ func performHTTPPing(
 	timeout time.Duration,
 	guard *security.TargetGuard,
 	tlsConfig *tls.Config,
+	assertions *HTTPAssertions,
 ) *HTTPPingResponse {
 	cleanTarget := cleanURLString(parsedURL)
 
@@ -271,15 +277,9 @@ pingLoop:
 		default:
 		}
 
-		result := performSingleHTTPPing(ctx, client, method, parsedURL, cleanTarget, i+1)
+		result := performSingleHTTPPing(ctx, client, method, parsedURL, cleanTarget, i+1, assertions)
 		response.Results = append(response.Results, result)
-
-		if result.Success {
-			response.SuccessCount++
-			updateTimingStats(&stats, &result)
-		} else {
-			response.FailureCount++
-		}
+		recordResultSummary(response, &stats, &result)
 
 		// Wait between requests (except for the last one)
 		if i < count-1 {
@@ -294,19 +294,47 @@ pingLoop:
 	}
 
 	response.RequestsSent = len(response.Results)
+	finalizeResponseAssertions(response, assertions)
 	calculateAverages(response, &stats)
 
 	return response
 }
 
-func cleanURLString(parsedURL *url.URL) string {
-	// Create clean URL without query parameters for display
-	cleanURL := &url.URL{
-		Scheme: parsedURL.Scheme,
-		Host:   parsedURL.Host,
-		Path:   parsedURL.Path,
+func recordResultSummary(response *HTTPPingResponse, stats *timingStats, result *HTTPPingResult) {
+	if result.Success {
+		response.SuccessCount++
+		updateTimingStats(stats, result)
+	} else {
+		response.FailureCount++
+		if response.FailureReason == "" {
+			response.FailureReason = result.FailureReason
+		}
 	}
-	return cleanURL.String()
+	if result.TLSExpiryDays != nil {
+		response.TLSExpiryDays = result.TLSExpiryDays
+	}
+	if result.Assertions != nil {
+		response.Assertions = result.Assertions
+	}
+}
+
+func finalizeResponseAssertions(response *HTTPPingResponse, assertions *HTTPAssertions) {
+	if assertions == nil || response.RequestsSent == 0 {
+		return
+	}
+	allPassed := true
+	for i := range response.Results {
+		r := &response.Results[i]
+		if r.AssertionPassed == nil || !*r.AssertionPassed {
+			allPassed = false
+			break
+		}
+	}
+	response.AssertionPassed = &allPassed
+}
+
+func cleanURLString(u *url.URL) string {
+	return (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}).String()
 }
 
 // performSingleHTTPPing performs a single HTTP ping request.
@@ -317,30 +345,28 @@ func performSingleHTTPPing(
 	parsedURL *url.URL,
 	cleanTarget string,
 	sequence int,
+	assertions *HTTPAssertions,
 ) HTTPPingResult {
-	result := HTTPPingResult{
-		Sequence: sequence,
-		Method:   method,
-		URL:      cleanTarget,
-	}
+	result := HTTPPingResult{Sequence: sequence, Method: method, URL: cleanTarget}
 
 	timings, trace := newTraceTimings()
 	reqCtx := httptrace.WithClientTrace(ctx, trace)
 	req, err := http.NewRequestWithContext(reqCtx, method, parsedURL.String(), http.NoBody)
 	if err != nil {
 		result.Error = fmt.Sprintf("failed to create request: %v", err)
+		result.FailureReason = result.Error
 		result.OneLiner = fmt.Sprintf("%s %s ERROR | %s", method, cleanTarget, result.Error)
 		return result
 	}
 
 	req.Header.Set("User-Agent", httpPingUserAgent)
-
 	startTime := time.Now()
 
 	httpResp, err := client.Do(req)
 	if err != nil {
 		result.TotalTime = durationToMillis(time.Since(startTime))
 		result.Error = fmt.Sprintf("request failed: %v", err)
+		result.FailureReason = result.Error
 		result.OneLiner = fmt.Sprintf("%s %s ERROR | total=%.2fms | %s", method, cleanTarget, result.TotalTime, result.Error)
 		return result
 	}
@@ -350,91 +376,97 @@ func performSingleHTTPPing(
 	}()
 
 	endTime := time.Now()
-
 	result.TotalTime = durationToMillis(endTime.Sub(startTime))
 	result.StatusCode = httpResp.StatusCode
 	result.Status = httpResp.Status
-	result.Success = httpResp.StatusCode >= 200 && httpResp.StatusCode < 400
 	timings.applyToResult(&result)
+
+	var bodyPrefix []byte
+	if assertions.needsBody() {
+		bodyPrefix, err = io.ReadAll(io.LimitReader(httpResp.Body, maxAssertionBodyBytes))
+		if err != nil {
+			result.Error = fmt.Sprintf("failed to read response body: %v", err)
+			result.FailureReason = result.Error
+			result.OneLiner = fmt.Sprintf("%s %s ERROR | total=%.2fms | %s", method, cleanTarget, result.TotalTime, result.Error)
+			return result
+		}
+	}
+
+	applyProbeOutcome(&result, httpResp, bodyPrefix, assertions)
 
 	var tlsInfo string
 	if parsedURL.Scheme == "https" {
 		tlsInfo = fmt.Sprintf("tls=%.2fms ", result.TLSTime)
 	}
-
 	result.OneLiner = fmt.Sprintf("%s %s %d %s | dns=%.2fms conn=%.2fms %sttfb=%.2fms total=%.2fms",
-		method, cleanTarget, result.StatusCode, getStatusText(result.StatusCode),
+		method, cleanTarget, result.StatusCode, http.StatusText(result.StatusCode),
 		result.DNSTime, result.ConnTime, tlsInfo, result.TTFBTime, result.TotalTime)
 
 	return result
 }
 
+func applyProbeOutcome(result *HTTPPingResult, httpResp *http.Response, bodyPrefix []byte, assertions *HTTPAssertions) {
+	now := time.Now().UTC()
+	result.TLSExpiryDays = extractTLSExpiryDays(httpResp.TLS, now)
+	statusOK := httpResp.StatusCode >= 200 && httpResp.StatusCode < 400
+	if assertions == nil {
+		result.Success = statusOK
+		if !result.Success {
+			result.FailureReason = fmt.Sprintf("unexpected HTTP status %d", httpResp.StatusCode)
+		}
+		return
+	}
+
+	report := EvaluateAssertions(assertions, httpResp.StatusCode, bodyPrefix, httpResp.TLS, now)
+	result.Assertions = report
+	passed := report.Passed
+	result.AssertionPassed = &passed
+	if strings.TrimSpace(assertions.ExpectedStatus) != "" {
+		result.Success = report.Passed
+	} else {
+		result.Success = statusOK && report.Passed
+	}
+	if !report.Passed {
+		result.Error = report.Summary
+		result.FailureReason = report.Summary
+	} else if !result.Success {
+		result.FailureReason = fmt.Sprintf("unexpected HTTP status %d", httpResp.StatusCode)
+	}
+}
+
 func newTraceTimings() (*traceTimings, *httptrace.ClientTrace) {
 	t := &traceTimings{}
+	set := func(dst *time.Time) {
+		t.mu.Lock()
+		*dst = time.Now()
+		t.mu.Unlock()
+	}
 	trace := &httptrace.ClientTrace{
-		DNSStart: func(_ httptrace.DNSStartInfo) {
-			t.mu.Lock()
-			t.dnsStart = time.Now()
-			t.mu.Unlock()
-		},
-		DNSDone: func(_ httptrace.DNSDoneInfo) {
-			t.mu.Lock()
-			t.dnsEnd = time.Now()
-			t.mu.Unlock()
-		},
-		ConnectStart: func(_, _ string) {
-			t.mu.Lock()
-			t.connStart = time.Now()
-			t.mu.Unlock()
-		},
-		ConnectDone: func(_, _ string, _ error) {
-			t.mu.Lock()
-			t.connEnd = time.Now()
-			t.mu.Unlock()
-		},
-		TLSHandshakeStart: func() {
-			t.mu.Lock()
-			t.tlsStart = time.Now()
-			t.mu.Unlock()
-		},
-		TLSHandshakeDone: func(_ tls.ConnectionState, _ error) {
-			t.mu.Lock()
-			t.tlsEnd = time.Now()
-			t.mu.Unlock()
-		},
-		WroteRequest: func(_ httptrace.WroteRequestInfo) {
-			t.mu.Lock()
-			t.reqStart = time.Now()
-			t.mu.Unlock()
-		},
-		GotFirstResponseByte: func() {
-			t.mu.Lock()
-			t.respStart = time.Now()
-			t.mu.Unlock()
-		},
+		DNSStart:             func(_ httptrace.DNSStartInfo) { set(&t.dnsStart) },
+		DNSDone:              func(_ httptrace.DNSDoneInfo) { set(&t.dnsEnd) },
+		ConnectStart:         func(_, _ string) { set(&t.connStart) },
+		ConnectDone:          func(_, _ string, _ error) { set(&t.connEnd) },
+		TLSHandshakeStart:    func() { set(&t.tlsStart) },
+		TLSHandshakeDone:     func(_ tls.ConnectionState, _ error) { set(&t.tlsEnd) },
+		WroteRequest:         func(_ httptrace.WroteRequestInfo) { set(&t.reqStart) },
+		GotFirstResponseByte: func() { set(&t.respStart) },
 	}
 	return t, trace
 }
 
 func (t *traceTimings) applyToResult(result *HTTPPingResult) {
-	t.mu.Lock()
-	dnsDur := subIfBothSet(t.dnsStart, t.dnsEnd)
-	connDur := subIfBothSet(t.connStart, t.connEnd)
-	tlsDur := subIfBothSet(t.tlsStart, t.tlsEnd)
-	ttfbDur := subIfBothSet(t.reqStart, t.respStart)
-	t.mu.Unlock()
-
-	result.DNSTime = durationToMillis(dnsDur)
-	result.ConnTime = durationToMillis(connDur)
-	result.TLSTime = durationToMillis(tlsDur)
-	result.TTFBTime = durationToMillis(ttfbDur)
-}
-
-func subIfBothSet(start, end time.Time) time.Duration {
-	if start.IsZero() || end.IsZero() || end.Before(start) {
-		return 0
+	ms := func(start, end time.Time) float64 {
+		if start.IsZero() || end.IsZero() || end.Before(start) {
+			return 0
+		}
+		return durationToMillis(end.Sub(start))
 	}
-	return end.Sub(start)
+	t.mu.Lock()
+	result.DNSTime = ms(t.dnsStart, t.dnsEnd)
+	result.ConnTime = ms(t.connStart, t.connEnd)
+	result.TLSTime = ms(t.tlsStart, t.tlsEnd)
+	result.TTFBTime = ms(t.reqStart, t.respStart)
+	t.mu.Unlock()
 }
 
 func durationToMillis(d time.Duration) float64 {
@@ -444,7 +476,6 @@ func durationToMillis(d time.Duration) float64 {
 	return float64(d.Microseconds()) / 1000.0
 }
 
-// updateTimingStats updates the timing statistics with a successful result.
 func updateTimingStats(stats *timingStats, result *HTTPPingResult) {
 	stats.totalDNS += result.DNSTime
 	stats.totalConn += result.ConnTime
@@ -454,52 +485,14 @@ func updateTimingStats(stats *timingStats, result *HTTPPingResult) {
 	stats.count++
 }
 
-// calculateAverages calculates and sets the average timing statistics.
 func calculateAverages(response *HTTPPingResponse, stats *timingStats) {
-	if stats.count > 0 {
-		n := float64(stats.count)
-		response.AvgDNSTime = stats.totalDNS / n
-		response.AvgConnTime = stats.totalConn / n
-		response.AvgTLSTime = stats.totalTLS / n
-		response.AvgTTFBTime = stats.totalTTFB / n
-		response.AvgTotalTime = stats.totalTotal / n
+	if stats.count == 0 {
+		return
 	}
-}
-
-// getStatusText returns a human-readable status text for common HTTP status codes.
-func getStatusText(statusCode int) string {
-	switch statusCode {
-	case 200:
-		return "OK"
-	case 201:
-		return "Created"
-	case 204:
-		return "No Content"
-	case 301:
-		return "Moved Permanently"
-	case 302:
-		return "Found"
-	case 304:
-		return "Not Modified"
-	case 400:
-		return "Bad Request"
-	case 401:
-		return "Unauthorized"
-	case 403:
-		return "Forbidden"
-	case 404:
-		return "Not Found"
-	case 405:
-		return "Method Not Allowed"
-	case 500:
-		return "Internal Server Error"
-	case 502:
-		return "Bad Gateway"
-	case 503:
-		return "Service Unavailable"
-	case 504:
-		return "Gateway Timeout"
-	default:
-		return http.StatusText(statusCode)
-	}
+	n := float64(stats.count)
+	response.AvgDNSTime = stats.totalDNS / n
+	response.AvgConnTime = stats.totalConn / n
+	response.AvgTLSTime = stats.totalTLS / n
+	response.AvgTTFBTime = stats.totalTTFB / n
+	response.AvgTotalTime = stats.totalTotal / n
 }

@@ -1,6 +1,7 @@
 package dispatch
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -88,7 +89,7 @@ func (d *Dispatcher) runRecipeTool(ctx context.Context, tool string, r *argReade
 		}
 	case "recipe_diff_http":
 		target = r.str("url", "target")
-		p := recipes.DiffHTTPParams{URL: target, CompareURLs: r.strs("compare_urls"), Method: r.str("method"), Count: r.i("count")}
+		p := recipes.DiffHTTPParams{URL: target, CompareURLs: r.strs("compare_urls"), Method: cmp.Or(r.str("method"), r.str("http_method")), Count: r.i("count"), Assertions: parseHTTPAssertions(r)}
 		if r.err == nil {
 			res, err = recipes.ExecuteDiffHTTP(ctx, deps, p)
 		}
@@ -181,10 +182,17 @@ func (d *Dispatcher) runAdminTool(ctx context.Context, tool string, r *argReader
 		if action == "" {
 			return nil, fmt.Errorf("%w: parameter \"action\" is required", ErrInvalidArgs)
 		}
+		parsedAssert := parseMonitorAssertions(r.obj("assertions"))
+		clearAssert := shouldClearAssertionsField(r, parsedAssert)
+		if clearAssert {
+			parsedAssert = nil
+		}
 		p := cronmon.ManageParams{
 			Action: action, Key: r.str("key", "id"), Schedule: r.str("schedule"),
-			Tool: r.str("tool", "watch_tool"), Target: r.str("target"),
-			Args: r.obj("args", "item_args"), Enabled: r.optB("enabled"), TimeoutSeconds: r.i("timeout_seconds"),
+			Tool: r.str("tool", "watch_tool"), Target: r.str("target"), Node: r.str("node"),
+			ClearNode: shouldClearStringField(r, "node", "clear_node"),
+			Args:      r.obj("args", "item_args"), Enabled: r.optB("enabled"), TimeoutSeconds: r.i("timeout_seconds"),
+			Assertions: parsedAssert, ClearAssertions: clearAssert,
 		}
 		if r.err != nil {
 			return nil, r.err
@@ -192,20 +200,18 @@ func (d *Dispatcher) runAdminTool(ctx context.Context, tool string, r *argReader
 		res, err := sched.ManageWatchlist(ctx, p)
 		return wrapExec(tool, err, func() *toolExec { return buildManageWatchlistExec(res, msSince(started)) })
 	case "manage_saved_destinations":
+		parsedAssert := parseMonitorAssertions(r.obj("assertions"))
+		clearAssert := shouldClearAssertionsField(r, parsedAssert)
+		if clearAssert {
+			parsedAssert = nil
+		}
 		p := DestinationParams{
 			Action: strings.ToLower(r.str("action")), ID: r.str("id"), Name: r.str("name"),
 			Target: r.str("target"), Category: r.str("category"), MAC: r.str("mac"),
+			ClearMAC:     shouldClearStringField(r, "mac", "clear_mac"),
 			DefaultCheck: r.str("default_check"), Pinned: r.optB("pinned"),
 			MonitorEnabled: r.optB("monitor_enabled"), MonitorSchedule: r.str("monitor_schedule"),
-			Style: r.str("style"),
-		}
-		if rawMAC, present := r.m["mac"]; present {
-			if macStr, ok := rawMAC.(string); ok && strings.TrimSpace(macStr) == "" {
-				p.ClearMAC = true
-			}
-		}
-		if clearMAC := r.optB("clear_mac"); clearMAC != nil && *clearMAC {
-			p.ClearMAC = true
+			Style: r.str("style"), Assertions: parsedAssert, ClearAssertions: clearAssert,
 		}
 		if r.err != nil {
 			return nil, r.err

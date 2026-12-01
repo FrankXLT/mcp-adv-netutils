@@ -174,14 +174,12 @@
       state.lastSaveError = "Enter a display name and target."; return false;
     }
     const cleanPayload = Object.assign({}, payload, { target: cleanTarget });
+    if (!cleanPayload.assertions || (typeof cleanPayload.assertions === "object" && !Object.keys(cleanPayload.assertions).length)) delete cleanPayload.assertions;
     if (state.mode === "demo") {
       const nowSec = Math.floor(Date.now() / 1000);
-      const copy = Object.assign({
-        category: "Core", mac: "", default_check: "recipe_diff_ping",
-        pinned: false, monitor_enabled: false, monitor_schedule: "*/5 * * * *", created_at: nowSec, updated_at: nowSec
-      }, cleanPayload, { id: cleanPayload.id || ("dest_demo_" + Date.now().toString(36)) });
+      const copy = Object.assign({ category: "Core", mac: "", default_check: "recipe_diff_ping", pinned: false, monitor_enabled: false, monitor_schedule: "*/5 * * * *", created_at: nowSec, updated_at: nowSec }, cleanPayload, { id: cleanPayload.id || ("dest_demo_" + Date.now().toString(36)) });
       const idx = state.items.findIndex((x) => x.id === copy.id);
-      if (idx >= 0) state.items[idx] = Object.assign({}, state.items[idx], copy, { updated_at: nowSec });
+      if (idx >= 0) { state.items[idx] = Object.assign({}, state.items[idx], copy, { updated_at: nowSec }); if (!cleanPayload.assertions) delete state.items[idx].assertions; }
       else state.items.unshift(copy);
       state.items.sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.updated_at || 0) - (a.updated_at || 0));
       state.lastSaveError = ""; renderAll(); return true;
@@ -304,130 +302,135 @@
   }
 
   const focusById = (id) => { const n = $(id); if (n && typeof n.focus === "function") n.focus(); };
-  const clearFormErrors = () => { if (state.deps && state.deps.syncValidity) ["destNameInput", "destTargetInput", "destMacInput"].forEach((id) => state.deps.syncValidity($(id), "")); };
+  function setAssertError(msg, badIds) {
+    const errEl = $("destAssertError"), bad = new Set(badIds || []);
+    if (errEl) errEl.textContent = msg || "";
+    ["destAssertStatusInput", "destAssertTlsInput", "destAssertRegexInput"].forEach((id) => {
+      const inp = $(id); if (!inp) return;
+      const isBad = Boolean(msg) && bad.has(id);
+      if (typeof inp.setCustomValidity === "function") inp.setCustomValidity(isBad ? msg : "");
+      inp.setAttribute("aria-invalid", isBad ? "true" : "false");
+      inp.setAttribute("aria-describedby", isBad ? "destAssertHint destAssertError" : "destAssertHint");
+    });
+    if (msg && $("destAssertionsDetails")) $("destAssertionsDetails").open = true;
+    return !msg;
+  }
+  const clearFormErrors = () => {
+    if (state.deps && state.deps.syncValidity) ["destNameInput", "destTargetInput", "destMacInput"].forEach((id) => state.deps.syncValidity($(id), ""));
+    setAssertError("");
+  };
+  function readAndValidateAssertions() {
+    const method = (($("destAssertMethodSelect") && $("destAssertMethodSelect").value) || "GET").trim().toUpperCase() || "GET";
+    const status = ($("destAssertStatusInput") && $("destAssertStatusInput").value.trim()) || "";
+    const tlsRaw = ($("destAssertTlsInput") && $("destAssertTlsInput").value.trim()) || "";
+    const body = ($("destAssertBodyInput") && $("destAssertBodyInput").value.trim()) || "";
+    const regex = ($("destAssertRegexInput") && $("destAssertRegexInput").value.trim()) || "";
+    const node = ($("destAssertNodeInput") && $("destAssertNodeInput").value.trim()) || "";
+    if (status) {
+      const tokens = status.split(",").map((s) => s.trim());
+      const okStatus = tokens.length > 0 && tokens.every((tok) => {
+        const m = tok.match(/^(\d{3})(?:\s*-\s*(\d{3}))?$/), s1 = m ? Number(m[1]) : 0, s2 = m ? Number(m[2] || m[1]) : 0;
+        return Boolean(m) && s1 >= 100 && s1 <= 599 && s2 >= 100 && s2 <= 599 && s1 <= s2;
+      });
+      if (!okStatus) { setAssertError("Expected status must be 100–599, a range (200-299), or comma-separated list (200,204).", ["destAssertStatusInput"]); focusById("destAssertStatusInput"); return { ok: false }; }
+    }
+    const tlsDays = tlsRaw !== "" ? Number(tlsRaw) : 0;
+    if (tlsRaw !== "" && (!/^\d+$/.test(tlsRaw) || !Number.isFinite(tlsDays) || tlsDays < 0 || tlsDays > 3650)) { setAssertError("Min TLS days must be between 0 and 3650.", ["destAssertTlsInput"]); focusById("destAssertTlsInput"); return { ok: false }; }
+    if (regex) {
+      if (regex.length > 256) { setAssertError("Body regex must be 256 characters or fewer.", ["destAssertRegexInput"]); focusById("destAssertRegexInput"); return { ok: false }; }
+      try { new RegExp(regex); } catch (_) { setAssertError("Enter a valid regular expression.", ["destAssertRegexInput"]); focusById("destAssertRegexInput"); return { ok: false }; }
+    }
+    setAssertError("");
+    if (!status && !(tlsDays > 0) && !body && !regex && !node && method === "GET") return { ok: true, assertions: null };
+    const a = {};
+    if (method && method !== "GET") a.http_method = method;
+    if (status) a.expected_status = status;
+    if (tlsDays > 0) a.min_tls_days = tlsDays;
+    if (body) a.body_contains = body;
+    if (regex) a.body_regex = regex;
+    if (node) a.node = node;
+    return { ok: true, assertions: a };
+  }
 
   function resetEditorState() {
     if ($("destEditorPanel")) $("destEditorPanel").hidden = true;
-    state.returnToManager = false;
-    clearFormErrors();
+    if ($("destAssertionsDetails")) $("destAssertionsDetails").open = false;
+    state.returnToManager = false; clearFormErrors();
   }
-
-  function openManager() {
-    const dlg = $("savedDestsDialog");
-    if (!dlg) return;
-    resetEditorState();
-    showDialog(dlg);
-    focusById(state.items.length ? "savedDestsCloseBtn" : "addDestinationBtn");
-  }
-
-  function finishEditor(reason) {
-    if (state.returnToManager) {
-      resetEditorState();
-      return focusById("addDestinationBtn");
-    }
-    closeDialog($("savedDestsDialog"), reason);
-  }
+  function openManager() { const dlg = $("savedDestsDialog"); if (!dlg) return; resetEditorState(); showDialog(dlg); focusById(state.items.length ? "savedDestsCloseBtn" : "addDestinationBtn"); }
+  function finishEditor(reason) { if (state.returnToManager) { resetEditorState(); return focusById("addDestinationBtn"); } closeDialog($("savedDestsDialog"), reason); }
 
   function openEditor(prefill, opts) {
-    const p = prefill || {}, dlg = $("savedDestsDialog");
+    const p = prefill || {}, dlg = $("savedDestsDialog"), a = (p.assertions && typeof p.assertions === "object") ? p.assertions : {};
     if (!dlg) return;
-    populateCheckSelect();
-    state.returnToManager = Boolean(opts && opts.returnToManager);
+    populateCheckSelect(); state.returnToManager = Boolean(opts && opts.returnToManager);
     if ($("destEditorPanel")) $("destEditorPanel").hidden = false;
     $("destDialogTitle").textContent = p.id ? "Edit Destination" : "Save Destination";
-    const vals = { destIdInput: p.id || "", destNameInput: p.name || "", destTargetInput: p.target || "", destCategorySelect: p.category || "Core", destMacInput: p.mac || "" };
-    Object.keys(vals).forEach((id) => { $(id).value = vals[id]; });
+    const vals = { destIdInput: p.id || "", destNameInput: p.name || "", destTargetInput: p.target || "", destCategorySelect: p.category || "Core", destMacInput: p.mac || "", destAssertStatusInput: a.expected_status || "", destAssertTlsInput: Number(a.min_tls_days) > 0 ? String(a.min_tls_days) : "", destAssertBodyInput: a.body_contains || "", destAssertRegexInput: a.body_regex || "", destAssertNodeInput: a.node || "" };
+    Object.keys(vals).forEach((id) => { if ($(id)) $(id).value = vals[id]; });
+    const mSel = $("destAssertMethodSelect"), wantM = String(a.http_method || "GET").trim().toUpperCase();
+    if (mSel) mSel.value = Array.from(mSel.options).some((o) => o.value === wantM) ? wantM : "GET";
+    if ($("destAssertionsDetails")) $("destAssertionsDetails").open = Boolean(a.expected_status || Number(a.min_tls_days) > 0 || a.body_contains || a.body_regex || a.node || (a.http_method && wantM !== "GET"));
     const checkSel = $("destCheckSelect"), wantedCheck = p.default_check || "recipe_diff_ping";
     if (Array.from(checkSel.options).some((o) => o.value === wantedCheck)) checkSel.value = wantedCheck;
-    $("destPinnedCheck").checked = Boolean(p.pinned);
-    $("destMonitorCheck").checked = Boolean(p.monitor_enabled);
-    clearFormErrors();
-    showDialog(dlg);
+    $("destPinnedCheck").checked = Boolean(p.pinned); $("destMonitorCheck").checked = Boolean(p.monitor_enabled);
+    clearFormErrors(); showDialog(dlg);
     const focusName = () => focusById("destNameInput");
-    if (typeof globalScope.requestAnimationFrame === "function") globalScope.requestAnimationFrame(focusName);
-    else focusName();
+    if (typeof globalScope.requestAnimationFrame === "function") globalScope.requestAnimationFrame(focusName); else focusName();
   }
 
   async function handleDestFormSubmit(ev) {
     ev.preventDefault();
-    const nameEl = $("destNameInput"), targetEl = $("destTargetInput"), macEl = $("destMacInput");
-    const normTarget = normalizeTargetInput(targetEl.value);
+    const nameEl = $("destNameInput"), targetEl = $("destTargetInput"), macEl = $("destMacInput"), normTarget = normalizeTargetInput(targetEl.value);
     if (normTarget !== targetEl.value) targetEl.value = normTarget;
     const name = nameEl.value.trim(), target = normTarget, mac = (macEl.value || "").trim();
     if (!state.deps.syncValidity(nameEl, name ? "" : "Enter a display name.")) return nameEl.focus();
     if (!state.deps.syncValidity(targetEl, target ? "" : "Enter a host, IP, or URL.")) return targetEl.focus();
     if (!state.deps.syncValidity(macEl, !mac || MAC_RE.test(mac) ? "" : "Enter a valid MAC address (e.g. 00:00:5E:00:53:42).")) return macEl.focus();
+    const assertRes = readAndValidateAssertions();
+    if (!assertRes.ok) return;
 
     const saveBtn = $("destSaveBtn");
     saveBtn.setAttribute("aria-busy", "true");
     try {
-      const ok = await saveDestinationObj({
-        id: ($("destIdInput").value || "").trim(), name, target, mac,
-        category: $("destCategorySelect").value, default_check: $("destCheckSelect").value,
-        pinned: $("destPinnedCheck").checked, monitor_enabled: $("destMonitorCheck").checked,
-        monitor_schedule: "*/5 * * * *"
-      });
+      const payload = { id: ($("destIdInput").value || "").trim(), name, target, mac, category: $("destCategorySelect").value, default_check: $("destCheckSelect").value, pinned: $("destPinnedCheck").checked, monitor_enabled: $("destMonitorCheck").checked, monitor_schedule: "*/5 * * * *" };
+      if (assertRes.assertions) payload.assertions = assertRes.assertions;
+      else if (payload.id) payload.assertions = null;
+      const ok = await saveDestinationObj(payload);
       if (!ok) return state.deps.syncValidity(targetEl, state.lastSaveError || "Unable to save destination.");
       finishEditor("saved");
       if (state.mode === "live" && state.deps.onLiveWorkspaceRefresh) state.deps.onLiveWorkspaceRefresh();
       state.deps.announce("Saved destination " + name + ".");
-    } finally {
-      saveBtn.setAttribute("aria-busy", "false");
-    }
+    } finally { saveBtn.setAttribute("aria-busy", "false"); }
   }
 
   function handleTableAction(ev) {
     const btn = ev.target.closest("[data-dest-action]");
     if (!btn) return;
-    const action = btn.getAttribute("data-dest-action"), id = btn.getAttribute("data-dest-id");
-    const dest = state.items.find((x) => x.id === id);
+    const action = btn.getAttribute("data-dest-action"), id = btn.getAttribute("data-dest-id"), dest = state.items.find((x) => x.id === id);
     if (!dest) return;
     const dlg = $("savedDestsDialog");
-    if (action === "run") {
-      if (dlg && (dlg.open || (typeof dlg.hasAttribute === "function" && dlg.hasAttribute("open")))) closeDialog(dlg, "run");
-      return runDestinationById(id, btn);
-    }
+    if (action === "run") { if (dlg && (dlg.open || (typeof dlg.hasAttribute === "function" && dlg.hasAttribute("open")))) closeDialog(dlg, "run"); return runDestinationById(id, btn); }
     if (action === "edit") return openEditor(dest, { returnToManager: Boolean(btn.closest("#savedDestsDialog")) });
     if (action === "toggle-pin" || action === "toggle-monitor") {
       const isPin = action === "toggle-pin", nextVal = isPin ? !dest.pinned : !dest.monitor_enabled;
       return saveDestinationObj(Object.assign({}, dest, isPin ? { pinned: nextVal } : { monitor_enabled: nextVal })).then((ok) => {
         if (!ok) return state.deps.announce(state.lastSaveError || "Unable to update destination.");
         if (!isPin && state.mode === "live" && state.deps.onLiveWorkspaceRefresh) state.deps.onLiveWorkspaceRefresh();
-        state.deps.announce(isPin
-          ? (nextVal ? "Pinned " : "Unpinned ") + dest.name + "."
-          : (nextVal ? "Enabled 5-minute monitoring for " : "Paused monitoring for ") + dest.name + ".");
+        state.deps.announce(isPin ? (nextVal ? "Pinned " : "Unpinned ") + dest.name + "." : (nextVal ? "Enabled 5-minute monitoring for " : "Paused monitoring for ") + dest.name + ".");
       });
     }
     if (action === "delete") {
-      if (btn.dataset.confirm !== "1") {
-        btn.dataset.confirm = "1";
-        btn.textContent = "Confirm?";
-        globalScope.setTimeout(() => {
-          if (btn.isConnected && btn.dataset.confirm === "1") { delete btn.dataset.confirm; btn.textContent = "Delete"; }
-        }, 3500);
-        return;
-      }
+      if (btn.dataset.confirm !== "1") { btn.dataset.confirm = "1"; btn.textContent = "Confirm?"; globalScope.setTimeout(() => { if (btn.isConnected && btn.dataset.confirm === "1") { delete btn.dataset.confirm; btn.textContent = "Delete"; } }, 3500); return; }
       deleteDestinationById(id);
     }
   }
 
   function bindEvents() {
     const on = (id, ev, fn) => { const n = $(id); if (n) n.addEventListener(ev, fn); };
-    on("pinnedList", "click", (ev) => {
-      const chip = ev.target.closest("[data-dest-id]");
-      const dest = chip && state.items.find((x) => x.id === chip.getAttribute("data-dest-id"));
-      if (dest && state.deps.onSelectPinned) state.deps.onSelectPinned(dest);
-    });
-    on("pinnedSweepSummary", "click", (ev) => {
-      const chip = ev.target.closest("[data-sweep-index]");
-      const item = chip && state.sweepResults[Number(chip.getAttribute("data-sweep-index"))];
-      if (item && item.outcome) state.deps.onShowOutcome(item.outcome, item.destination);
-    });
-    on("wakeMacChips", "click", (ev) => {
-      const chip = ev.target.closest("[data-wake-id]");
-      const dest = chip && state.items.find((x) => x.id === chip.getAttribute("data-wake-id"));
-      if (dest && state.deps.onSelectWakeMac) state.deps.onSelectWakeMac(dest);
-    });
+    on("pinnedList", "click", (ev) => { const chip = ev.target.closest("[data-dest-id]"); const dest = chip && state.items.find((x) => x.id === chip.getAttribute("data-dest-id")); if (dest && state.deps.onSelectPinned) state.deps.onSelectPinned(dest); });
+    on("pinnedSweepSummary", "click", (ev) => { const chip = ev.target.closest("[data-sweep-index]"); const item = chip && state.sweepResults[Number(chip.getAttribute("data-sweep-index"))]; if (item && item.outcome) state.deps.onShowOutcome(item.outcome, item.destination); });
+    on("wakeMacChips", "click", (ev) => { const chip = ev.target.closest("[data-wake-id]"); const dest = chip && state.items.find((x) => x.id === chip.getAttribute("data-wake-id")); if (dest && state.deps.onSelectWakeMac) state.deps.onSelectWakeMac(dest); });
     on("scanPinnedBtn", "click", scanPinned);
     on("topAddDestBtn", "click", () => openEditor({}, { returnToManager: false }));
     ["addDestinationBtn", "emptyAddDestBtn"].forEach((id) => on(id, "click", () => openEditor({}, { returnToManager: true })));
@@ -439,10 +442,9 @@
     on("destCancelBtn", "click", () => finishEditor("cancel"));
     state.deps.wireRequired($("destNameInput"), "Enter a display name.");
     state.deps.wireRequired($("destTargetInput"), "Enter a host, IP, or URL.");
-    on("destMacInput", "input", () => {
-      const val = $("destMacInput").value.trim();
-      if (!val || MAC_RE.test(val)) state.deps.syncValidity($("destMacInput"), "");
-    });
+    on("destMacInput", "input", () => { const val = $("destMacInput").value.trim(); if (!val || MAC_RE.test(val)) state.deps.syncValidity($("destMacInput"), ""); });
+    ["destAssertStatusInput", "destAssertTlsInput", "destAssertBodyInput", "destAssertRegexInput", "destAssertNodeInput"].forEach((id) => on(id, "input", () => setAssertError("")));
+    on("destAssertMethodSelect", "change", () => setAssertError(""));
     const dlg = $("savedDestsDialog");
     state.deps.bindDialogDismiss(dlg);
     if (dlg) dlg.addEventListener("close", resetEditorState);

@@ -79,6 +79,11 @@ func (g *TargetGuard) BlockPrivate() bool {
 	return g.blockPrivate
 }
 
+// HasAllowlist reports whether explicit allow CIDRs are configured.
+func (g *TargetGuard) HasAllowlist() bool {
+	return g != nil && len(g.allowNets) > 0
+}
+
 // SanitizeTarget trims outer whitespace and rejects empty strings, leading '-',
 // internal whitespace, control characters, and URL/path characters ('/', '\', '?', '#').
 func SanitizeTarget(raw string) (string, error) {

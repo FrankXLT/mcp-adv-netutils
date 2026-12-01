@@ -149,8 +149,12 @@ func hopRole(h *DiffPingHop) string {
 		return h.role
 	}
 	for _, m := range []struct{ substr, role string }{
-		{"Local Adapter", "local"}, {"Gateway", "gateway"}, {"WG/WAN Peer", "wg"},
-		{"WAN Reference", "wan_ref"}, {"Public DNS", "wan_ref"}, {"Target", "target"},
+		{"Local Adapter", "local"},
+		{"Gateway", "gateway"},
+		{"WG/WAN Peer", "wg"},
+		{"WAN Reference", "wan_ref"},
+		{"Public DNS", "wan_ref"},
+		{"Target", "target"},
 	} {
 		if strings.Contains(h.Stage, m.substr) {
 			return m.role

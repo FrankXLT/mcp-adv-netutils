@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -293,4 +294,76 @@ func assertWatchlistHasKey(t *testing.T, h http.Handler, key string, want bool) 
 		}
 	}
 	assert.Equal(t, want, found, "watchlist key=%s", key)
+}
+
+func TestDestinationsAssertionsValidationAndWatchlistSync(t *testing.T) {
+	t.Parallel()
+	deps := newTestStudio(t, "")
+
+	for _, badBody := range []string{
+		`{"name":"BadStatus","target":"https://api.example.com","default_check":"http_ping","assertions":{"expected_status":"999"}}`,
+		`{"name":"BadMethod","target":"https://api.example.com","default_check":"http_ping","assertions":{"http_method":"TRACE"}}`,
+		`{"name":"BadTLS","target":"https://api.example.com","default_check":"http_ping","assertions":{"min_tls_days":-1}}`,
+		`{"name":"BadRegex","target":"https://api.example.com","default_check":"http_ping","assertions":{"body_regex":"[unclosed"}}`,
+		`{"name":"LongRegex","target":"https://api.example.com","default_check":"http_ping","assertions":{"body_regex":"` + strings.Repeat("a", 257) + `"}}`,
+	} {
+		rr := doReq(t, deps.handler, http.MethodPost, "/api/destinations", badBody)
+		assert.Equal(t, http.StatusBadRequest, rr.Code, "body=%s resp=%s", badBody, rr.Body.String())
+		assert.NotEmpty(t, decodeMap(t, rr)["error"])
+	}
+
+	createResp := doReq(t, deps.handler, http.MethodPost, "/api/destinations", `{
+		"name":"Edge API","target":"https://192.0.2.10/health","default_check":"http_ping",
+		"monitor_enabled":true,"monitor_schedule":"*/5 * * * *",
+		"assertions":{"node":" edge-api ","http_method":"get","expected_status":" 200-299 ","min_tls_days":14,"body_contains":" ok ","body_regex":"^ok$"}
+	}`)
+	require.Equal(t, http.StatusOK, createResp.Code, "body=%s", createResp.Body.String())
+	var saved struct {
+		Item store.SavedDestination `json:"item"`
+	}
+	require.NoError(t, json.Unmarshal(createResp.Body.Bytes(), &saved))
+	require.NotNil(t, saved.Item.Assertions)
+	assert.Equal(t, "edge-api", saved.Item.Assertions.Node)
+	assert.Equal(t, "GET", saved.Item.Assertions.HTTPMethod)
+	assert.Equal(t, "200-299", saved.Item.Assertions.ExpectedStatus)
+	assert.Equal(t, 14, saved.Item.Assertions.MinTLSDays)
+	assert.Equal(t, "ok", saved.Item.Assertions.BodyContains)
+	assert.Equal(t, "^ok$", saved.Item.Assertions.BodyRegex)
+
+	listResp := doReq(t, deps.handler, http.MethodGet, "/api/destinations", "")
+	require.Equal(t, http.StatusOK, listResp.Code)
+	var listed struct {
+		Destinations []store.SavedDestination `json:"destinations"`
+	}
+	require.NoError(t, json.Unmarshal(listResp.Body.Bytes(), &listed))
+	require.Len(t, listed.Destinations, 1)
+	require.NotNil(t, listed.Destinations[0].Assertions)
+	assert.Equal(t, "200-299", listed.Destinations[0].Assertions.ExpectedStatus)
+
+	wlResp := doReq(t, deps.handler, http.MethodGet, "/api/watchlist", "")
+	require.Equal(t, http.StatusOK, wlResp.Code)
+	var wlOut struct {
+		Items []cronmon.WatchItem `json:"items"`
+	}
+	require.NoError(t, json.Unmarshal(wlResp.Body.Bytes(), &wlOut))
+	var synced *cronmon.WatchItem
+	for i := range wlOut.Items {
+		if wlOut.Items[i].Key == "dest_"+saved.Item.ID {
+			synced = &wlOut.Items[i]
+			break
+		}
+	}
+	require.NotNil(t, synced)
+	assert.Equal(t, "edge-api", synced.Node)
+	require.NotNil(t, synced.Assertions)
+	assert.Equal(t, "GET", synced.Assertions.HTTPMethod)
+	assert.Equal(t, "200-299", synced.Assertions.ExpectedStatus)
+
+	clearResp := doReq(t, deps.handler, http.MethodPut, "/api/destinations/"+saved.Item.ID, `{"assertions":{}}`)
+	require.Equal(t, http.StatusOK, clearResp.Code, "body=%s", clearResp.Body.String())
+	var cleared struct {
+		Item store.SavedDestination `json:"item"`
+	}
+	require.NoError(t, json.Unmarshal(clearResp.Body.Bytes(), &cleared))
+	assert.Nil(t, cleared.Item.Assertions)
 }

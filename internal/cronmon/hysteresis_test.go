@@ -209,3 +209,192 @@ func TestWebhookDispatchAndNormalizationAndStatusCard(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "WARN", cardWarn.Status)
 }
+
+func TestWatchItemPolicyOptInGuardAndValidation(t *testing.T) {
+	t.Parallel()
+
+	require.ErrorIs(t, ValidateWatchItemPolicy(nil), ErrInvalidWatchlist)
+
+	for _, tool := range []string{"wan_speed_test", "iperf3_probe"} {
+		item := WatchItem{Key: "bw-" + tool, Schedule: "0 * * * *", Tool: tool, Target: "10.0.0.1"}
+		err := ValidateWatchlist(&WatchlistFile{Version: 1, Items: []WatchItem{item}})
+		require.ErrorIs(t, err, ErrInvalidWatchlist)
+		assert.Contains(t, err.Error(), "allow_cron: true")
+
+		item.Args = map[string]any{"allow_cron": false}
+		require.ErrorIs(t, ValidateWatchItemPolicy(&item), ErrInvalidWatchlist)
+
+		item.Args = map[string]any{"allow_cron": "true"}
+		require.ErrorIs(t, ValidateWatchItemPolicy(&item), ErrInvalidWatchlist)
+
+		item.Args = map[string]any{"allow_cron": true}
+		require.NoError(t, ValidateWatchlist(&WatchlistFile{Version: 1, Items: []WatchItem{item}}))
+	}
+
+	badMethod := WatchItem{
+		Key: "m1", Schedule: "* * * * *", Tool: "http_ping", Target: "https://web.lan",
+		Assertions: &store.MonitorAssertions{HTTPMethod: "TRACE"},
+	}
+	require.ErrorIs(t, ValidateWatchItemPolicy(&badMethod), ErrInvalidWatchlist)
+
+	badStatus := WatchItem{
+		Key: "s1", Schedule: "* * * * *", Tool: "http_ping", Target: "https://web.lan",
+		Assertions: &store.MonitorAssertions{HTTPMethod: "head", ExpectedStatus: "999"},
+	}
+	require.ErrorIs(t, ValidateWatchItemPolicy(&badStatus), ErrInvalidWatchlist)
+}
+
+func TestWatchItemNodeAssertionsRoundTripAndManage(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := openTestJobStore(t)
+	wlPath := filepath.Join(t.TempDir(), "watchlist.yaml")
+
+	want := &WatchlistFile{
+		Version: 1,
+		Items: []WatchItem{{
+			Key: "api-health", Schedule: "*/5 * * * *", Tool: "http_ping",
+			Target: "https://api.lan:8443/health", Node: "edge-gw", Enabled: true,
+			Assertions: &store.MonitorAssertions{
+				Node: "edge-gw", HTTPMethod: "HEAD", ExpectedStatus: "200,204",
+				MinTLSDays: 14, BodyContains: "ok", BodyRegex: `^ok$`,
+			},
+		}},
+	}
+	require.NoError(t, SaveWatchlist(wlPath, want))
+	got, err := LoadWatchlist(wlPath)
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+
+	sched := newTestScheduler(t, s, wlPath, nil, func(_ context.Context, _ WatchItem) (*RunResult, error) {
+		return &RunResult{Status: "OK", Summary: "ok"}, nil
+	}, nil)
+	_, err = sched.ManageWatchlist(ctx, ManageParams{
+		Action: "add", Key: "web-2", Schedule: "*/5 * * * *", Tool: "http_ping",
+		Target: "https://web2.lan/status", Node: "node-b",
+		Assertions: &store.MonitorAssertions{HTTPMethod: "GET", ExpectedStatus: "200-299", BodyRegex: `status`},
+	})
+	require.NoError(t, err)
+
+	_, err = sched.ManageWatchlist(ctx, ManageParams{
+		Action: "update", Key: "web-2",
+		Assertions: &store.MonitorAssertions{BodyRegex: "[unclosed"},
+	})
+	require.ErrorIs(t, err, ErrInvalidWatchlist)
+
+	upd, err := sched.ManageWatchlist(ctx, ManageParams{
+		Action: "update", Key: "web-2", Node: "node-b2",
+		Assertions: &store.MonitorAssertions{HTTPMethod: "POST", ExpectedStatus: "201", MinTLSDays: 7},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, upd.Item)
+	assert.Equal(t, "node-b2", upd.Item.Node)
+	require.NotNil(t, upd.Item.Assertions)
+	assert.Equal(t, "POST", upd.Item.Assertions.HTTPMethod)
+	assert.Equal(t, 7, upd.Item.Assertions.MinTLSDays)
+
+	reloaded, err := LoadWatchlist(wlPath)
+	require.NoError(t, err)
+	assert.Equal(t, "node-b2", reloaded.Items[1].Node)
+	assert.Equal(t, "201", reloaded.Items[1].Assertions.ExpectedStatus)
+
+	cleared, err := sched.ManageWatchlist(ctx, ManageParams{
+		Action: "update", Key: "web-2", ClearNode: true, ClearAssertions: true,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, cleared.Item)
+	assert.Empty(t, cleared.Item.Node)
+	assert.Nil(t, cleared.Item.Assertions)
+
+	reloadedCleared, err := LoadWatchlist(wlPath)
+	require.NoError(t, err)
+	assert.Empty(t, reloadedCleared.Items[1].Node)
+	assert.Nil(t, reloadedCleared.Items[1].Assertions)
+
+	// Passing whitespace-only assertions normalizes to nil rather than persisting empty rules.
+	_, err = sched.ManageWatchlist(ctx, ManageParams{
+		Action: "update", Key: "web-2", Assertions: &store.MonitorAssertions{ExpectedStatus: "  ", HTTPMethod: " "},
+	})
+	require.NoError(t, err)
+	reloadedNorm, err := LoadWatchlist(wlPath)
+	require.NoError(t, err)
+	assert.Nil(t, reloadedNorm.Items[1].Assertions)
+}
+
+func TestExecuteAndRecordIncidentsAndStatusCardNotes(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := openTestJobStore(t)
+
+	statuses := []string{"OK", "WARN", "FAIL", "OK"}
+	var idx int
+	now := time.Unix(1_700_000_000, 0).UTC()
+	sched := newTestScheduler(t, s, "", &WatchlistFile{
+		Version: 1,
+		Items: []WatchItem{{
+			Key: "edge-http", Schedule: "*/5 * * * *", Tool: "http_ping",
+			Target: "https://web.lan:8443/health", Enabled: true,
+		}},
+	}, func(_ context.Context, _ WatchItem) (*RunResult, error) {
+		st := statuses[idx]
+		idx++
+		return &RunResult{Status: st, Summary: "tick-" + st, DurationMS: 12}, nil
+	}, func() time.Time {
+		now = now.Add(time.Minute)
+		return now
+	})
+
+	for range statuses {
+		_, err := sched.RunItemNow(ctx, "edge-http")
+		require.NoError(t, err)
+	}
+
+	summary, card, err := sched.BuildCronStatusCard(ctx, "24h")
+	require.NoError(t, err)
+	require.Len(t, summary.RecentIncidents, 3)
+
+	transitions := make([]string, 0, len(summary.RecentIncidents))
+	for _, inc := range summary.RecentIncidents {
+		assert.Equal(t, "web.lan", inc.Node)
+		transitions = append(transitions, inc.PrevState+"->"+inc.NextState)
+	}
+	assert.Equal(t, []string{"Failed->Recovered", "Warning->Failed", "Healthy->Warning"}, transitions)
+	assert.Contains(t, card.Notes, "Incident: web.lan/https://web.lan:8443/health Failed->Recovered (tick-OK)")
+	assert.Contains(t, card.Notes, "Incident: web.lan/https://web.lan:8443/health Warning->Failed (tick-FAIL)")
+	assert.Contains(t, card.Notes, "Incident: web.lan/https://web.lan:8443/health Healthy->Warning (tick-WARN)")
+}
+
+func TestMergeAssertionArgsAndDeriveNodeGroup(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "rack-1", DeriveNodeGroup("  rack-1 ", "https://web.lan:8443/api"))
+	assert.Equal(t, "web.lan", DeriveNodeGroup("", "https://web.lan:8443/api"))
+	assert.Equal(t, "::1", DeriveNodeGroup("", "https://[::1]:8443/health"))
+	assert.Equal(t, "10.0.0.5", DeriveNodeGroup("", "10.0.0.5:9100"))
+	assert.Equal(t, "nas.lan", DeriveNodeGroup("", "nas.lan"))
+
+	item := &WatchItem{
+		Key: "k1",
+		Args: map[string]any{
+			"method":        "POST",
+			"body_contains": "  ",
+			"min_tls_days":  0,
+		},
+		Assertions: &store.MonitorAssertions{
+			HTTPMethod: "head", ExpectedStatus: "200,204", MinTLSDays: 21,
+			BodyContains: "healthy", BodyRegex: `^healthy$`,
+		},
+	}
+	merged := MergeAssertionArgs(item, item.Args)
+	assert.Equal(t, "POST", merged["method"])
+	assert.Equal(t, "200,204", merged["expected_status"])
+	assert.Equal(t, 21, merged["min_tls_days"])
+	assert.Equal(t, "healthy", merged["body_contains"])
+	assert.Equal(t, `^healthy$`, merged["body_regex"])
+
+	// Verify item.Args was not mutated.
+	assert.Equal(t, "POST", item.Args["method"])
+	assert.Equal(t, 0, item.Args["min_tls_days"])
+	assert.NotContains(t, item.Args, "expected_status")
+	assert.NotContains(t, item.Args, "body_regex")
+}

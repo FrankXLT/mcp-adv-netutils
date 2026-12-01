@@ -23,14 +23,18 @@ import (
 
 // ManageParams defines inputs for ManageWatchlist operations.
 type ManageParams struct {
-	Action         string         `json:"action"`
-	Key            string         `json:"key,omitempty"`
-	Schedule       string         `json:"schedule,omitempty"`
-	Tool           string         `json:"tool,omitempty"`
-	Target         string         `json:"target,omitempty"`
-	Args           map[string]any `json:"args,omitempty"`
-	Enabled        *bool          `json:"enabled,omitempty"`
-	TimeoutSeconds int            `json:"timeout_seconds,omitempty"`
+	Action          string                   `json:"action"`
+	Key             string                   `json:"key,omitempty"`
+	Schedule        string                   `json:"schedule,omitempty"`
+	Tool            string                   `json:"tool,omitempty"`
+	Target          string                   `json:"target,omitempty"`
+	Node            string                   `json:"node,omitempty"`
+	ClearNode       bool                     `json:"clear_node,omitempty"`
+	Args            map[string]any           `json:"args,omitempty"`
+	Enabled         *bool                    `json:"enabled,omitempty"`
+	TimeoutSeconds  int                      `json:"timeout_seconds,omitempty"`
+	Assertions      *store.MonitorAssertions `json:"assertions,omitempty"`
+	ClearAssertions bool                     `json:"clear_assertions,omitempty"`
 }
 
 // ManageResult reports the outcome of a ManageWatchlist call.
@@ -127,7 +131,7 @@ func (s *Scheduler) BuildCronStatusCard(ctx context.Context, period string) (*st
 			healthStates = append(healthStates, rows[i].Status)
 		}
 	}
-	overall, notes := cronStatusAndNotes(activeAlerts, pendingWarn, summary.States)
+	overall, notes := cronStatusAndNotes(activeAlerts, pendingWarn, summary)
 	card := &ascii.ReportCard{
 		Title: "CRON WATCHLIST", Subtitle: summary.Period, ToolName: "get_cron_status",
 		Status: overall, DurationMS: time.Since(start).Milliseconds(),
@@ -177,7 +181,12 @@ func (s *Scheduler) executeAndRecord(ctx context.Context, item *WatchItem) (stor
 	if err := s.store.SaveJob(ctx, rec); err != nil {
 		return store.CronStateRecord{}, fmt.Errorf("save cron job for %q: %w", item.Key, err)
 	}
-	state, alertFlipped, err := s.store.RecordCronTick(ctx, item.Key, item.Tool, item.Target, status, rec.JobID, summary, durationMS, tickNow)
+	node := item.Node
+	if node == "" && item.Assertions != nil {
+		node = item.Assertions.Node
+	}
+	state, alertFlipped, err := s.store.RecordCronTickWithNode(ctx, item.Key, DeriveNodeGroup(node, item.Target),
+		item.Tool, item.Target, status, rec.JobID, summary, durationMS, tickNow)
 	if err != nil {
 		return store.CronStateRecord{}, fmt.Errorf("record cron tick for %q: %w", item.Key, err)
 	}
@@ -239,11 +248,8 @@ func (s *Scheduler) dispatchWebhook(ctx context.Context, rawURL string, state *s
 
 func newDefaultHTTPClient(guard *security.TargetGuard) *http.Client {
 	return &http.Client{
-		Timeout: defaultWebhookTimeout,
-		Transport: &http.Transport{
-			Proxy: nil, DialContext: guard.DialContext,
-			DisableKeepAlives: true, IdleConnTimeout: defaultWebhookTimeout,
-		},
+		Timeout:   defaultWebhookTimeout,
+		Transport: &http.Transport{Proxy: nil, DialContext: guard.DialContext, DisableKeepAlives: true, IdleConnTimeout: defaultWebhookTimeout},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= maxWebhookRedirects {
 				return fmt.Errorf("webhook stopped after %d redirects", maxWebhookRedirects)
@@ -315,8 +321,9 @@ func applyWatchlistMutation(nextWL *WatchlistFile, key string, params *ManagePar
 		}
 		added := WatchItem{
 			Key: key, Schedule: strings.TrimSpace(params.Schedule), Tool: strings.TrimSpace(params.Tool),
-			Target: strings.TrimSpace(params.Target), Args: cloneAnyMap(params.Args),
-			Enabled: params.Enabled == nil || *params.Enabled, TimeoutSeconds: params.TimeoutSeconds,
+			Target: strings.TrimSpace(params.Target), Node: strings.TrimSpace(params.Node),
+			Args: cloneAnyMap(params.Args), Enabled: params.Enabled == nil || *params.Enabled,
+			TimeoutSeconds: params.TimeoutSeconds, Assertions: normalizeWatchAssertions(params.Assertions),
 		}
 		nextWL.Items = append(nextWL.Items, added)
 		return cloneWatchItem(&added), true, nil
@@ -353,8 +360,18 @@ func applyItemUpdate(item *WatchItem, params *ManageParams) error {
 	if target := strings.TrimSpace(params.Target); target != "" {
 		item.Target = target
 	}
+	if params.ClearNode {
+		item.Node = ""
+	} else if node := strings.TrimSpace(params.Node); node != "" {
+		item.Node = node
+	}
 	if params.Args != nil {
 		item.Args = cloneAnyMap(params.Args)
+	}
+	if params.ClearAssertions {
+		item.Assertions = nil
+	} else if params.Assertions != nil {
+		item.Assertions = normalizeWatchAssertions(params.Assertions)
 	}
 	if params.Enabled != nil {
 		item.Enabled = *params.Enabled
@@ -368,13 +385,23 @@ func applyItemUpdate(item *WatchItem, params *ManageParams) error {
 	return nil
 }
 
-func findItemIndex(items []WatchItem, key string) int {
-	for i := range items {
-		if items[i].Key == key {
-			return i
-		}
+func normalizeWatchAssertions(a *store.MonitorAssertions) *store.MonitorAssertions {
+	if a == nil {
+		return nil
 	}
-	return -1
+	norm := store.MonitorAssertions{
+		Node: strings.TrimSpace(a.Node), HTTPMethod: strings.ToUpper(strings.TrimSpace(a.HTTPMethod)),
+		ExpectedStatus: strings.TrimSpace(a.ExpectedStatus), MinTLSDays: a.MinTLSDays,
+		BodyContains: strings.TrimSpace(a.BodyContains), BodyRegex: strings.TrimSpace(a.BodyRegex),
+	}
+	if norm == (store.MonitorAssertions{}) {
+		return nil
+	}
+	return &norm
+}
+
+func findItemIndex(items []WatchItem, key string) int {
+	return slices.IndexFunc(items, func(it WatchItem) bool { return it.Key == key })
 }
 
 func normalizeRunResult(res *RunResult, runErr error, wallMS int64) (string, string, string, string, int64) {
@@ -469,30 +496,4 @@ func buildCronRowsAndCounts(states []store.CronStateRecord) ([]ascii.TableRow, i
 		rows = append(rows, ascii.TableRow{Status: rowStatus, Cells: []string{st.JobKey, st.ToolName, st.Target, hystBadge, detail}})
 	}
 	return rows, activeAlerts, pendingWarn
-}
-
-func cronStatusAndNotes(activeAlerts, pendingWarn int, states []store.CronStateRecord) (string, []string) {
-	status := "OK"
-	switch {
-	case activeAlerts > 0:
-		status = "FAIL"
-	case pendingWarn > 0:
-		status = "WARN"
-	default:
-		for i := range states {
-			if normalizeCronStatus(states[i].LastStatus) != "OK" {
-				status = "WARN"
-				break
-			}
-		}
-	}
-	notes := []string{"Two-Tick Alert Hysteresis: alerts trigger only at >= 2 consecutive non-OK ticks."}
-	for i := range states {
-		st := &states[i]
-		if st.ActiveAlert || st.ConsecutiveNonOK > 0 {
-			notes = append(notes, fmt.Sprintf("%s last_job_id=%s status=%s (%d consecutive)",
-				st.JobKey, st.LastJobID, st.LastStatus, st.ConsecutiveNonOK))
-		}
-	}
-	return status, notes
 }

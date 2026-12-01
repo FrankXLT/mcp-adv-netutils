@@ -173,7 +173,7 @@ func executeNetworkInfo(ctx context.Context, params NetworkInfoParams, guard *se
 	}()
 	wg.Wait()
 
-	allowActiveProbe := !(params.IncludeWAN != nil && !*params.IncludeWAN && params.RunQuickProbes != nil && !*params.RunQuickProbes)
+	allowActiveProbe := params.IncludeWAN == nil || *params.IncludeWAN || params.RunQuickProbes == nil || *params.RunQuickProbes
 	return &NetworkInfoResult{
 		Host: host, Interfaces: ifaces, DefaultGateway: gw, DNSServers: dnsServers,
 		WAN: wan, Subnet24: buildSubnet24Map(ctx, explicitSubnet, ifaces, host, gw, effectiveGuard, allowActiveProbe),

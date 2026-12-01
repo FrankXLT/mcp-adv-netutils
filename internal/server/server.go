@@ -37,6 +37,7 @@ type NetUtilsConfig struct {
 	Deadbolt               *security.Deadbolt
 	DefaultStdio           bool
 	AllowLockedCronSummary bool
+	GlobalpingToken        string
 }
 
 const (
@@ -45,7 +46,7 @@ const (
 	defaultStyle   = "default"
 )
 
-// SetupTools creates and configures the MCP server with all 35 network utility tools.
+// SetupTools creates and configures the MCP server with all 38 network utility tools.
 func SetupTools(config *NetUtilsConfig) (*mcpserver.MCPServer, error) {
 	s, _, err := SetupServerWithDispatcher(config)
 	if err != nil {
@@ -80,6 +81,7 @@ func SetupServerWithDispatcher(config *NetUtilsConfig) (*mcpserver.MCPServer, *d
 			HTTP:                   config.HTTPPingConfig,
 			TLS:                    config.TLSConfig,
 			AllowLockedCronSummary: config.AllowLockedCronSummary,
+			GlobalpingToken:        config.GlobalpingToken,
 		})
 		if err != nil {
 			return nil, nil, fmt.Errorf("create dispatcher: %w", err)

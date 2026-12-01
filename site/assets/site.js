@@ -13,7 +13,7 @@
   const QUICKSTARTS = {
     stdio: {
       cmd: "docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio",
-      caption: "Runs all 35 network check, utility, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required.",
+      caption: "Runs all 38 network check, utility, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required.",
     },
     http: {
       cmd: "./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data",
@@ -25,7 +25,7 @@
     },
   };
   const MCP_TOOL_CATALOG_META = {
-    total: 35,
+    total: 38,
     featuredTool: "manage_saved_destinations",
     featuredDetail: "list | save | delete | run with TargetGuard validation and automatic dest_<id> cron watchlist synchronization",
   };

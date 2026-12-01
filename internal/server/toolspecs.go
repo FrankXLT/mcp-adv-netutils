@@ -41,10 +41,11 @@ func newDNSQueryTool(name, description string, recordTypes []string) mcp.Tool {
 
 func buildAllToolSpecs() []mcp.Tool {
 	dnsRecordTypes := getDNSRecordTypes()
-	specs := make([]mcp.Tool, 0, 35)
+	specs := make([]mcp.Tool, 0, 38)
 	specs = append(specs, buildCoreNameAndInfoTools(dnsRecordTypes)...)
 	specs = append(specs, buildCoreConnectivityTools()...)
 	specs = append(specs, buildActiveProbeTools()...)
+	specs = append(specs, buildWave2DiagnosticTools()...)
 	specs = append(specs, buildDiffRecipeTools()...)
 	specs = append(specs, buildStackRecipeTools()...)
 	specs = append(specs, buildAdminAndDeadboltTools()...)
@@ -103,6 +104,10 @@ func buildCoreConnectivityTools() []mcp.Tool {
 				mcp.DefaultString("GET"),
 			),
 			mcp.WithNumber("count", mcp.Description("Number of HTTP requests to send; defaults to 1"), mcp.DefaultNumber(1)),
+			mcp.WithString("expected_status", mcp.Description("Optional expected HTTP status code, list, or range (e.g. '200', '200,204', or '200-299')")),
+			mcp.WithNumber("min_tls_days", mcp.Description("Optional minimum remaining TLS certificate validity in days")),
+			mcp.WithString("body_contains", mcp.Description("Optional substring that must appear in the HTTP response body")),
+			mcp.WithString("body_regex", mcp.Description("Optional RE2 regular expression that the HTTP response body must match")),
 		),
 		newTool("traceroute", "Execute hop-by-hop route tracing to isolate intermediate gateways, network latency, and packet loss",
 			mcp.WithString("target", mcp.Required(), mcp.Description("Destination IPv4, IPv6, or hostname (e.g. 1.1.1.1 or example.com)")),
@@ -268,6 +273,8 @@ func buildAdminAndDeadboltTools() []mcp.Tool {
 			mcp.WithObject("args", mcp.Description("Optional tool argument map")),
 			mcp.WithBoolean("enabled", mcp.Description("Whether the watchlist entry is enabled")),
 			mcp.WithNumber("timeout_seconds", mcp.Description("Execution timeout in seconds")),
+			mcp.WithString("node", mcp.Description("Optional node or site identifier for the watchlist target")),
+			assertionsObjectOption(false, "Optional HTTP assertion config (http_method, expected_status, min_tls_days, body_contains, body_regex)"),
 		),
 		newTool("manage_saved_destinations", "List, save, delete, or run persisted saved destinations with optional cron monitoring sync",
 			mcp.WithString("action",
@@ -284,6 +291,7 @@ func buildAdminAndDeadboltTools() []mcp.Tool {
 			mcp.WithBoolean("pinned", mcp.Description("Whether the destination is pinned")),
 			mcp.WithBoolean("monitor_enabled", mcp.Description("Whether recurring cron watchlist monitoring is enabled")),
 			mcp.WithString("monitor_schedule", mcp.Description("Cron schedule expression when monitoring is enabled (defaults to */5 * * * *)")),
+			assertionsObjectOption(true, "Optional HTTP/TLS/body assertion config (node, http_method, expected_status, min_tls_days, body_contains, body_regex)"),
 		),
 		newTool("get_job_report", "Retrieve an archived diagnostic job report by job_id and render it in the requested style",
 			mcp.WithString("job_id", mcp.Required(), mcp.Description("Archived job identifier (e.g. job_...)")),
@@ -292,5 +300,61 @@ func buildAdminAndDeadboltTools() []mcp.Tool {
 			mcp.WithString("passphrase", mcp.Required(), mcp.Description("Deadbolt unlock passphrase")),
 		),
 		newTool("lock_netutils", "Immediately re-lock Deadbolt passphrase protection"),
+	}
+}
+
+func assertionsObjectOption(includeNode bool, description string) mcp.ToolOption {
+	props := map[string]any{
+		"http_method":     map[string]any{"type": "string", "description": "Optional HTTP method override (e.g. GET, HEAD)"},
+		"expected_status": map[string]any{"type": "string", "description": "Optional expected HTTP status code, list, or range (e.g. 200, 200-299)"},
+		"min_tls_days":    map[string]any{"type": "number", "description": "Optional minimum remaining TLS certificate validity in days"},
+		"body_contains":   map[string]any{"type": "string", "description": "Optional substring required in the HTTP response body"},
+		"body_regex":      map[string]any{"type": "string", "description": "Optional RE2 regex that the HTTP response body must match"},
+	}
+	if includeNode {
+		props["node"] = map[string]any{"type": "string", "description": "Optional node or site identifier"}
+	}
+	return mcp.WithObject("assertions", mcp.Description(description), mcp.Properties(props))
+}
+
+func buildWave2DiagnosticTools() []mcp.Tool {
+	return []mcp.Tool{
+		newTool("geo_ping", "Run distributed ping, HTTP, DNS, or traceroute checks from Globalping probes across world regions",
+			mcp.WithString("target", mcp.Required(), mcp.Description("Target hostname, IP address, or URL to measure")),
+			mcp.WithString("type",
+				mcp.Description("Globalping measurement type (ping, http, dns, or traceroute); defaults to ping"),
+				mcp.Enum("ping", "http", "dns", "traceroute"),
+				mcp.DefaultString("ping"),
+			),
+			mcp.WithString("region", mcp.Description("Target region ('world', 'North America', 'Europe', 'Asia-Pacific', 'South America', 'Oceania', or custom filter)")),
+			mcp.WithArray("locations", mcp.WithStringItems(), mcp.Description("Optional explicit Globalping probe location filters")),
+			mcp.WithNumber("limit", mcp.Description("Number of distributed probes to request; defaults to 6"), mcp.DefaultNumber(6)),
+			mcp.WithString("protocol", mcp.Description("Optional measurement protocol override (e.g. ICMP, TCP, HTTP, HTTPS, UDP)")),
+			mcp.WithNumber("port", mcp.Description("Optional target port for TCP/HTTP/DNS/traceroute checks")),
+			mcp.WithString("record_type", mcp.Description("Optional DNS record type when type=dns")),
+			mcp.WithString("path", mcp.Description("Optional HTTP request path when type=http")),
+		),
+		newTool("iperf3_probe", "Run pure-Go TCP or UDP iPerf3 throughput, retransmit, jitter, and loss measurements (Deadbolt-protected)",
+			mcp.WithString("target", mcp.Required(), mcp.Description("Target iPerf3 server hostname or IP address")),
+			mcp.WithNumber("port", mcp.Description("Target iPerf3 port; defaults to 5201"), mcp.DefaultNumber(5201)),
+			mcp.WithString("protocol",
+				mcp.Description("Transport protocol (tcp or udp); defaults to tcp"),
+				mcp.Enum("tcp", "udp"),
+				mcp.DefaultString("tcp"),
+			),
+			mcp.WithNumber("duration_seconds", mcp.Description("Measurement duration in seconds (1-15); defaults to 5"), mcp.DefaultNumber(5), mcp.Min(1), mcp.Max(15)),
+			mcp.WithNumber("parallel", mcp.Description("Number of parallel streams (1-8); defaults to 1"), mcp.DefaultNumber(1), mcp.Min(1), mcp.Max(8)),
+			mcp.WithBoolean("reverse", mcp.Description("Run in reverse mode (server sends, client receives)")),
+			mcp.WithNumber("bandwidth_mbps", mcp.Description("Target UDP bitrate in Mbps; defaults to 10"), mcp.DefaultNumber(10)),
+		),
+		newTool("wan_speed_test", "Run opt-in WAN download/upload speed test with simultaneous idle vs loaded latency bufferbloat grading (manual trigger, Deadbolt-protected)",
+			mcp.WithString("target", mcp.Description("Optional target host or base URL for custom speed test endpoints")),
+			mcp.WithString("download_url", mcp.Description("Optional custom download payload URL")),
+			mcp.WithString("upload_url", mcp.Description("Optional custom upload endpoint URL")),
+			mcp.WithString("probe_url", mcp.Description("Optional latency probe URL for idle vs loaded bufferbloat sampling")),
+			mcp.WithNumber("duration_seconds", mcp.Description("Transfer phase duration in seconds (2-12); defaults to 4"), mcp.DefaultNumber(4), mcp.Min(2), mcp.Max(12)),
+			mcp.WithNumber("parallel", mcp.Description("Number of parallel streams (1-6); defaults to 3"), mcp.DefaultNumber(3), mcp.Min(1), mcp.Max(6)),
+			mcp.WithNumber("probe_interval_ms", mcp.Description("Latency probe interval in milliseconds; defaults to 100"), mcp.DefaultNumber(100)),
+		),
 	}
 }

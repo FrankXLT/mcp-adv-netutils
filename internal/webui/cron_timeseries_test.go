@@ -54,8 +54,7 @@ func TestAggregateJobsToBucketsAndFinalize(t *testing.T) {
 	assert.True(t, covered["2026-11-20"])
 	require.Len(t, byTS, 2)
 
-	buckets, normRange, samples, err := finalizeTimeseriesBuckets(byTS, "24h")
-	require.NoError(t, err)
+	buckets, normRange, samples := finalizeTimeseriesBuckets(byTS, "24h")
 	assert.Equal(t, "24h", normRange)
 	assert.Equal(t, int64(3), samples)
 	require.Len(t, buckets, 2)
@@ -86,8 +85,7 @@ func TestMergeDailyStatsIntoBucketsAndWeightedFallback(t *testing.T) {
 	}
 
 	mergeDailyStatsIntoBuckets(byTS, coveredDays, daily, nil, "2026-11-15", "2026-11-20")
-	buckets, normRange, samples, err := finalizeTimeseriesBuckets(byTS, "30d")
-	require.NoError(t, err)
+	buckets, normRange, samples := finalizeTimeseriesBuckets(byTS, "30d")
 	assert.Equal(t, "30d", normRange)
 	assert.Equal(t, int64(5), samples)
 	require.Len(t, buckets, 1)
@@ -410,8 +408,7 @@ func TestAggregateJobsToBucketsLatencyScoping(t *testing.T) {
 		{ToolName: "whois_query", Status: "WARN", DurationMS: 5000, CreatedAt: base.Add(2*time.Hour + 5*time.Minute).Unix()},
 	}
 	byTS, _ := aggregateJobsToBuckets(jobs, 3600)
-	buckets, _, samples, err := finalizeTimeseriesBuckets(byTS, "24h")
-	require.NoError(t, err)
+	buckets, _, samples := finalizeTimeseriesBuckets(byTS, "24h")
 	assert.Equal(t, int64(6), samples)
 	require.Len(t, buckets, 2)
 

@@ -26,9 +26,16 @@ type dailyKeyAgg struct {
 }
 
 type watchGroup struct {
-	key, target, tool string
-	jobKeys           map[string]struct{}
-	merged            *store.CronStateRecord
+	key, target, tool, node string
+	jobKeys                 map[string]struct{}
+	merged                  *store.CronStateRecord
+	assertions              *store.MonitorAssertions
+}
+
+type watchMergeInput struct {
+	key, target, tool, node string
+	state                   *store.CronStateRecord
+	assertions              *store.MonitorAssertions
 }
 
 func buildStripDays(daily []store.CronDailyStat) []stripDay {
@@ -102,12 +109,21 @@ func buildWatchlistRows(items []cronmon.WatchItem, cronStatus *store.CronSummary
 		if st != nil {
 			usedStates[it.Key] = struct{}{}
 		}
-		mergeWatchGroup(groups, &order, it.Key, it.Target, it.Tool, st)
+		node := it.Node
+		if node == "" && it.Assertions != nil {
+			node = it.Assertions.Node
+		}
+		mergeWatchGroup(groups, &order, &watchMergeInput{
+			key: it.Key, target: it.Target, tool: it.Tool, node: node,
+			state: st, assertions: it.Assertions,
+		})
 	}
 	for _, k := range slices.Sorted(maps.Keys(stateByKey)) {
 		if _, ok := usedStates[k]; !ok && !strings.HasPrefix(k, "dest_") {
 			st := stateByKey[k]
-			mergeWatchGroup(groups, &order, st.JobKey, st.Target, st.ToolName, st)
+			mergeWatchGroup(groups, &order, &watchMergeInput{
+				key: st.JobKey, target: st.Target, tool: st.ToolName, state: st,
+			})
 		}
 	}
 	rows := make([]watchlistRow, 0, len(order))
@@ -121,19 +137,32 @@ func normalizeWatchPair(tool, target string) string {
 	return strings.ToLower(strings.TrimSpace(tool)) + "\x00" + strings.ToLower(strings.TrimSpace(target))
 }
 
-func mergeWatchGroup(groups map[string]*watchGroup, order *[]string, key, target, tool string, st *store.CronStateRecord) {
-	pk := normalizeWatchPair(tool, target)
+func mergeWatchGroup(groups map[string]*watchGroup, order *[]string, in *watchMergeInput) {
+	pk := normalizeWatchPair(in.tool, in.target)
 	g := groups[pk]
+	node := cronmon.DeriveNodeGroup(in.node, in.target)
 	if g == nil {
-		g = &watchGroup{key: key, target: target, tool: tool, jobKeys: map[string]struct{}{key: {}}}
+		g = &watchGroup{
+			key: in.key, target: in.target, tool: in.tool, node: node,
+			jobKeys: map[string]struct{}{in.key: {}}, assertions: cloneMonitorAssertions(in.assertions),
+		}
 		groups[pk] = g
 		*order = append(*order, pk)
-	} else if key != "" {
-		g.jobKeys[key] = struct{}{}
-		if g.key == "" || (strings.HasPrefix(g.key, "dest_") && !strings.HasPrefix(key, "dest_")) {
-			g.key = key
+	} else {
+		if in.key != "" {
+			g.jobKeys[in.key] = struct{}{}
+			if g.key == "" || (strings.HasPrefix(g.key, "dest_") && !strings.HasPrefix(in.key, "dest_")) {
+				g.key = in.key
+			}
+		}
+		if g.node == "" || (!strings.HasPrefix(in.key, "dest_") && strings.TrimSpace(in.node) != "") {
+			g.node = node
+		}
+		if in.assertions != nil && (g.assertions == nil || !strings.HasPrefix(in.key, "dest_")) {
+			g.assertions = cloneMonitorAssertions(in.assertions)
 		}
 	}
+	st := in.state
 	if st == nil {
 		return
 	}
@@ -196,9 +225,16 @@ func makeWatchlistRow(g *watchGroup, dailyByKey map[string]dailyKeyAgg, jobStat 
 	if len(recent) == 0 {
 		recent = fallbackRecentStatuses(ok, warn, fail, health, lastTick)
 	}
+	hasTick := g.merged != nil || len(recent) > 0
+	assertionStatus := health
+	if g.merged == nil && len(recent) > 0 {
+		assertionStatus = recent[len(recent)-1]
+	}
 	return watchlistRow{
-		Key: g.key, Target: g.target, Check: g.tool, Health: health, Hysteresis: hyst,
+		Key: g.key, Node: cronmon.DeriveNodeGroup(g.node, g.target),
+		Target: g.target, Check: g.tool, Health: health, Hysteresis: hyst,
 		AvgMS: avgMS, MaxMS: maxMS, LastTick: lastTick, RecentStatuses: recent,
+		Assertions: toWatchlistAssertionView(g.assertions, hasTick, assertionStatus),
 	}
 }
 

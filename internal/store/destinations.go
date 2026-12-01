@@ -5,25 +5,37 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 )
 
+// MonitorAssertions configures optional per-monitor assertions (target node, HTTP status/body, TLS days).
+type MonitorAssertions struct {
+	Node           string `json:"node,omitempty"`
+	HTTPMethod     string `json:"http_method,omitempty"`
+	ExpectedStatus string `json:"expected_status,omitempty"`
+	MinTLSDays     int    `json:"min_tls_days,omitempty"`
+	BodyContains   string `json:"body_contains,omitempty"`
+	BodyRegex      string `json:"body_regex,omitempty"`
+}
+
 // SavedDestination represents a persisted saved target destination and its optional monitor settings.
 type SavedDestination struct {
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	Target          string `json:"target"`
-	Category        string `json:"category"`
-	MAC             string `json:"mac"`
-	DefaultCheck    string `json:"default_check"`
-	Pinned          bool   `json:"pinned"`
-	MonitorEnabled  bool   `json:"monitor_enabled"`
-	MonitorSchedule string `json:"monitor_schedule"`
-	CreatedAt       int64  `json:"created_at"`
-	UpdatedAt       int64  `json:"updated_at"`
+	ID              string             `json:"id"`
+	Name            string             `json:"name"`
+	Target          string             `json:"target"`
+	Category        string             `json:"category"`
+	MAC             string             `json:"mac"`
+	DefaultCheck    string             `json:"default_check"`
+	Pinned          bool               `json:"pinned"`
+	MonitorEnabled  bool               `json:"monitor_enabled"`
+	MonitorSchedule string             `json:"monitor_schedule"`
+	Assertions      *MonitorAssertions `json:"assertions,omitempty"`
+	CreatedAt       int64              `json:"created_at"`
+	UpdatedAt       int64              `json:"updated_at"`
 }
 
 const (
@@ -33,8 +45,8 @@ const (
 	destIDRandByteSize     = 6
 
 	upsertDestinationSQL = `INSERT INTO saved_destinations (
-	id, name, target, category, mac, default_check, pinned, monitor_enabled, monitor_schedule, created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	id, name, target, category, mac, default_check, pinned, monitor_enabled, monitor_schedule, assertions_json, created_at, updated_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
 	name = excluded.name,
 	target = excluded.target,
@@ -44,10 +56,11 @@ ON CONFLICT(id) DO UPDATE SET
 	pinned = excluded.pinned,
 	monitor_enabled = excluded.monitor_enabled,
 	monitor_schedule = excluded.monitor_schedule,
+	assertions_json = excluded.assertions_json,
 	updated_at = excluded.updated_at
 RETURNING created_at;`
-	getDestinationSQL    = `SELECT id, name, target, category, mac, default_check, pinned, monitor_enabled, monitor_schedule, created_at, updated_at FROM saved_destinations WHERE id = ?;`
-	listDestinationsSQL  = `SELECT id, name, target, category, mac, default_check, pinned, monitor_enabled, monitor_schedule, created_at, updated_at FROM saved_destinations ORDER BY pinned DESC, updated_at DESC, name ASC;`
+	getDestinationSQL    = `SELECT id, name, target, category, mac, default_check, pinned, monitor_enabled, monitor_schedule, assertions_json, created_at, updated_at FROM saved_destinations WHERE id = ?;`
+	listDestinationsSQL  = `SELECT id, name, target, category, mac, default_check, pinned, monitor_enabled, monitor_schedule, assertions_json, created_at, updated_at FROM saved_destinations ORDER BY pinned DESC, updated_at DESC, name ASC;`
 	deleteDestinationSQL = `DELETE FROM saved_destinations WHERE id = ?;`
 )
 
@@ -83,6 +96,11 @@ func (s *JobStore) SaveDestination(ctx context.Context, dst *SavedDestination) e
 	dst.DefaultCheck = defaultIfBlank(dst.DefaultCheck, defaultDestCheck)
 	dst.MonitorSchedule = defaultIfBlank(dst.MonitorSchedule, defaultMonitorSchedule)
 
+	assertionsJSON, err := encodeAssertions(dst.Assertions)
+	if err != nil {
+		return err
+	}
+
 	now := time.Now().UTC().Unix()
 	if dst.CreatedAt <= 0 {
 		dst.CreatedAt = now
@@ -92,7 +110,7 @@ func (s *JobStore) SaveDestination(ctx context.Context, dst *SavedDestination) e
 	if err := s.rwDB.QueryRowContext(ctx, upsertDestinationSQL,
 		dst.ID, dst.Name, dst.Target, dst.Category, dst.MAC, dst.DefaultCheck,
 		boolToInt(dst.Pinned), boolToInt(dst.MonitorEnabled), dst.MonitorSchedule,
-		dst.CreatedAt, dst.UpdatedAt,
+		assertionsJSON, dst.CreatedAt, dst.UpdatedAt,
 	).Scan(&dst.CreatedAt); err != nil {
 		return fmt.Errorf("save destination %q: %w", dst.ID, err)
 	}
@@ -152,15 +170,48 @@ func (s *JobStore) DeleteDestination(ctx context.Context, id string) (bool, erro
 func scanDestination(scanner rowScanner) (*SavedDestination, error) {
 	var dst SavedDestination
 	var pinnedInt, monitorInt int
+	var assertionsJSON string
 	if err := scanner.Scan(
 		&dst.ID, &dst.Name, &dst.Target, &dst.Category, &dst.MAC, &dst.DefaultCheck,
-		&pinnedInt, &monitorInt, &dst.MonitorSchedule, &dst.CreatedAt, &dst.UpdatedAt,
+		&pinnedInt, &monitorInt, &dst.MonitorSchedule, &assertionsJSON, &dst.CreatedAt, &dst.UpdatedAt,
 	); err != nil {
 		return nil, fmt.Errorf("scan destination: %w", err)
+	}
+	if err := decodeAssertions(assertionsJSON, &dst.Assertions); err != nil {
+		return nil, err
 	}
 	dst.Pinned = pinnedInt != 0
 	dst.MonitorEnabled = monitorInt != 0
 	return &dst, nil
+}
+
+func encodeAssertions(a *MonitorAssertions) (string, error) {
+	if a == nil || *a == (MonitorAssertions{}) {
+		return "", nil
+	}
+	raw, err := json.Marshal(a)
+	if err != nil {
+		return "", fmt.Errorf("marshal monitor assertions: %w", err)
+	}
+	return string(raw), nil
+}
+
+func decodeAssertions(raw string, dst **MonitorAssertions) error {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || trimmed == "null" || trimmed == "{}" {
+		*dst = nil
+		return nil
+	}
+	var parsed MonitorAssertions
+	if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil {
+		return fmt.Errorf("unmarshal monitor assertions: %w", err)
+	}
+	if parsed == (MonitorAssertions{}) {
+		*dst = nil
+		return nil
+	}
+	*dst = &parsed
+	return nil
 }
 
 func generateDestinationID() (string, error) {

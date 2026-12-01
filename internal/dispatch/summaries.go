@@ -6,13 +6,16 @@ import (
 	"strings"
 
 	"github.com/FrankXLT/mcp-adv-netutils/internal/dns"
+	"github.com/FrankXLT/mcp-adv-netutils/internal/geoping"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/http_ping"
+	"github.com/FrankXLT/mcp-adv-netutils/internal/iperf3"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/mac_lookup"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/ping"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/port_scan"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/probe"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/recipes"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/resolver"
+	"github.com/FrankXLT/mcp-adv-netutils/internal/speedtest"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/tls"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/traceroute"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/whois"
@@ -298,4 +301,50 @@ func formatRenderDigestSummary(data *recipes.DigestData) string {
 	}
 	return fmt.Sprintf("Audited %d %s in %s — %.1f%% pass rate (%d OK, %d WARN, %d FAIL, %d %s)",
 		total, pluralWord(total, "job", "jobs"), scope, passRate, data.OKCount, data.WarnCount, data.FailCount, incidents, pluralWord(incidents, "incident", "incidents"))
+}
+
+func formatGeoPingSummary(res *geoping.Result) string {
+	if res == nil {
+		return "Regional geo-ping returned no result"
+	}
+	probeWord := pluralWord(res.ProbeCount, "probe", "probes")
+	if res.ReachableCount == 0 {
+		return fmt.Sprintf("Unreachable from all %d regional %s (%s %s)", res.ProbeCount, probeWord, res.Type, res.Target)
+	}
+	if res.ReachableCount < res.ProbeCount {
+		return fmt.Sprintf("Partial reachability — %d of %d %s reached %s (%s, %.1f ms avg)",
+			res.ReachableCount, res.ProbeCount, probeWord, res.Target, res.Region, res.AvgRTTMS)
+	}
+	return fmt.Sprintf("Reachable from %d of %d %s (%s) — %.1f ms avg (min %.1f ms, max %.1f ms)",
+		res.ReachableCount, res.ProbeCount, probeWord, res.Region, res.AvgRTTMS, res.MinRTTMS, res.MaxRTTMS)
+}
+
+func formatIPerf3Summary(res *iperf3.Result) string {
+	if res == nil {
+		return "iPerf3 throughput probe returned no result"
+	}
+	proto := strings.ToUpper(firstNonEmpty(res.Protocol, "tcp"))
+	if res.ThroughputMbps <= 0 {
+		return fmt.Sprintf("No %s %s throughput measured to %s:%d (%s)", proto, res.Direction, res.Target, res.Port, res.Status)
+	}
+	if strings.EqualFold(res.Protocol, "udp") {
+		return fmt.Sprintf("Measured %.2f Mbps UDP %s to %s:%d (jitter %.2f ms, %.1f%% loss)",
+			res.ThroughputMbps, res.Direction, res.Target, res.Port, res.JitterMS, res.LossPct)
+	}
+	return fmt.Sprintf("Measured %.2f Mbps TCP %s to %s:%d (%d %s, %d %s)",
+		res.ThroughputMbps, res.Direction, res.Target, res.Port, res.Parallel, pluralWord(res.Parallel, "stream", "streams"),
+		res.Retransmits, pluralWord(res.Retransmits, "retransmit", "retransmits"))
+}
+
+func formatWanSpeedSummary(res *speedtest.Result) string {
+	if res == nil {
+		return "WAN speed test returned no result"
+	}
+	idle := res.UnloadedRTT.MedianMS
+	if idle == 0 {
+		idle = res.UnloadedRTT.AvgMS
+	}
+	maxBloat := max(res.DownloadBloatMS, res.UploadBloatMS)
+	return fmt.Sprintf("Download %.1f Mbps / Upload %.1f Mbps — bufferbloat grade %s (idle %.1f ms, +%.1f ms max bloat)",
+		res.DownloadMbps, res.UploadMbps, firstNonEmpty(res.BufferbloatGrade, "?"), idle, maxBloat)
 }

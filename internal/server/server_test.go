@@ -43,13 +43,13 @@ func invokeTool(t *testing.T, ctx context.Context, s *mcpserver.MCPServer, name 
 	return tc.Text, res.IsError
 }
 
-func TestSetupServerRegistersAll35ToolsAndDefaults(t *testing.T) {
+func TestSetupServerRegistersAll38ToolsAndDefaults(t *testing.T) {
 	t.Parallel()
 
 	s, err := server.SetupTools(nil)
 	require.NoError(t, err)
 	require.NotNil(t, s)
-	assert.Len(t, s.ListTools(), 35)
+	assert.Len(t, s.ListTools(), 38)
 
 	srv, disp, err := server.SetupServerWithDispatcher(nil)
 	require.NoError(t, err)
@@ -59,8 +59,8 @@ func TestSetupServerRegistersAll35ToolsAndDefaults(t *testing.T) {
 
 	tools := srv.ListTools()
 	canonical := disp.ToolNames()
-	require.Len(t, canonical, 35)
-	require.Len(t, tools, 35)
+	require.Len(t, canonical, 38)
+	require.Len(t, tools, 38)
 
 	for _, name := range canonical {
 		st, ok := tools[name]
@@ -109,12 +109,37 @@ func TestSetupServerRegistersAll35ToolsAndDefaults(t *testing.T) {
 	actionProp, ok := watchlist.Tool.InputSchema.Properties["action"].(map[string]any)
 	require.True(t, ok)
 	assert.Equal(t, []string{"list", "add", "update", "remove", "pause", "resume", "run_now"}, actionProp["enum"])
+	_, hasNode := watchlist.Tool.InputSchema.Properties["node"].(map[string]any)
+	assert.True(t, hasNode, "manage_cron_watchlist missing node property")
+	wlAssert, hasWLAssert := watchlist.Tool.InputSchema.Properties["assertions"].(map[string]any)
+	require.True(t, hasWLAssert, "manage_cron_watchlist missing assertions property")
+	wlAssertProps, _ := wlAssert["properties"].(map[string]any)
+	for _, k := range []string{"http_method", "expected_status", "min_tls_days", "body_contains", "body_regex"} {
+		assert.Contains(t, wlAssertProps, k)
+	}
 
 	destTool := srv.GetTool("manage_saved_destinations")
 	require.NotNil(t, destTool)
 	destActionProp, ok := destTool.Tool.InputSchema.Properties["action"].(map[string]any)
 	require.True(t, ok)
 	assert.Equal(t, []string{"list", "save", "delete", "run"}, destActionProp["enum"])
+
+	geoTool := srv.GetTool("geo_ping")
+	require.NotNil(t, geoTool)
+	assert.Contains(t, geoTool.Tool.InputSchema.Required, "target")
+	geoTypeProp, _ := geoTool.Tool.InputSchema.Properties["type"].(map[string]any)
+	assert.Equal(t, []string{"ping", "http", "dns", "traceroute"}, geoTypeProp["enum"])
+
+	iperfTool := srv.GetTool("iperf3_probe")
+	require.NotNil(t, iperfTool)
+	assert.Contains(t, iperfTool.Tool.InputSchema.Required, "target")
+	iperfProtoProp, _ := iperfTool.Tool.InputSchema.Properties["protocol"].(map[string]any)
+	assert.Equal(t, []string{"tcp", "udp"}, iperfProtoProp["enum"])
+
+	speedTool := srv.GetTool("wan_speed_test")
+	require.NotNil(t, speedTool)
+	speedDurProp, _ := speedTool.Tool.InputSchema.Properties["duration_seconds"].(map[string]any)
+	assert.EqualValues(t, 4, speedDurProp["default"])
 
 	digestTool := srv.GetTool("render_run_digest")
 	require.NotNil(t, digestTool)
@@ -136,10 +161,10 @@ func TestSetupServerRegistersAll35ToolsAndDefaults(t *testing.T) {
 	}
 }
 
-func TestSetupServerReusesProvidedDispatcher(t *testing.T) {
+func TestSetupServerReusesProvidedDispatcherAndGlobalpingToken(t *testing.T) {
 	t.Parallel()
 
-	customDisp, err := dispatch.New(dispatch.Config{Version: "2.3.4"})
+	customDisp, err := dispatch.New(dispatch.Config{Version: "2.3.4", GlobalpingToken: "gp-direct-token"})
 	require.NoError(t, err)
 
 	srv, gotDisp, err := server.SetupServerWithDispatcher(&server.NetUtilsConfig{
@@ -148,7 +173,14 @@ func TestSetupServerReusesProvidedDispatcher(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Same(t, customDisp, gotDisp)
-	assert.Len(t, srv.ListTools(), 35)
+	assert.Len(t, srv.ListTools(), 38)
+
+	tokSrv, tokDisp, err := server.SetupServerWithDispatcher(&server.NetUtilsConfig{
+		GlobalpingToken: "gp-config-token",
+	})
+	require.NoError(t, err)
+	require.NotNil(t, tokDisp)
+	assert.Len(t, tokSrv.ListTools(), 38)
 }
 
 func TestDefaultStdioAllowsMacLookupWithoutDoorway(t *testing.T) {

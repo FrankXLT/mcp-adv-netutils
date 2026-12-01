@@ -436,3 +436,60 @@ func TestSummarizeJobsAndFilterMetrics(t *testing.T) {
 		})
 	}
 }
+
+func TestSavedDestinationsAssertionsMigrationAndRoundTrip(t *testing.T) {
+	t.Parallel()
+	ctx, dbPath := context.Background(), filepath.Join(t.TempDir(), "legacy.db")
+	rawDB, err := sql.Open("sqlite", dbPath)
+	require.NoError(t, err)
+	_, err = rawDB.ExecContext(ctx, `CREATE TABLE saved_destinations (id TEXT PRIMARY KEY, name TEXT NOT NULL, target TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'Core', mac TEXT NOT NULL DEFAULT '', default_check TEXT NOT NULL DEFAULT 'recipe_diff_ping', pinned INTEGER NOT NULL DEFAULT 0, monitor_enabled INTEGER NOT NULL DEFAULT 0, monitor_schedule TEXT NOT NULL DEFAULT '*/5 * * * *', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+INSERT INTO saved_destinations (id, name, target, created_at, updated_at) VALUES ('legacy-1', 'GW', '192.168.1.1', 100, 100);`)
+	require.NoError(t, err)
+	require.NoError(t, rawDB.Close())
+	s1, err := Open(ctx, dbPath, 16)
+	require.NoError(t, err)
+	require.NoError(t, s1.Close())
+	s, err := Open(ctx, dbPath, 16)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, s.Close()) }()
+	legacy, err := s.GetDestination(ctx, "legacy-1")
+	require.NoError(t, err)
+	assert.Nil(t, legacy.Assertions)
+	want := &MonitorAssertions{Node: "edge-1", HTTPMethod: "HEAD", ExpectedStatus: "200,204", MinTLSDays: 14, BodyContains: "ok", BodyRegex: "^ok$"}
+	dst := &SavedDestination{Name: "API", Target: "https://api.example.com", Assertions: want}
+	require.NoError(t, s.SaveDestination(ctx, dst))
+	got, err := s.GetDestination(ctx, dst.ID)
+	require.NoError(t, err)
+	assert.Equal(t, want, got.Assertions)
+}
+
+func TestCronIncidentsTransitionsAndReaperTTL(t *testing.T) {
+	t.Parallel()
+	ctx, s, now := context.Background(), openTestStore(t, 32), time.Now().UTC()
+	for _, tc := range []struct {
+		k, n, s string
+		d       time.Duration
+	}{
+		{"old:check", "node-old", "FAIL", -DefaultRetention - time.Hour},
+		{"mon:web", "node-a", "OK", -10 * time.Minute}, {"mon:web", "node-a", "WARN", -8 * time.Minute},
+		{"mon:web", "node-a", "FAIL", -6 * time.Minute}, {"mon:web", "node-a", "FAIL", -4 * time.Minute},
+		{"mon:web", "node-a", "OK", -2 * time.Minute}, {"mon:web", "node-a", "OK", -time.Minute},
+	} {
+		_, _, err := s.RecordCronTickWithNode(ctx, tc.k, tc.n, "http_ping", "https://web.lan", tc.s, "j1", tc.s, 10, now.Add(tc.d))
+		require.NoError(t, err)
+	}
+	summary, err := s.GetCronStatus(ctx, "24h")
+	require.NoError(t, err)
+	require.Len(t, summary.RecentIncidents, 4)
+	got := make([]string, 0, len(summary.RecentIncidents))
+	for _, inc := range summary.RecentIncidents {
+		got = append(got, inc.PrevState+"->"+inc.NextState)
+	}
+	assert.Equal(t, []string{"Failed->Recovered", "Warning->Failed", "Healthy->Warning", "Healthy->Failed"}, got)
+	assert.Equal(t, "node-a", summary.RecentIncidents[0].Node)
+	_, err = s.RunReaperOnce(ctx, now)
+	require.NoError(t, err)
+	after, err := s.ListCronIncidents(ctx, 10)
+	require.NoError(t, err)
+	require.Len(t, after, 3)
+}

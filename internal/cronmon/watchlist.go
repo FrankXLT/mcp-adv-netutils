@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -23,13 +22,15 @@ import (
 
 // WatchItem defines a single scheduled probe or diagnostic recipe entry.
 type WatchItem struct {
-	Key            string         `yaml:"key" json:"key"`
-	Schedule       string         `yaml:"schedule" json:"schedule"`
-	Tool           string         `yaml:"tool" json:"tool"`
-	Target         string         `yaml:"target" json:"target"`
-	Args           map[string]any `yaml:"args,omitempty" json:"args,omitempty"`
-	Enabled        bool           `yaml:"enabled" json:"enabled"`
-	TimeoutSeconds int            `yaml:"timeout_seconds,omitempty" json:"timeout_seconds,omitempty"`
+	Key            string                   `yaml:"key" json:"key"`
+	Schedule       string                   `yaml:"schedule" json:"schedule"`
+	Tool           string                   `yaml:"tool" json:"tool"`
+	Target         string                   `yaml:"target" json:"target"`
+	Node           string                   `yaml:"node,omitempty" json:"node,omitempty"`
+	Args           map[string]any           `yaml:"args,omitempty" json:"args,omitempty"`
+	Enabled        bool                     `yaml:"enabled" json:"enabled"`
+	TimeoutSeconds int                      `yaml:"timeout_seconds,omitempty" json:"timeout_seconds,omitempty"`
+	Assertions     *store.MonitorAssertions `yaml:"assertions,omitempty" json:"assertions,omitempty"`
 }
 
 // WatchlistFile represents the persisted YAML watchlist configuration.
@@ -99,17 +100,57 @@ var (
 	ErrInvalidWatchlist = errors.New("invalid watchlist")
 )
 
+type monitorAssertionsYAML struct {
+	Node           string `yaml:"node,omitempty"`
+	HTTPMethod     string `yaml:"http_method,omitempty"`
+	ExpectedStatus string `yaml:"expected_status,omitempty"`
+	MinTLSDays     int    `yaml:"min_tls_days,omitempty"`
+	BodyContains   string `yaml:"body_contains,omitempty"`
+	BodyRegex      string `yaml:"body_regex,omitempty"`
+}
+
+// MarshalYAML serializes WatchItem using snake_case assertion keys.
+//
+//nolint:gocritic,ireturn // hugeParam & ireturn: yaml.Marshaler requires value receiver on []WatchItem elements and (any, error) return.
+func (w WatchItem) MarshalYAML() (any, error) {
+	type watchItemYAML struct {
+		Key            string                 `yaml:"key"`
+		Schedule       string                 `yaml:"schedule"`
+		Tool           string                 `yaml:"tool"`
+		Target         string                 `yaml:"target"`
+		Node           string                 `yaml:"node,omitempty"`
+		Args           map[string]any         `yaml:"args,omitempty"`
+		Enabled        bool                   `yaml:"enabled"`
+		TimeoutSeconds int                    `yaml:"timeout_seconds,omitempty"`
+		Assertions     *monitorAssertionsYAML `yaml:"assertions,omitempty"`
+	}
+	out := watchItemYAML{
+		Key: w.Key, Schedule: w.Schedule, Tool: w.Tool, Target: w.Target, Node: w.Node,
+		Args: w.Args, Enabled: w.Enabled, TimeoutSeconds: w.TimeoutSeconds,
+	}
+	if w.Assertions != nil {
+		out.Assertions = &monitorAssertionsYAML{
+			Node: w.Assertions.Node, HTTPMethod: w.Assertions.HTTPMethod,
+			ExpectedStatus: w.Assertions.ExpectedStatus, MinTLSDays: w.Assertions.MinTLSDays,
+			BodyContains: w.Assertions.BodyContains, BodyRegex: w.Assertions.BodyRegex,
+		}
+	}
+	return out, nil
+}
+
 // UnmarshalYAML decodes either canonical "key" or legacy "id" watchlist item fields.
 func (w *WatchItem) UnmarshalYAML(value *yaml.Node) error {
 	var m struct {
-		Key            string         `yaml:"key"`
-		ID             string         `yaml:"id"`
-		Schedule       string         `yaml:"schedule"`
-		Tool           string         `yaml:"tool"`
-		Target         string         `yaml:"target"`
-		Args           map[string]any `yaml:"args"`
-		Enabled        bool           `yaml:"enabled"`
-		TimeoutSeconds int            `yaml:"timeout_seconds"`
+		Key            string                 `yaml:"key"`
+		ID             string                 `yaml:"id"`
+		Schedule       string                 `yaml:"schedule"`
+		Tool           string                 `yaml:"tool"`
+		Target         string                 `yaml:"target"`
+		Node           string                 `yaml:"node"`
+		Args           map[string]any         `yaml:"args"`
+		Enabled        bool                   `yaml:"enabled"`
+		TimeoutSeconds int                    `yaml:"timeout_seconds"`
+		Assertions     *monitorAssertionsYAML `yaml:"assertions"`
 	}
 	if err := value.Decode(&m); err != nil {
 		return fmt.Errorf("decode watch item: %w", err)
@@ -118,9 +159,18 @@ func (w *WatchItem) UnmarshalYAML(value *yaml.Node) error {
 	if key == "" {
 		key = strings.TrimSpace(m.ID)
 	}
+	var assertions *store.MonitorAssertions
+	if m.Assertions != nil {
+		assertions = &store.MonitorAssertions{
+			Node: strings.TrimSpace(m.Assertions.Node), HTTPMethod: strings.TrimSpace(m.Assertions.HTTPMethod),
+			ExpectedStatus: strings.TrimSpace(m.Assertions.ExpectedStatus), MinTLSDays: m.Assertions.MinTLSDays,
+			BodyContains: m.Assertions.BodyContains, BodyRegex: m.Assertions.BodyRegex,
+		}
+	}
 	*w = WatchItem{
 		Key: key, Schedule: strings.TrimSpace(m.Schedule), Tool: strings.TrimSpace(m.Tool),
-		Target: strings.TrimSpace(m.Target), Args: cloneAnyMap(m.Args), Enabled: m.Enabled, TimeoutSeconds: m.TimeoutSeconds,
+		Target: strings.TrimSpace(m.Target), Node: strings.TrimSpace(m.Node),
+		Args: cloneAnyMap(m.Args), Enabled: m.Enabled, TimeoutSeconds: m.TimeoutSeconds, Assertions: assertions,
 	}
 	return nil
 }
@@ -212,6 +262,9 @@ func ValidateWatchlist(wl *WatchlistFile) error {
 		seen[key] = struct{}{}
 		if _, err := cron.ParseStandard(sched); err != nil {
 			return fmt.Errorf("%w: item %q invalid schedule %q: %w", ErrInvalidWatchlist, key, sched, err)
+		}
+		if err := ValidateWatchItemPolicy(item); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -425,74 +478,4 @@ func (s *Scheduler) runScheduledItem(item WatchItem) {
 		return
 	}
 	_, _ = s.executeAndRecord(ctx, &item)
-}
-
-func writeFileAtomic(cleanPath string, data []byte) error {
-	dir := filepath.Dir(cleanPath)
-	if err := os.MkdirAll(dir, watchlistDirPerm); err != nil {
-		return fmt.Errorf("create watchlist directory: %w", err)
-	}
-	tmp, err := os.CreateTemp(dir, ".watchlist-*.tmp")
-	if err != nil {
-		return fmt.Errorf("create temp watchlist file: %w", err)
-	}
-	tmpName := tmp.Name()
-	var writeErr error
-	if writeErr = tmp.Chmod(watchlistFilePerm); writeErr == nil {
-		if _, writeErr = tmp.Write(data); writeErr == nil {
-			writeErr = tmp.Sync()
-		}
-	}
-	if closeErr := tmp.Close(); writeErr == nil {
-		writeErr = closeErr
-	}
-	if writeErr != nil {
-		_ = os.Remove(tmpName)
-		return fmt.Errorf("write temp watchlist file: %w", writeErr)
-	}
-	if err := os.Rename(tmpName, cleanPath); err != nil {
-		_ = os.Remove(tmpName)
-		return fmt.Errorf("rename temp watchlist file: %w", err)
-	}
-	return nil
-}
-
-func cloneWatchlist(wl *WatchlistFile) *WatchlistFile {
-	if wl == nil {
-		return &WatchlistFile{Version: 1}
-	}
-	return &WatchlistFile{Version: wl.Version, WebhookURL: wl.WebhookURL, Items: cloneWatchItems(wl.Items)}
-}
-
-func cloneWatchItems(items []WatchItem) []WatchItem {
-	if len(items) == 0 {
-		return nil
-	}
-	out := make([]WatchItem, len(items))
-	for i := range items {
-		out[i] = cloneWatchItem(&items[i])
-	}
-	return out
-}
-
-func cloneWatchItem(item *WatchItem) WatchItem {
-	cp := *item
-	cp.Args = cloneAnyMap(item.Args)
-	return cp
-}
-
-func cloneAnyMap(src map[string]any) map[string]any {
-	if src == nil {
-		return nil
-	}
-	dst := maps.Clone(src)
-	for k, v := range dst {
-		switch val := v.(type) {
-		case map[string]any:
-			dst[k] = cloneAnyMap(val)
-		case []any:
-			dst[k] = append([]any(nil), val...)
-		}
-	}
-	return dst
 }

@@ -1,11 +1,11 @@
 ---
 name: netutils-split-horizon-web
-description: Diagnose split-horizon DNS (including AUTO parallel multi-record sweeps with ParsedSOA and RecordTimings), internal vs external HTTP/TLS endpoints, host cards, Thirty-Minute Passphrase Deadbolt (unlock_netutils/lock_netutils), and redesigned /web Operator Studio workflows.
+description: Diagnose split-horizon DNS (including AUTO parallel multi-record sweeps with ParsedSOA and RecordTimings), internal vs external HTTP/TLS endpoints with http_ping assertions (http_method, expected_status, min_tls_days, body_contains, body_regex), host cards, Thirty-Minute Passphrase Deadbolt (unlock_netutils/lock_netutils), and 20-view /web Operator Studio workflows.
 ---
 
 # `netutils-split-horizon-web`
 
-Operational playbook for verifying split-horizon DNS resolution, comparing internal vs edge HTTP/TLS paths, inspecting host cards, and operating deadbolt-gated diagnostics and the `/web` Operator Studio.
+Operational playbook for verifying split-horizon DNS resolution, comparing internal vs edge HTTP/TLS paths with strict HTTP/TLS/body assertions, inspecting host cards, and operating deadbolt-gated diagnostics and the `/web` Operator Studio.
 
 ## Core Tools
 
@@ -16,7 +16,7 @@ Operational playbook for verifying split-horizon DNS resolution, comparing inter
 | `local_dns_query` / `remote_dns_query` | Queries local resolvers or DoH with `AUTO` parallel multi-record sweep, `ParsedSOA`, `RawText`, and `RecordTimings` |
 | `recipe_diff_http` | Compares internal/direct HTTP path vs external/reverse-proxy edge path |
 | `tls_certificate_check` | Inspects TLS leaf + intermediate chain, expiry countdown, SANs, and issuer |
-| `http_ping` | Measures granular latency breakdown (`dns`, `conn`, `tls`, `ttfb`, `total`) |
+| `http_ping` | Measures granular latency waterfall (`dns`, `conn`, `tls`, `ttfb`, `total`) with optional HTTP/TLS/body assertions |
 | `recipe_host_card` | Builds a unified L2–L7 diagnostic card for a single host or service |
 | `unlock_netutils` | Unlocks the Thirty-Minute Passphrase Deadbolt for gated operations |
 | `lock_netutils` | Immediately re-locks the Thirty-Minute Passphrase Deadbolt |
@@ -28,12 +28,18 @@ Operational playbook for verifying split-horizon DNS resolution, comparing inter
 - Expected split-horizon result:
   - **Local resolver**: Private LAN / reverse-proxy IP (RFC1918) with clean PTR alignment.
   - **External DoH**: Public WAN / edge IP.
-- Pass record type `AUTO` (in `v2.2.0`) to execute a parallel multi-record sweep across **`A | AAAA | CNAME | MX | NS | TXT | SOA`**, inspecting structured **`ParsedSOA`**, raw zone output (`RawText`), and per-record **`RecordTimings`** to catch stale internal overrides, unexpected `NXDOMAIN`, or missing `AAAA` records causing Happy Eyeballs stalls.
+- Pass record type `AUTO` to execute a parallel multi-record sweep across **`A | AAAA | CNAME | MX | NS | TXT | SOA`**, inspecting structured **`ParsedSOA`**, raw zone output (`RawText`), and per-record **`RecordTimings`** to catch stale internal overrides, unexpected `NXDOMAIN`, or missing `AAAA` records causing Happy Eyeballs stalls.
 
-### 2. HTTP & TLS Comparison (`recipe_diff_http`, `http_ping`, `tls_certificate_check`)
+### 2. HTTP & TLS Comparison + Assertions (`recipe_diff_http`, `http_ping`, `tls_certificate_check`)
 - Run `recipe_diff_http` to compare direct LAN backend behavior vs public HTTPS ingress:
   - Pinpoints whether slowness is inside `dns`, `conn` (TCP), `tls` (handshake/OCSP), or `ttfb` (upstream app processing).
   - Surfaces status mismatches (e.g., `200 OK` internally vs `502 Bad Gateway` / `403` at reverse proxy).
+- Enforce endpoint assertions on `http_ping` (and scheduled HTTP/TLS watchlist checks):
+  - `http_method`: Override HTTP method (e.g., `GET`, `HEAD`).
+  - `expected_status`: Exact code, comma list, or range (e.g., `"200"`, `"200-299"`).
+  - `min_tls_days`: Minimum remaining TLS certificate validity days (triggers failure/alert if expiring sooner).
+  - `body_contains`: Substring required in the HTTP response body.
+  - `body_regex`: RE2 regex that the HTTP response body must match.
 - Run `tls_certificate_check` to catch expiring ACME/Let's Encrypt certs, missing SAN entries, or mismatched internal vs edge leaf certificates.
 
 ### 3. Single-Host Summary (`recipe_host_card`)
@@ -41,14 +47,14 @@ Operational playbook for verifying split-horizon DNS resolution, comparing inter
 
 ## Thirty-Minute Passphrase Deadbolt (`unlock_netutils` / `lock_netutils`)
 
-Sensitive or active-mutation operations (e.g., deadbolt-gated scans, watchlist edits, Saved Destination mutations, or privileged actions when `PASS_HASH` is configured) require an active unlock window:
+Sensitive or active-mutation operations (e.g., `iperf3_probe`, `wan_speed_test`, deadbolt-gated scans, watchlist edits, Saved Destination mutations, or privileged actions when `PASS_HASH` is configured) require an active unlock window:
 
 1. **Unlock**: Call `unlock_netutils` with the operator passphrase (or unlock via the `/web` Pre-Unlock Gate). Input is **voice-normalized** (trimmed, case/punctuation/whitespace normalized for spoken dictation compatibility) and verified via SHA-256 + `crypto/subtle.ConstantTimeCompare` against `PASS_HASH`.
 2. **Window & Locked Behavior**: Once verified, the deadbolt stays open for **30 minutes** (`TTL = 30m`, sliding window) before automatically re-locking. While locked, `/web` displays the lock gate (with 1-tap access to `?demo=1` offline fixtures) and optional redacted aggregate cron status.
 3. **Manual Lock**: Call `lock_netutils` immediately after completing sensitive operations—never leave the deadbolt open unnecessarily.
 
-## `/web` Operator Studio Usage (v2.2.0 Workbench & Apache ECharts SVG)
+## `/web` Operator Studio Usage (v2.3.0 Workbench & 20-View Left Rail)
 
-- `/web` serves the built-in 4-theme Quiet UI **Operator Studio** (`Pure White`, `Warm Paper`, `Dark`, `Dark Paper`) structured around a **17-item Left Tool Rail**, **Compound Command Bar**, **`List | Chart | Split`** workbench view toggle, **Sticky Bottom Telemetry Footer**, **`Info` 256-dot Subnet Occupancy Grid**, and **`IP Calculator` visual split bar**.
-- **Apache ECharts SVG & Row Detail Inspector**: Inspect interactive path latency whiskers, HTTP timing waterfalls, DNS `AUTO` comparisons, and `24h`/`7d`/`30d` uptime timelines, click any row to open the **Row Detail Inspector** for 1-click diagnostic pivots, export results via **Copy Summary** or **Copy Data** (TSV), pin targets to the **Pinned Destinations** bar (**Scan Pinned**), and open any 30-day entry in the **Past Run Drawer** to **Run Again & Compare** side-by-side.
+- `/web` serves the built-in 4-theme Quiet UI **Operator Studio** (`Pure White`, `Warm Paper`, `Dark`, `Dark Paper`) structured around a **20-item Left Tool Rail** (adding **`Geo-Ping`**, **`iPerf3 Probe`**, and **`WAN Speed`** under `Path & Ping`), **Joined `40px` Command Bar**, **`List | Chart | Split`** workbench view toggle, **Sticky Bottom Telemetry Footer**, **`Info` `32×8` Tonal Micro-LED Strip**, and **`IP Calculator` visual split bar**.
+- **Apache ECharts SVG & Row Detail Inspector**: Inspect interactive **Ping** waveforms, **`iPerf3 Probe`** throughput/retransmit/jitter charts, **`WAN Speed`** dual-band throughput + loaded bufferbloat (`A+`..`F`) waveforms, and `24h`/`7d`/`30d` **Watcher** timelines; click any row (including **`Geo-Ping`** regional probes or **`Watcher`** incident transitions) to open the **Row Detail Inspector** for 1-click diagnostic pivots, export results via **Copy Summary** or **Copy Data** (TSV), pin targets to the **Pinned Destinations** bar (**Scan Pinned**), and open any 30-day entry in the **Past Run Drawer** to **Run Again & Compare** side-by-side.
 - **CSRF & DNS-Rebinding Protection**: All `/web/api/*` endpoints enforce strict `Origin` and `Host` header validation. Access `/web` using the configured server hostname rather than mismatched or proxied `Host` headers.

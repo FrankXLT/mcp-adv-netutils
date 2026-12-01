@@ -73,6 +73,41 @@
       modes: [{ value: "autopsy", label: "MTR + MTU" }]
     },
     {
+      id: "geo-ping", label: "Geo-Ping", group: "Path & Ping", mcpTool: "geo_ping",
+      defaultTarget: "example.com", placeholder: "example.com or https://...",
+      targetHint: "Measure latency, HTTP, DNS, or routes from global probe vantage points.",
+      runButtonLabel: "Run Geo-Ping", supportsChart: true, hasCommandBar: true,
+      modes: [
+        { value: "ping", label: "Ping" },
+        { value: "http", label: "HTTP" },
+        { value: "dns", label: "DNS" },
+        { value: "traceroute", label: "Traceroute" }
+      ]
+    },
+    {
+      id: "iperf3", label: "iPerf3 Probe", group: "Path & Ping", mcpTool: "iperf3_probe",
+      defaultTarget: "192.0.2.20", placeholder: "iPerf3 server host or IP",
+      targetHint: "Measure bounded TCP/UDP throughput, jitter, and loss against an iPerf3 server.",
+      runButtonLabel: "Run iPerf3", supportsChart: true, hasCommandBar: true, allowSavedDest: false,
+      modes: [
+        { value: "tcp_up", label: "TCP Upload" },
+        { value: "tcp_down", label: "TCP Download" },
+        { value: "udp_up", label: "UDP Upload" },
+        { value: "udp_down", label: "UDP Download" }
+      ]
+    },
+    {
+      id: "wan-speed", label: "WAN Speed", group: "Path & Ping", mcpTool: "wan_speed_test",
+      defaultTarget: "", optional: true, placeholder: "speed.cloudflare.com (default)",
+      targetHint: "Sweep multi-stream WAN download/upload speed, loaded latency, and bufferbloat.",
+      runButtonLabel: "Run Speed Test", supportsChart: true, hasCommandBar: true, allowSavedDest: false,
+      modes: [
+        { value: "full", label: "Full Sweep" },
+        { value: "quick", label: "Quick (4s)" },
+        { value: "deep", label: "Deep (10s)" }
+      ]
+    },
+    {
       id: "port-scan", label: "Port Scanner", group: "Ports & Services", mcpTool: "tcp_port_scan",
       defaultTarget: "192.0.2.10", placeholder: "192.0.2.10",
       targetHint: "Check which TCP ports accept connections and inspect connect latency.",
@@ -184,7 +219,8 @@
     mdns_ssdp_discover: "upnp", local_dns_query: "dns", remote_dns_query: "dns", resolve_hostname: "dns", dns_reverse_batch: "dns",
     split_dns_audit: "split-dns", recipe_diff_dns: "split-dns",
     recipe_diff_http: "http-tls", http_ping: "http-tls", tls_certificate_check: "http-tls",
-    whois_query: "whois", recipe_wake_verify: "wol", wol_wake: "wol", ip_subnet_calc: "ip-calc"
+    whois_query: "whois", recipe_wake_verify: "wol", wol_wake: "wol", ip_subnet_calc: "ip-calc",
+    geo_ping: "geo-ping", iperf3_probe: "iperf3", wan_speed_test: "wan-speed"
   };
 
   const RAIL_MODE_KEY = "netutils_rail_mode";

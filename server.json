@@ -2,17 +2,17 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.FrankXLT/mcp-adv-netutils",
   "title": "Advanced Network Utilities",
-  "description": "Pure-Go L2-L7 network diagnostics, triage recipes, 30-day cron monitor, and Operator Studio.",
+  "description": "Pure-Go L2-L7 network diagnostics (38 MCP tools), triage recipes, 30-day node-grouped Watcher, and Operator Studio (v2.3.0).",
   "repository": {
     "url": "https://github.com/FrankXLT/mcp-adv-netutils",
     "source": "github"
   },
   "websiteUrl": "https://projects.oaworkbench.org/mcp-adv-netutils/",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/frankxlt/mcp-adv-netutils:2.2.1",
+      "identifier": "ghcr.io/frankxlt/mcp-adv-netutils:2.3.0",
       "transport": {
         "type": "stdio"
       },
@@ -45,6 +45,13 @@
           "isRequired": false,
           "format": "string",
           "isSecret": true
+        },
+        {
+          "name": "GLOBALPING_TOKEN",
+          "description": "Optional Globalping API bearer token increasing distributed geo_ping probe limits above anonymous quotas.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
         },
         {
           "name": "NETUTILS_ALLOW_CIDRS",

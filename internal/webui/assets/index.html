@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./studio.css">
   <link rel="stylesheet" href="./studio_rail.css">
   <link rel="stylesheet" href="./studio_overlays.css">
+  <link rel="stylesheet" href="./studio_wave2.css">
   <script defer src="./vendor/echarts.min.js"></script>
   <script defer src="./vendor/quiet-evidence-bundle.js"></script>
   <script defer src="./charts.js"></script>
@@ -23,6 +24,9 @@
   <script defer src="./studio_tool_views.js"></script>
   <script defer src="./studio_results.js"></script>
   <script defer src="./studio_progress.js"></script>
+  <script defer src="./charts_wave2.js"></script>
+  <script defer src="./studio_wave2_views.js"></script>
+  <script defer src="./studio_watcher.js"></script>
   <script defer src="./studio.js"></script>
 </head>
 <body>
@@ -114,6 +118,9 @@
               <button class="rail-nav-btn" type="button" data-tool="multi-ping" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h8"></path><circle cx="19" cy="12" r="2"></circle><circle cx="15" cy="18" r="2"></circle></svg><span class="rail-label">Multi-Point Ping</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
               <button class="rail-nav-btn" type="button" data-tool="traceroute" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="18" r="2.5"></circle><circle cx="12" cy="6" r="2.5"></circle><circle cx="19" cy="18" r="2.5"></circle><path d="M6.8 16L10.5 8M13.5 8l3.7 8"></path></svg><span class="rail-label">Traceroute</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
               <button class="rail-nav-btn" type="button" data-tool="path-autopsy" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg><span class="rail-label">Path Autopsy</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
+              <button class="rail-nav-btn" type="button" data-tool="geo-ping" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><line x1="3" y1="12" x2="21" y2="12"></line><path d="M12 3a13.5 13.5 0 0 1 0 18 13.5 13.5 0 0 1 0-18Z"></path></svg><span class="rail-label">Geo-Ping</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
+              <button class="rail-nav-btn" type="button" data-tool="iperf3" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17V5M7 5L4 8M7 5l3 3M17 7v12M17 19l-3-3M17 19l3-3"></path></svg><span class="rail-label">iPerf3 Probe</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
+              <button class="rail-nav-btn" type="button" data-tool="wan-speed" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5a9 9 0 1 1 15 0"></path><line x1="12" y1="13" x2="16.5" y2="8.5"></line><circle cx="12" cy="13" r="1.5"></circle></svg><span class="rail-label">WAN Speed</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
             </div>
             <div class="rail-group">
               <div class="rail-group-label">Ports &amp; Services</div>
@@ -203,6 +210,9 @@
                 <div id="httpCompareWrap" class="context-param-group" hidden>
                   <div class="va-field command-inline-field"><label for="httpCompareInput" class="va-label">Compare Endpoint URL</label><input id="httpCompareInput" name="compare_url" class="va-input" type="text" placeholder="https://example.org" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url"></div>
                 </div>
+                <div id="geoPingOptsWrap" class="context-param-group" hidden><div class="va-field command-inline-field"><label for="geoRegionSelect" class="va-label">Region</label><select id="geoRegionSelect" name="geo_region" class="va-select va-select-compact"><option value="world">All Regions</option><option value="North America">North America</option><option value="Europe">Europe</option><option value="Asia-Pacific">Asia-Pacific</option><option value="South America">South America</option><option value="Oceania">Oceania</option><option value="custom">Custom Filter</option></select></div><div class="va-field command-inline-field"><label for="geoLocationInput" class="va-label">Location Filter</label><input id="geoLocationInput" name="geo_location" class="va-input" type="text" placeholder="US, DE, AS13335" autocomplete="off" autocapitalize="none" spellcheck="false"></div><div class="va-field command-inline-num"><label for="geoLimitInput" class="va-label">Probes</label><input id="geoLimitInput" name="geo_limit" class="va-input" type="number" min="1" max="16" value="6"></div></div>
+                <div id="iperfOptsWrap" class="context-param-group" hidden><div class="va-field command-inline-num"><label for="iperfPortInput" class="va-label">Port</label><input id="iperfPortInput" name="iperf_port" class="va-input" type="number" min="1" max="65535" value="5201"></div><div class="va-field command-inline-num"><label for="iperfDurationInput" class="va-label">Duration (s)</label><input id="iperfDurationInput" name="iperf_duration" class="va-input" type="number" min="1" max="15" value="5"></div><div class="va-field command-inline-num"><label for="iperfParallelInput" class="va-label">Streams</label><input id="iperfParallelInput" name="iperf_parallel" class="va-input" type="number" min="1" max="8" value="1"></div><div class="va-field command-inline-num"><label for="iperfBandwidthInput" class="va-label">UDP Mbps</label><input id="iperfBandwidthInput" name="iperf_bandwidth" class="va-input" type="number" min="1" max="1000" value="10"></div></div>
+                <div id="wanSpeedOptsWrap" class="context-param-group" hidden><div class="va-field command-inline-num"><label for="wanDurationInput" class="va-label">Duration (s)</label><input id="wanDurationInput" name="wan_duration" class="va-input" type="number" min="2" max="12" value="4"></div><div class="va-field command-inline-num"><label for="wanParallelInput" class="va-label">Streams</label><input id="wanParallelInput" name="wan_parallel" class="va-input" type="number" min="1" max="6" value="3"></div><div class="va-field command-inline-field"><label for="wanProbeUrlInput" class="va-label">RTT Probe URL</label><input id="wanProbeUrlInput" name="wan_probe_url" class="va-input" type="text" placeholder="Default (speed.cloudflare.com)" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url"></div></div>
               </div>
             </div>
           </form>
@@ -287,6 +297,13 @@
             </div>
             <div id="watchlistTableWrap" class="va-table-scroll va-table-wrap" role="region" aria-label="Scheduled Checks" tabindex="0">
               <table id="watchlistTable" class="va-data-table"><thead><tr><th>Destination</th><th>Check</th><th>Status</th><th>Uptime &amp; Trend</th><th>Avg / Peak Time</th><th>Last Checked</th></tr></thead><tbody id="watchlistBody"></tbody></table>
+            </div>
+          </div>
+          <div id="incidentLogCard" class="hairline-section incident-log-card" tabindex="-1">
+            <div class="card-header-row"><h2 class="card-title">State-Change Incident Log</h2><span id="incidentLogCount" class="card-meta tabular-nums">0 events</span></div>
+            <div id="incidentLogEmpty" class="va-empty-state" data-kind="empty" hidden><p class="empty-state-title">No state transitions recorded yet.</p><p class="va-field-hint">Monitor state changes and assertion failures appear here automatically.</p></div>
+            <div id="incidentLogTableWrap" class="va-table-scroll va-table-wrap" role="region" aria-label="State-Change Incident Log" tabindex="0">
+              <table id="incidentLogTable" class="va-data-table"><thead><tr><th>Recorded</th><th>Node / Check</th><th>Transition</th><th>Summary</th></tr></thead><tbody id="incidentLogBody"></tbody></table>
             </div>
           </div>
           <div id="jobArchiveCard" class="hairline-section job-archive-card" tabindex="-1">
@@ -446,6 +463,19 @@
             <label class="checkbox-row"><input id="destPinnedCheck" type="checkbox"> <span>Pin to top bar for 1-click checks</span></label>
             <label class="checkbox-row"><input id="destMonitorCheck" type="checkbox"> <span>Monitor automatically every 5 minutes</span></label>
           </div>
+          <details id="destAssertionsDetails" class="dest-assertions-details">
+            <summary>HTTP, TLS &amp; Body Assertions (Optional)</summary>
+            <div class="va-form-grid dest-assertions-grid">
+              <div class="va-field"><label for="destAssertMethodSelect" class="va-label">HTTP Method</label><select id="destAssertMethodSelect" class="va-select"><option value="GET">GET</option><option value="HEAD">HEAD</option><option value="POST">POST</option></select></div>
+              <div class="va-field"><label for="destAssertStatusInput" class="va-label">Expected Status</label><input id="destAssertStatusInput" class="va-input" type="text" placeholder="200 or 200-299" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="destAssertHint" aria-invalid="false" data-error="destAssertError"></div>
+              <div class="va-field"><label for="destAssertTlsInput" class="va-label">Min TLS Days</label><input id="destAssertTlsInput" class="va-input" type="number" min="0" max="3650" placeholder="14" aria-describedby="destAssertHint" aria-invalid="false" data-error="destAssertError"></div>
+              <div class="va-field"><label for="destAssertBodyInput" class="va-label">Body Substring</label><input id="destAssertBodyInput" class="va-input" type="text" placeholder="Expected response text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></div>
+              <div class="va-field"><label for="destAssertRegexInput" class="va-label">Body Regex (RE2)</label><input id="destAssertRegexInput" class="va-input" type="text" maxlength="256" placeholder="^\{&quot;ok&quot;:true" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="destAssertHint" aria-invalid="false" data-error="destAssertError"></div>
+              <div class="va-field"><label for="destAssertNodeInput" class="va-label">Node Group (Optional)</label><input id="destAssertNodeInput" class="va-input" type="text" placeholder="edge-api" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></div>
+            </div>
+            <span id="destAssertHint" class="va-field-hint">Evaluated on HTTP/HTTPS checks; bounded RE2 regex max 256 chars.</span>
+            <span id="destAssertError" class="va-field-error" role="alert" aria-live="polite"></span>
+          </details>
           <div class="modal-footer dest-modal-footer"><button id="destCancelBtn" class="va-btn va-btn-ghost" type="button">Cancel</button><button id="destSaveBtn" class="va-btn va-btn-primary" type="submit" aria-busy="false">Save Destination</button></div>
         </form>
       </section>

@@ -36,6 +36,14 @@
       "pinned": true,
       "monitor_enabled": true,
       "monitor_schedule": "*/5 * * * *",
+      "assertions": {
+        "node": "api.example.com",
+        "http_method": "GET",
+        "expected_status": "200-299",
+        "min_tls_days": 14,
+        "body_contains": "ok",
+        "state": "pass"
+      },
       "created_at": 1795640100,
       "updated_at": 1795730100
     },
@@ -110,6 +118,9 @@
     "snmp_switch_port": "192.0.2.14",
     "ping": "1.1.1.1",
     "traceroute": "203.0.113.8",
+    "geo_ping": "api.example.com",
+    "iperf3_probe": "192.0.2.20",
+    "wan_speed_test": "speed.cloudflare.com",
     "http_ping": "https://api.example.com/health",
     "tls_certificate_check": "api.example.com",
     "resolve_hostname": "api.example.com",
@@ -245,12 +256,70 @@
       { "label": "2026-11-26", "status": "WARN", "detail": "44/48 OK · relay-backup jitter spike", "avgMs": 28.4 }
     ],
     "watchlist": [
-      { "key": "gw-core", "target": "192.0.2.1 (gw-core.example)", "check": "ping", "health": "OK", "hysteresis": "Healthy", "avg_ms": 0.42, "max_ms": 0.91, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
-      { "key": "nas-01", "target": "192.0.2.10 (nas-01.example)", "check": "recipe_host_card", "health": "OK", "hysteresis": "Healthy", "avg_ms": 0.68, "max_ms": 1.32, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
-      { "key": "public-dns", "target": "1.1.1.1", "check": "recipe_diff_ping", "health": "OK", "hysteresis": "Healthy", "avg_ms": 14.2, "max_ms": 19.8, "uptime_pct": 99.6, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
-      { "key": "api-http", "target": "https://api.example.com/health", "check": "recipe_diff_http", "health": "OK", "hysteresis": "Healthy", "avg_ms": 38.6, "max_ms": 51.4, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
-      { "key": "split-dns", "target": "api.example.com", "check": "recipe_diff_dns", "health": "OK", "hysteresis": "Healthy", "avg_ms": 11.4, "max_ms": 16.9, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
-      { "key": "relay-bk", "target": "198.51.100.44 (relay-backup.example.net)", "check": "mtr_path_quality", "health": "WARN", "hysteresis": "Alerting", "avg_ms": 28.4, "max_ms": 64.2, "uptime_pct": 88.2, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "WARN", "FAIL", "OK", "WARN"] }
+      { "key": "gw-core", "node": "192.0.2.1", "target": "192.0.2.1 (gw-core.example)", "check": "ping", "health": "OK", "hysteresis": "Healthy", "avg_ms": 0.42, "max_ms": 0.91, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
+      { "key": "nas-01", "node": "192.0.2.10", "target": "192.0.2.10 (nas-01.example)", "check": "recipe_host_card", "health": "OK", "hysteresis": "Healthy", "avg_ms": 0.68, "max_ms": 1.32, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
+      { "key": "public-dns", "node": "1.1.1.1", "target": "1.1.1.1", "check": "recipe_diff_ping", "health": "OK", "hysteresis": "Healthy", "avg_ms": 14.2, "max_ms": 19.8, "uptime_pct": 99.6, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
+      {
+        "key": "api-http",
+        "node": "api.example.com",
+        "target": "https://api.example.com/health",
+        "check": "recipe_diff_http",
+        "health": "OK",
+        "hysteresis": "Healthy",
+        "avg_ms": 38.6,
+        "max_ms": 51.4,
+        "uptime_pct": 100.0,
+        "last_tick": "2026-11-26T22:58:00Z",
+        "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"],
+        "assertions": {
+          "node": "api.example.com",
+          "http_method": "GET",
+          "expected_status": "200-299",
+          "min_tls_days": 14,
+          "body_contains": "ok",
+          "state": "pass"
+        }
+      },
+      { "key": "split-dns", "node": "api.example.com", "target": "api.example.com", "check": "recipe_diff_dns", "health": "OK", "hysteresis": "Healthy", "avg_ms": 11.4, "max_ms": 16.9, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
+      { "key": "relay-bk", "node": "198.51.100.44", "target": "198.51.100.44 (relay-backup.example.net)", "check": "mtr_path_quality", "health": "WARN", "hysteresis": "Alerting", "avg_ms": 28.4, "max_ms": 64.2, "uptime_pct": 88.2, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "WARN", "FAIL", "OK", "WARN"] }
+    ],
+    "incident_log": [
+      {
+        "job_key": "relay-bk",
+        "node": "198.51.100.44",
+        "tool_name": "recipe_path_autopsy",
+        "target": "198.51.100.44",
+        "prev_state": "OK",
+        "next_state": "WARN",
+        "raw_status": "WARN",
+        "summary": "Elevated latency at Hop 6 (64.2 ms peak, 5% destination loss) via TCP 443.",
+        "job_id": "job-20261126-215800-pa03",
+        "created_at": "2026-11-26T21:58:00Z"
+      },
+      {
+        "job_key": "api-http",
+        "node": "api.example.com",
+        "tool_name": "recipe_diff_http",
+        "target": "https://api.example.com/health",
+        "prev_state": "WARN",
+        "next_state": "OK (Recovered)",
+        "raw_status": "OK",
+        "summary": "Recovered: HTTP 200 OK in 38.6 ms; GET, 200-299, TLS >= 14d, and body assertions passed.",
+        "job_id": "job-20261126-193000-dh04",
+        "created_at": "2026-11-26T19:30:00Z"
+      },
+      {
+        "job_key": "relay-bk",
+        "node": "198.51.100.44",
+        "tool_name": "mtr_path_quality",
+        "target": "198.51.100.44",
+        "prev_state": "WARN",
+        "next_state": "FAIL",
+        "raw_status": "FAIL",
+        "summary": "25% destination loss and 118.4 ms peak RTT at Hop 5 across 2 consecutive ticks.",
+        "job_id": "job-20261118-164500-mq08",
+        "created_at": "2026-11-18T16:45:00Z"
+      }
     ],
     "jobs": [
       {
@@ -1009,6 +1078,120 @@
       "duration_ms": 2,
       "summary": "00:00:5E:00:53:10 belongs to IANA RFC 7042 Documentation OUI (Physical Hardware).",
       "data": { "mac": "00:00:5E:00:53:10", "assignment": "Physical Hardware (UAA)", "vendor": "IANA RFC 7042 Documentation" }
+    },
+    "geo_ping": {
+      "status": "OK",
+      "duration_ms": 412,
+      "summary": "6/6 global probes reached api.example.com (avg 46.8 ms, min 14.2 ms, max 102.6 ms).",
+      "data": {
+        "target": "api.example.com",
+        "type": "ping",
+        "region": "world",
+        "probe_count": 6,
+        "reachable_count": 6,
+        "avg_rtt_ms": 46.8,
+        "min_rtt_ms": 14.2,
+        "max_rtt_ms": 102.6,
+        "status": "OK",
+        "measurement_id": "demo-gp-20261201",
+        "authenticated": false,
+        "duration_ms": 412,
+        "probes": [
+          { "region": "North America", "country": "US", "city": "New York", "asn": 7922, "network": "Comcast Cable Communications", "status": "OK", "avg_rtt_ms": 16.4, "min_rtt_ms": 14.2, "max_rtt_ms": 19.1, "loss_pct": 0, "summary": "3/3 replies · avg 16.4 ms · 0% loss" },
+          { "region": "Europe", "country": "DE", "city": "Frankfurt", "asn": 24940, "network": "Hetzner Online", "status": "OK", "avg_rtt_ms": 28.6, "min_rtt_ms": 26.8, "max_rtt_ms": 31.2, "loss_pct": 0, "summary": "3/3 replies · avg 28.6 ms · 0% loss" },
+          { "region": "Asia-Pacific", "country": "JP", "city": "Tokyo", "asn": 2516, "network": "KDDI Corporation", "status": "OK", "avg_rtt_ms": 96.4, "min_rtt_ms": 91.2, "max_rtt_ms": 102.6, "loss_pct": 0, "summary": "3/3 replies · avg 96.4 ms · 0% loss" },
+          { "region": "South America", "country": "BR", "city": "Sao Paulo", "asn": 28573, "network": "Claro Brasil", "status": "OK", "avg_rtt_ms": 68.2, "min_rtt_ms": 64.9, "max_rtt_ms": 73.5, "loss_pct": 0, "summary": "3/3 replies · avg 68.2 ms · 0% loss" },
+          { "region": "Oceania", "country": "AU", "city": "Sydney", "asn": 1221, "network": "Telstra Limited", "status": "OK", "avg_rtt_ms": 48.0, "min_rtt_ms": 45.1, "max_rtt_ms": 52.4, "loss_pct": 0, "summary": "3/3 replies · avg 48.0 ms · 0% loss" },
+          { "region": "Europe", "country": "GB", "city": "London", "asn": 13335, "network": "Cloudflare", "status": "OK", "avg_rtt_ms": 23.2, "min_rtt_ms": 21.6, "max_rtt_ms": 25.4, "loss_pct": 0, "summary": "3/3 replies · avg 23.2 ms · 0% loss" }
+        ]
+      }
+    },
+    "iperf3_probe": {
+      "status": "OK",
+      "duration_ms": 5042,
+      "summary": "TCP upload to 192.0.2.20:5201 averaged 941.2 Mbps across 4 streams (2 retransmits).",
+      "data": {
+        "target": "192.0.2.20",
+        "resolved_ip": "192.0.2.20",
+        "port": 5201,
+        "protocol": "tcp",
+        "direction": "upload",
+        "reverse": false,
+        "parallel": 4,
+        "duration_seconds": 5,
+        "sent_bytes": 588500000,
+        "received_bytes": 588250000,
+        "sent_mbps": 941.6,
+        "received_mbps": 941.2,
+        "throughput_mbps": 941.2,
+        "retransmits": 2,
+        "jitter_ms": 0,
+        "lost_packets": 0,
+        "total_packets": 0,
+        "loss_pct": 0,
+        "status": "OK",
+        "server_version": "3.17",
+        "duration_ms": 5042,
+        "intervals": [
+          { "second": 1, "start_sec": 0, "end_sec": 1, "bytes": 117250000, "mbps": 938.0, "retransmits": 1, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "second": 2, "start_sec": 1, "end_sec": 2, "bytes": 117900000, "mbps": 943.2, "retransmits": 0, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "second": 3, "start_sec": 2, "end_sec": 3, "bytes": 117625000, "mbps": 941.0, "retransmits": 1, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "second": 4, "start_sec": 3, "end_sec": 4, "bytes": 118025000, "mbps": 944.2, "retransmits": 0, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "second": 5, "start_sec": 4, "end_sec": 5, "bytes": 117700000, "mbps": 941.6, "retransmits": 0, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 }
+        ],
+        "streams": [
+          { "id": 1, "bytes": 147400000, "mbps": 235.8, "retransmits": 1, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "id": 2, "bytes": 147100000, "mbps": 235.4, "retransmits": 0, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "id": 3, "bytes": 146850000, "mbps": 235.0, "retransmits": 1, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "id": 4, "bytes": 147150000, "mbps": 235.4, "retransmits": 0, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 }
+        ]
+      }
+    },
+    "wan_speed_test": {
+      "status": "OK",
+      "duration_ms": 9600,
+      "summary": "486.4 Mbps down / 118.9 Mbps up · Bufferbloat Grade A (14.2 ms idle, +7.6 ms download / +12.3 ms upload bloat).",
+      "data": {
+        "target": "speed.cloudflare.com",
+        "download_mbps": 486.4,
+        "upload_mbps": 118.9,
+        "download_bytes": 243200000,
+        "upload_bytes": 59450000,
+        "unloaded_rtt": { "samples": 12, "min_ms": 12.1, "median_ms": 14.2, "avg_ms": 14.6, "p95_ms": 17.8, "max_ms": 19.4, "jitter_ms": 1.8 },
+        "download_loaded_rtt": { "samples": 40, "min_ms": 16.4, "median_ms": 21.8, "avg_ms": 23.1, "p95_ms": 29.4, "max_ms": 33.6, "jitter_ms": 4.1 },
+        "upload_loaded_rtt": { "samples": 40, "min_ms": 18.2, "median_ms": 26.5, "avg_ms": 28.0, "p95_ms": 36.2, "max_ms": 41.8, "jitter_ms": 5.3 },
+        "download_bloat_ms": 7.6,
+        "upload_bloat_ms": 12.3,
+        "bufferbloat_grade": "A",
+        "status": "OK",
+        "duration_ms": 9600,
+        "samples": [
+          { "elapsed_ms": 0, "phase": "idle", "mbps": 0, "rtt_ms": 13.8, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 300, "phase": "idle", "mbps": 0, "rtt_ms": 14.1, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 600, "phase": "idle", "mbps": 0, "rtt_ms": 14.6, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 900, "phase": "idle", "mbps": 0, "rtt_ms": 13.9, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 1200, "phase": "idle", "mbps": 0, "rtt_ms": 14.4, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 1500, "phase": "idle", "mbps": 0, "rtt_ms": 14.2, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 1600, "phase": "download", "mbps": 342.0, "rtt_ms": 18.4, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 2000, "phase": "download", "mbps": 468.5, "rtt_ms": 21.2, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 2500, "phase": "download", "mbps": 491.2, "rtt_ms": 22.8, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 3000, "phase": "download", "mbps": 498.6, "rtt_ms": 24.1, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 3500, "phase": "download", "mbps": 489.4, "rtt_ms": 21.9, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 4000, "phase": "download", "mbps": 494.1, "rtt_ms": 23.4, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 4500, "phase": "download", "mbps": 487.8, "rtt_ms": 21.5, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 5000, "phase": "download", "mbps": 492.0, "rtt_ms": 22.1, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 5500, "phase": "download", "mbps": 485.3, "rtt_ms": 21.7, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 5600, "phase": "upload", "mbps": 96.4, "rtt_ms": 22.4, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 6000, "phase": "upload", "mbps": 116.2, "rtt_ms": 25.8, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 6500, "phase": "upload", "mbps": 120.4, "rtt_ms": 27.9, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 7000, "phase": "upload", "mbps": 119.8, "rtt_ms": 28.4, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 7500, "phase": "upload", "mbps": 121.1, "rtt_ms": 26.2, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 8000, "phase": "upload", "mbps": 118.7, "rtt_ms": 27.1, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 8500, "phase": "upload", "mbps": 119.2, "rtt_ms": 26.8, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 9000, "phase": "upload", "mbps": 118.4, "rtt_ms": 26.1, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 9500, "phase": "upload", "mbps": 117.9, "rtt_ms": 25.9, "unloaded_ms": 14.2 }
+        ]
+      }
     }
   },
   "tool_samples": {
@@ -1416,6 +1599,132 @@
           { "index": 2, "cidr": "192.0.2.64/26", "network": "192.0.2.64", "broadcast": "192.0.2.127", "first_usable": "192.0.2.65", "last_usable": "192.0.2.126", "usable_hosts": "62", "pct_of_parent": 25 },
           { "index": 3, "cidr": "192.0.2.128/26", "network": "192.0.2.128", "broadcast": "192.0.2.191", "first_usable": "192.0.2.129", "last_usable": "192.0.2.190", "usable_hosts": "62", "pct_of_parent": 25 },
           { "index": 4, "cidr": "192.0.2.192/26", "network": "192.0.2.192", "broadcast": "192.0.2.255", "first_usable": "192.0.2.193", "last_usable": "192.0.2.254", "usable_hosts": "62", "pct_of_parent": 25 }
+        ]
+      }
+    },
+    "geo-ping": {
+      "job_id": "job-demo-geoping-17",
+      "tool": "geo_ping",
+      "target": "api.example.com",
+      "status": "OK",
+      "duration_ms": 412,
+      "summary": "6/6 global probes reached api.example.com (avg 46.8 ms, min 14.2 ms, max 102.6 ms).",
+      "created_at": "2026-12-01T12:00:00Z",
+      "data": {
+        "target": "api.example.com",
+        "type": "ping",
+        "region": "world",
+        "probe_count": 6,
+        "reachable_count": 6,
+        "avg_rtt_ms": 46.8,
+        "min_rtt_ms": 14.2,
+        "max_rtt_ms": 102.6,
+        "status": "OK",
+        "measurement_id": "demo-gp-20261201",
+        "authenticated": false,
+        "duration_ms": 412,
+        "probes": [
+          { "region": "North America", "country": "US", "city": "New York", "asn": 7922, "network": "Comcast Cable Communications", "status": "OK", "avg_rtt_ms": 16.4, "min_rtt_ms": 14.2, "max_rtt_ms": 19.1, "loss_pct": 0, "summary": "3/3 replies · avg 16.4 ms · 0% loss" },
+          { "region": "Europe", "country": "DE", "city": "Frankfurt", "asn": 24940, "network": "Hetzner Online", "status": "OK", "avg_rtt_ms": 28.6, "min_rtt_ms": 26.8, "max_rtt_ms": 31.2, "loss_pct": 0, "summary": "3/3 replies · avg 28.6 ms · 0% loss" },
+          { "region": "Asia-Pacific", "country": "JP", "city": "Tokyo", "asn": 2516, "network": "KDDI Corporation", "status": "OK", "avg_rtt_ms": 96.4, "min_rtt_ms": 91.2, "max_rtt_ms": 102.6, "loss_pct": 0, "summary": "3/3 replies · avg 96.4 ms · 0% loss" },
+          { "region": "South America", "country": "BR", "city": "Sao Paulo", "asn": 28573, "network": "Claro Brasil", "status": "OK", "avg_rtt_ms": 68.2, "min_rtt_ms": 64.9, "max_rtt_ms": 73.5, "loss_pct": 0, "summary": "3/3 replies · avg 68.2 ms · 0% loss" },
+          { "region": "Oceania", "country": "AU", "city": "Sydney", "asn": 1221, "network": "Telstra Limited", "status": "OK", "avg_rtt_ms": 48.0, "min_rtt_ms": 45.1, "max_rtt_ms": 52.4, "loss_pct": 0, "summary": "3/3 replies · avg 48.0 ms · 0% loss" },
+          { "region": "Europe", "country": "GB", "city": "London", "asn": 13335, "network": "Cloudflare", "status": "OK", "avg_rtt_ms": 23.2, "min_rtt_ms": 21.6, "max_rtt_ms": 25.4, "loss_pct": 0, "summary": "3/3 replies · avg 23.2 ms · 0% loss" }
+        ]
+      }
+    },
+    "iperf3": {
+      "job_id": "job-demo-iperf3-18",
+      "tool": "iperf3_probe",
+      "target": "192.0.2.20",
+      "status": "OK",
+      "duration_ms": 5042,
+      "summary": "TCP upload to 192.0.2.20:5201 averaged 941.2 Mbps across 4 streams (2 retransmits).",
+      "created_at": "2026-12-01T12:05:00Z",
+      "data": {
+        "target": "192.0.2.20",
+        "resolved_ip": "192.0.2.20",
+        "port": 5201,
+        "protocol": "tcp",
+        "direction": "upload",
+        "reverse": false,
+        "parallel": 4,
+        "duration_seconds": 5,
+        "sent_bytes": 588500000,
+        "received_bytes": 588250000,
+        "sent_mbps": 941.6,
+        "received_mbps": 941.2,
+        "throughput_mbps": 941.2,
+        "retransmits": 2,
+        "jitter_ms": 0,
+        "lost_packets": 0,
+        "total_packets": 0,
+        "loss_pct": 0,
+        "status": "OK",
+        "server_version": "3.17",
+        "duration_ms": 5042,
+        "intervals": [
+          { "second": 1, "start_sec": 0, "end_sec": 1, "bytes": 117250000, "mbps": 938.0, "retransmits": 1, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "second": 2, "start_sec": 1, "end_sec": 2, "bytes": 117900000, "mbps": 943.2, "retransmits": 0, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "second": 3, "start_sec": 2, "end_sec": 3, "bytes": 117625000, "mbps": 941.0, "retransmits": 1, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "second": 4, "start_sec": 3, "end_sec": 4, "bytes": 118025000, "mbps": 944.2, "retransmits": 0, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "second": 5, "start_sec": 4, "end_sec": 5, "bytes": 117700000, "mbps": 941.6, "retransmits": 0, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 }
+        ],
+        "streams": [
+          { "id": 1, "bytes": 147400000, "mbps": 235.8, "retransmits": 1, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "id": 2, "bytes": 147100000, "mbps": 235.4, "retransmits": 0, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "id": 3, "bytes": 146850000, "mbps": 235.0, "retransmits": 1, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 },
+          { "id": 4, "bytes": 147150000, "mbps": 235.4, "retransmits": 0, "jitter_ms": 0, "lost_packets": 0, "total_packets": 0, "loss_pct": 0 }
+        ]
+      }
+    },
+    "wan-speed": {
+      "job_id": "job-demo-wanspeed-19",
+      "tool": "wan_speed_test",
+      "target": "speed.cloudflare.com",
+      "status": "OK",
+      "duration_ms": 9600,
+      "summary": "486.4 Mbps down / 118.9 Mbps up · Bufferbloat Grade A (14.2 ms idle, +7.6 ms download / +12.3 ms upload bloat).",
+      "created_at": "2026-12-01T12:10:00Z",
+      "data": {
+        "target": "speed.cloudflare.com",
+        "download_mbps": 486.4,
+        "upload_mbps": 118.9,
+        "download_bytes": 243200000,
+        "upload_bytes": 59450000,
+        "unloaded_rtt": { "samples": 12, "min_ms": 12.1, "median_ms": 14.2, "avg_ms": 14.6, "p95_ms": 17.8, "max_ms": 19.4, "jitter_ms": 1.8 },
+        "download_loaded_rtt": { "samples": 40, "min_ms": 16.4, "median_ms": 21.8, "avg_ms": 23.1, "p95_ms": 29.4, "max_ms": 33.6, "jitter_ms": 4.1 },
+        "upload_loaded_rtt": { "samples": 40, "min_ms": 18.2, "median_ms": 26.5, "avg_ms": 28.0, "p95_ms": 36.2, "max_ms": 41.8, "jitter_ms": 5.3 },
+        "download_bloat_ms": 7.6,
+        "upload_bloat_ms": 12.3,
+        "bufferbloat_grade": "A",
+        "status": "OK",
+        "duration_ms": 9600,
+        "samples": [
+          { "elapsed_ms": 0, "phase": "idle", "mbps": 0, "rtt_ms": 13.8, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 300, "phase": "idle", "mbps": 0, "rtt_ms": 14.1, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 600, "phase": "idle", "mbps": 0, "rtt_ms": 14.6, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 900, "phase": "idle", "mbps": 0, "rtt_ms": 13.9, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 1200, "phase": "idle", "mbps": 0, "rtt_ms": 14.4, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 1500, "phase": "idle", "mbps": 0, "rtt_ms": 14.2, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 1600, "phase": "download", "mbps": 342.0, "rtt_ms": 18.4, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 2000, "phase": "download", "mbps": 468.5, "rtt_ms": 21.2, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 2500, "phase": "download", "mbps": 491.2, "rtt_ms": 22.8, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 3000, "phase": "download", "mbps": 498.6, "rtt_ms": 24.1, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 3500, "phase": "download", "mbps": 489.4, "rtt_ms": 21.9, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 4000, "phase": "download", "mbps": 494.1, "rtt_ms": 23.4, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 4500, "phase": "download", "mbps": 487.8, "rtt_ms": 21.5, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 5000, "phase": "download", "mbps": 492.0, "rtt_ms": 22.1, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 5500, "phase": "download", "mbps": 485.3, "rtt_ms": 21.7, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 5600, "phase": "upload", "mbps": 96.4, "rtt_ms": 22.4, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 6000, "phase": "upload", "mbps": 116.2, "rtt_ms": 25.8, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 6500, "phase": "upload", "mbps": 120.4, "rtt_ms": 27.9, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 7000, "phase": "upload", "mbps": 119.8, "rtt_ms": 28.4, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 7500, "phase": "upload", "mbps": 121.1, "rtt_ms": 26.2, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 8000, "phase": "upload", "mbps": 118.7, "rtt_ms": 27.1, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 8500, "phase": "upload", "mbps": 119.2, "rtt_ms": 26.8, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 9000, "phase": "upload", "mbps": 118.4, "rtt_ms": 26.1, "unloaded_ms": 14.2 },
+          { "elapsed_ms": 9500, "phase": "upload", "mbps": 117.9, "rtt_ms": 25.9, "unloaded_ms": 14.2 }
         ]
       }
     }

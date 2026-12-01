@@ -6,11 +6,11 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#FFFFFF" />
   <title>Advanced Network Utilities — Documentation</title>
-  <meta name="description" content="Complete reference for Advanced Network Utilities (mcp-adv-netutils): Operator Studio (/web) with 17-tool Left Rail, Joined 40px Command Bar, aligned tables with 1:1 inline row timing whiskers, 32×8 tonal Micro-LED strip, horizontal vector path schematic, Ping packet waveform ECharts, Topbar DEMO badge popover, and Saved Destinations, 35 registered MCP tools including network_info, ip_subnet_calc, and manage_saved_destinations, MCP and CLI terminal styles, 30-day cron retention, Docker and Linux deployment, and 5-layer security." />
+  <meta name="description" content="Complete reference for Advanced Network Utilities (mcp-adv-netutils): Operator Studio (/web) with 20-tool Left Rail, Joined 40px Command Bar, aligned tables with 1:1 inline row timing whiskers, 32×8 tonal Micro-LED strip, horizontal vector path schematic, Ping/iPerf3/WAN Speed ECharts, Topbar DEMO badge popover, node-grouped Watcher with HTTP/TLS/body assertions and Incident Log, and Saved Destinations; 38 registered MCP tools including geo_ping, iperf3_probe, wan_speed_test, network_info, ip_subnet_calc, and manage_saved_destinations; MCP and CLI terminal styles; 30-day cron retention; Docker and Linux deployment; and 5-layer security." />
   <link rel="canonical" href="https://projects.oaworkbench.org/mcp-adv-netutils/docs/" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Advanced Network Utilities — Documentation" />
-  <meta property="og:description" content="Reference docs covering Operator Studio (/web), 35 registered MCP tools, 30-hop ECMP tracing, DNS AUTO sweeps, fused LAN radar, Saved Destinations, Docker and Linux deployment, 30-day retention, and 5-layer Deadbolt security." />
+  <meta property="og:description" content="Reference docs covering Operator Studio (/web), 38 registered MCP tools, global Geo-Ping, pure-Go iPerf3, WAN speed &amp; bufferbloat grading, 30-hop ECMP tracing, DNS AUTO sweeps, fused LAN radar, Saved Destinations, Docker and Linux deployment, 30-day node-grouped retention, and 5-layer Deadbolt security." />
   <meta property="og:url" content="https://projects.oaworkbench.org/mcp-adv-netutils/docs/" />
   <meta property="og:image" content="https://projects.oaworkbench.org/mcp-adv-netutils/assets/social-preview.png" />
   <meta property="og:image:width" content="1280" />
@@ -21,8 +21,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&amp;display=swap" rel="stylesheet" referrerpolicy="no-referrer" />
-  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.2.1" />
-  <link rel="stylesheet" href="../assets/site.css?v=2.2.1" />
+  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.3.0" />
+  <link rel="stylesheet" href="../assets/site.css?v=2.3.0" />
 </head>
 <body>
   <a class="oaw-skip-link" href="#mainContent">Skip to documentation</a>
@@ -172,35 +172,24 @@
         <header class="docs-hero">
           <span class="section-kicker">Advanced Network Utilities &middot; Documentation</span>
           <h1 class="section-title">Guide &amp; Technical Reference</h1>
-          <p class="section-lead">Complete specification for <code>mcp-adv-netutils</code>: Docker &amp; Linux deployment, Operator Studio (<code>/web</code>), all 35 registered MCP tools (including <code>network_info</code>, <code>ip_subnet_calc</code>, and <code>manage_saved_destinations</code>), MCP &amp; CLI terminal formatting, 30-day cron retention, security architecture, and bundled agent skills.</p>
-          <div id="docsHeroMeta" class="docs-meta-line">
-            <span>v2.2.1</span>
-            <span>35 Registered MCP Tools</span>
-            <span>41.5 MB Unpacked (11.4 MB Compressed)</span>
-          </div>
+          <p class="section-lead">Complete specification for <code>mcp-adv-netutils</code>: Docker &amp; Linux deployment, 20-view Operator Studio (<code>/web</code>), all 38 registered MCP tools (including <code>geo_ping</code>, <code>iperf3_probe</code>, <code>wan_speed_test</code>, <code>network_info</code>, <code>ip_subnet_calc</code>, and <code>manage_saved_destinations</code>), MCP &amp; CLI terminal formatting, 30-day node-grouped cron retention, security architecture, and bundled agent skills.</p>
+          <div id="docsHeroMeta" class="docs-meta-line"><span>v2.3.0</span><span>38 Registered MCP Tools</span><span>20 Studio Views</span></div>
         </header>
-
         <section id="docsEmptyState" class="hidden" aria-live="polite">
           <h2 class="card-title">No documentation matched &ldquo;<span id="docsEmptyQuery"></span>&rdquo;</h2>
-          <p class="card-body">Try keywords like <code>stdio</code>, <code>network_info</code>, <code>ip_subnet_calc</code>, <code>manage_saved_destinations</code>, <code>echarts</code>, <code>PASS_HASH</code>, or jump straight to a section below:</p>
-          <div class="docs-empty-actions">
-            <button type="button" id="docsResetSearchBtn" class="site-btn site-btn-primary" data-docs-reset="1">Clear search</button>
-            <a class="docs-empty-jump" href="#doc-quickstart">Docker &amp; Deployment</a>
-            <a class="docs-empty-jump" href="#doc-studio">Operator Studio (/web)</a>
-            <a class="docs-empty-jump" href="#doc-tools">35 MCP Tools</a>
-            <a class="docs-empty-jump" href="#doc-security">Security Architecture</a>
-          </div>
+          <p class="card-body">Try keywords like <code>stdio</code>, <code>geo_ping</code>, <code>iperf3_probe</code>, <code>wan_speed_test</code>, <code>network_info</code>, <code>ip_subnet_calc</code>, <code>manage_saved_destinations</code>, <code>echarts</code>, <code>PASS_HASH</code>, or jump straight to a section below:</p>
+          <div class="docs-empty-actions"><button type="button" id="docsResetSearchBtn" class="site-btn site-btn-primary" data-docs-reset="1">Clear search</button><a class="docs-empty-jump" href="#doc-quickstart">Docker &amp; Deployment</a><a class="docs-empty-jump" href="#doc-studio">Operator Studio (/web)</a><a class="docs-empty-jump" href="#doc-tools">38 MCP Tools</a><a class="docs-empty-jump" href="#doc-security">Security Architecture</a></div>
         </section>
 
         <article id="docsArticleHost" aria-label="Documentation chapters">
-          <section id="doc-quickstart" class="docs-chapter" data-doc-section="1" data-slug="quickstart" data-doc-group="Getting Started" data-doc-title="Docker &amp; Linux Deployment" data-keywords="docker linux deployment cgo_enabled cap_net_raw stdio http sse compose binary healthz path_secret lan_mcp_token 41.5 11.4" tabindex="-1">
+          <section id="doc-quickstart" class="docs-chapter" data-doc-section="1" data-slug="quickstart" data-doc-group="Getting Started" data-doc-title="Docker &amp; Linux Deployment" data-keywords="docker linux deployment cgo_enabled cap_net_raw stdio http sse compose binary healthz path_secret lan_mcp_token globalping_token" tabindex="-1">
             <header class="docs-chapter-header">
               <span class="docs-chapter-kicker">Getting Started</span>
               <h2 class="docs-chapter-title">Docker &amp; Linux Deployment</h2>
               <p class="docs-chapter-summary">Single-binary <code>CGO_ENABLED=0</code> deployment over local <code>--stdio</code> or native Go <code>--http</code> with zero Node.js or <code>supergateway</code>.</p>
             </header>
             <div class="docs-prose">
-              <p>The multi-stage build compiles a static <code>CGO_ENABLED=0</code> pure-Go binary into a single-layer Alpine runtime image measuring <strong>41.5 MB unpacked (11.4 MB compressed)</strong>. Using <code>RUN --mount=type=bind</code> and <code>setcap cap_net_raw+ep /usr/local/bin/mcp-adv-netutils</code> avoids duplicating the binary across layers while granting raw ICMP/ARP socket privileges to unprivileged <code>USER netutils</code>.</p>
+              <p>The multi-stage build compiles a static <code>CGO_ENABLED=0</code> pure-Go binary into a single-layer Alpine runtime image. Using <code>RUN --mount=type=bind</code> and <code>setcap cap_net_raw+ep /usr/local/bin/mcp-adv-netutils</code> avoids duplicating the binary across layers while granting raw ICMP/ARP socket privileges to unprivileged <code>USER netutils</code>.</p>
               <h3>Container &amp; Native Go Quickstart</h3>
               <pre><code># Local --stdio mode (zero open ports, zero secrets)
 docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio
@@ -208,14 +197,14 @@ docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio
 CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -trimpath -tags netgo -o mcp-adv-netutils .
 ./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data --watchlist=./watchlist.yaml</code></pre>
               <h3>Docker Compose Pattern</h3>
-              <p>Grant <code>NET_RAW</code> for ICMP, path MTU, and ARP probes and mount <code>/data</code> for persistent SQLite storage. On older container kernels (such as Synology DSM 4.4), omit <code>runc exec</code> container healthchecks and monitor <code>GET /healthz</code> externally.</p>
+              <p>Grant <code>NET_RAW</code> for ICMP, path MTU, and ARP probes, mount <code>/data</code> for persistent SQLite storage, and optionally pass non-secret <code>GLOBALPING_TOKEN</code> to raise Globalping probe limits. On older container kernels (such as Synology DSM 4.4), omit <code>runc exec</code> container healthchecks and monitor <code>GET /healthz</code> externally.</p>
               <pre><code>services:
   mcp-netutils:
     image: ghcr.io/frankxlt/mcp-adv-netutils:latest
     restart: unless-stopped
     init: true
     cap_add: [NET_RAW]
-    environment: [PASS_HASH=${PASS_HASH}, PATH_SECRET=${PATH_SECRET}, LAN_MCP_TOKEN=${LAN_MCP_TOKEN}]
+    environment: [PASS_HASH=${PASS_HASH}, PATH_SECRET=${PATH_SECRET}, LAN_MCP_TOKEN=${LAN_MCP_TOKEN}, GLOBALPING_TOKEN=${GLOBALPING_TOKEN}]
     command: ["--http", "--http-addr=:8000", "--data-dir=/data", "--max-store-mb=256", "--watchlist=/app/watchlist.yaml"]
     volumes: ["mcp_netutils_data:/data"]
     ports: ["8000:8000"]</code></pre>
@@ -241,45 +230,45 @@ CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -trimpath -tags netgo -o mcp-
             </div>
           </section>
 
-          <section id="doc-studio" class="docs-chapter" data-doc-section="1" data-slug="studio" data-doc-group="Operator Console" data-doc-title="Operator Studio (/web &amp; ./demo/)" data-keywords="web studio left rail joined 40px command bar demo badge popover inline row timing whiskers micro-led strip 32x8 horizontal vector path schematic ping packet waveform telemetry footer row detail inspector ip calculator echarts svg saved destinations scan pinned copy summary tsv dialog past run drawer run again compare kpi uptime active problems local network uaa laa" tabindex="-1">
+          <section id="doc-studio" class="docs-chapter" data-doc-section="1" data-slug="studio" data-doc-group="Operator Console" data-doc-title="Operator Studio (/web &amp; ./demo/)" data-keywords="web studio left rail 20 views geo-ping iperf3 wan speed joined 40px command bar demo badge popover inline row timing whiskers micro-led strip 32x8 horizontal vector path schematic ping packet waveform telemetry footer row detail inspector ip calculator echarts svg saved destinations scan pinned copy summary tsv dialog past run drawer run again compare kpi uptime active problems local network uaa laa watcher node assertions incident log" tabindex="-1">
             <header class="docs-chapter-header">
               <span class="docs-chapter-kicker">Operator Console</span>
               <h2 class="docs-chapter-title">Operator Studio (<code>/web</code> &amp; <code>./demo/</code>)</h2>
-              <p class="docs-chapter-summary">Network Studio workbench with a 17-item Left Tool Rail, Joined <code>40px</code> Command Bar, Topbar <code>DEMO</code> badge popover, aligned tables with <code>1:1</code> inline row timing whiskers, <code>32&times;8</code> tonal Micro-LED strip, horizontal vector path schematic, Ping packet waveform ECharts, Row Detail Inspector, and IP Calculator.</p>
+              <p class="docs-chapter-summary">Network Studio workbench with a 20-item Left Tool Rail, Joined <code>40px</code> Command Bar, Topbar <code>DEMO</code> badge popover, aligned tables with <code>1:1</code> inline row timing whiskers, <code>32&times;8</code> tonal Micro-LED strip, horizontal vector path schematic, Ping/iPerf3/WAN Speed/Watcher ECharts, Row Detail Inspector, and IP Calculator.</p>
             </header>
             <div class="docs-prose">
               <p>Open <code>/web</code> from any desktop, tablet, or phone browser—or preview offline sample fixtures in the <a href="../demo/">Live Demo</a> (<code>?demo=1</code>), which shows a compact <strong>Topbar <code>DEMO</code> badge popover</strong> directly in the header—via a consolidated <strong>Appearance &#9662;</strong> dropdown uniting four themes (<code>Pure White</code>, <code>Warm Paper</code>, <code>Dark</code>, <code>Dark Paper</code>) and two spacing modes (<code>Comfortable</code> / <code>Compact</code>).</p>
               <h3>Workspace Highlights</h3>
               <ul>
-                <li><strong>17-Item Left Tool Rail, Joined <code>40px</code> Command Bar &amp; Sticky Telemetry Footer:</strong> Navigate <strong>Info</strong>, <strong>IP Calculator</strong>, <strong>Checks</strong>, <strong>Local Network</strong>, <strong>Schedule &amp; History</strong>, and dedicated single-tool workspaces; launch targets from the unified <strong>Joined <code>40px</code> Command Bar</strong>; and monitor lock state, history size, and active status in the <strong>Sticky Bottom Telemetry Footer</strong>.</li>
-                <li><strong>Aligned Tables with <code>1:1</code> Inline Row Timing Whiskers &amp; Row Detail Inspector:</strong> Inspect Ping, Traceroute/MTR, DNS, HTTP/TLS, and Port Scan results in crisp aligned tables with proportional <strong><code>1:1</code> inline row timing whiskers</strong>, and click any check, hop, DNS answer, or LAN device row to open the <strong>Row Detail Inspector</strong> with 1-click diagnostic pivots and Markdown/TSV export.</li>
+                <li><strong>20-Item Left Tool Rail, Joined <code>40px</code> Command Bar &amp; Sticky Telemetry Footer:</strong> Navigate <strong>Info</strong>, <strong>Watcher</strong>, <strong>Local Network</strong>, <strong>Subnet Scanner</strong>, <strong>Geo-Ping</strong>, <strong>iPerf3 Probe</strong>, <strong>WAN Speed</strong>, <strong>IP Calculator</strong>, and dedicated single-tool workspaces; launch targets from the unified <strong>Joined <code>40px</code> Command Bar</strong>; and monitor lock state, history size, and active status in the <strong>Sticky Bottom Telemetry Footer</strong>.</li>
+                <li><strong>Aligned Tables with <code>1:1</code> Inline Row Timing Whiskers &amp; Row Detail Inspector:</strong> Inspect Geo-Ping, Ping, Traceroute/MTR, DNS, HTTP/TLS, and Port Scan results in crisp aligned tables with proportional <strong><code>1:1</code> inline row timing whiskers</strong>, and click any check, probe, hop, DNS answer, or LAN device row to open the <strong>Row Detail Inspector</strong> with 1-click diagnostic pivots and Markdown/TSV export.</li>
                 <li><strong>Host <code>Info</code> <code>32&times;8</code> Tonal Micro-LED Strip &amp; <code>IP Calculator</code> Split Bar:</strong> Inspect live local interfaces and a compact <strong><code>32&times;8</code> tonal Micro-LED strip</strong> in <strong>Info</strong>, and slice CIDR blocks interactively with the <strong>IP Calculator</strong> visual split bar.</li>
                 <li><strong>Interactive KPI Triage Cards &amp; Saved Destinations:</strong> Clickable summary cards display <strong>24h Uptime %</strong> (<code>&mdash;</code> when no scheduled checks exist yet), <strong>Active Problems</strong>, <strong>Saved Destinations</strong>, and <strong>Saved History Size</strong>; manage favorites via <strong>+ Add Destination</strong>, <strong>Scan Pinned</strong>, and the unified <code>&lt;dialog&gt;</code> manager.</li>
-                <li><strong>Ping Packet Waveform ECharts &amp; Horizontal Vector Path Schematic:</strong> Renders theme-aware <strong>Ping packet waveform ECharts</strong> (<code>renderer: 'svg'</code>) and <strong>Multi-Point Ping</strong> comparisons, a <strong>horizontal vector path schematic</strong> for 30-hop ECMP Traceroute and MTR paths (with collapsed neutral gray silent transit router bands), HTTP/TLS timing waterfalls, <code>24h / 7d / 30d</code> uptime timelines, and inline table timing whiskers for DNS <code>AUTO</code> and Port Scan—alongside an abortable <strong>In-Flight Progress Card</strong>.</li>
+                <li><strong>Ping, iPerf3, WAN Speed &amp; Watcher ECharts + Path Schematic:</strong> Renders theme-aware ECharts (<code>renderer: 'svg'</code>) for <strong>Ping packet waveforms</strong>, <strong>iPerf3 throughput &amp; retransmits/jitter</strong>, <strong>WAN Speed dual-band throughput &amp; loaded bufferbloat (<code>A+</code>&ndash;<code>F</code>)</strong>, and <code>24h / 7d / 30d</code> <strong>Watcher</strong> timelines, plus a <strong>horizontal vector path schematic</strong> for 30-hop ECMP paths alongside an abortable <strong>In-Flight Progress Card</strong>.</li>
                 <li><strong>Fused Local Network Inventory:</strong> Search devices by name, IP, MAC, NetBIOS/UPnP label, or vendor, inspect <code>first_seen</code>/<code>last_seen</code> timestamps, choose a baseline, filter <strong>All</strong>, <strong>Physical Hardware</strong>, <strong>Containers &amp; VMs</strong>, and <strong>Changed vs. Baseline</strong>, and trigger 1-click <code>Ping</code>, <code>Check Ports</code>, physical-only <code>Wake</code>, and <code>Save</code> actions.</li>
-                <li><strong>Schedule &amp; History with Past Run Drawer (<code>&lt;dialog&gt;</code>):</strong> Inspect <code>24h / 7d / 30d</code> timelines, enable automated 5-minute monitoring via <strong>+ Enable 5-Min Monitoring</strong>, or click any row in <strong>Past Check Runs</strong> to open a native modal drawer with <strong>Run Again &amp; Compare</strong>.</li>
+                <li><strong>Node-Grouped Watcher, Assertions, Incident Log &amp; Past Run Drawer:</strong> Inspect <code>24h / 7d / 30d</code> timelines, group scheduled checks by <code>node</code> with HTTP/TLS/body assertion pills, review state transitions in the <strong>Incident Log</strong>, or click any row in <strong>Past Check Runs</strong> to open a native modal drawer with <strong>Run Again &amp; Compare</strong>.</li>
               </ul>
             </div>
           </section>
 
-          <section id="doc-tools" class="docs-chapter" data-doc-section="1" data-slug="tools" data-doc-group="Reference" data-doc-title="All 35 Registered MCP Tools" data-keywords="ping traceroute mac_vendor_lookup tcp_port_scan dns_reverse_batch wol_wake network_info ip_subnet_calc arp_neighbor_sweep mtu_path_probe mtr_path_quality mdns_ssdp_discover split_dns_audit snmp_switch_port recipe_diff_ping recipe_lan_radar manage_saved_destinations render_run_digest unlock_netutils 35" tabindex="-1">
+          <section id="doc-tools" class="docs-chapter" data-doc-section="1" data-slug="tools" data-doc-group="Reference" data-doc-title="All 38 Registered MCP Tools" data-keywords="ping traceroute geo_ping iperf3_probe wan_speed_test mac_vendor_lookup tcp_port_scan dns_reverse_batch wol_wake network_info ip_subnet_calc arp_neighbor_sweep mtu_path_probe mtr_path_quality mdns_ssdp_discover split_dns_audit snmp_switch_port recipe_diff_ping recipe_lan_radar manage_saved_destinations render_run_digest unlock_netutils 38" tabindex="-1">
             <header class="docs-chapter-header">
               <span class="docs-chapter-kicker">Reference</span>
-              <h2 class="docs-chapter-title">All 35 Registered MCP Tools</h2>
-              <p class="docs-chapter-summary"><code>14</code> hardened core &amp; utility tools (adding <code>network_info</code> &amp; <code>ip_subnet_calc</code>), <code>6</code> active L2–L7 probes, <code>8</code> multi-probe recipes, <code>4</code> cron, destination &amp; archive tools (including <code>manage_saved_destinations</code>), <code>1</code> digest renderer, and <code>2</code> Deadbolt session controls (<strong>35 total registered MCP tools</strong>).</p>
+              <h2 class="docs-chapter-title">All 38 Registered MCP Tools</h2>
+              <p class="docs-chapter-summary"><code>15</code> hardened core &amp; utility tools (adding <code>geo_ping</code>), <code>8</code> active L2–L7 probes (adding <code>iperf3_probe</code> &amp; opt-in <code>wan_speed_test</code>), <code>8</code> multi-probe recipes, <code>4</code> cron, destination &amp; archive tools (including <code>manage_saved_destinations</code>), <code>1</code> digest renderer, and <code>2</code> Deadbolt session controls (<strong>38 total registered MCP tools</strong>).</p>
             </header>
             <div class="docs-prose">
               <div id="docsToolFilterBar" class="docs-empty-actions" role="group" aria-label="Filter registered MCP tools by category">
-                <button type="button" class="hero-cmd-pill is-selected" data-tool-filter="all" aria-pressed="true">All (35)</button>
-                <button type="button" class="hero-cmd-pill" data-tool-filter="core" aria-pressed="false">Core (14)</button>
-                <button type="button" class="hero-cmd-pill" data-tool-filter="probes" aria-pressed="false">Probes (6)</button>
+                <button type="button" class="hero-cmd-pill is-selected" data-tool-filter="all" aria-pressed="true">All (38)</button>
+                <button type="button" class="hero-cmd-pill" data-tool-filter="core" aria-pressed="false">Core (15)</button>
+                <button type="button" class="hero-cmd-pill" data-tool-filter="probes" aria-pressed="false">Probes (8)</button>
                 <button type="button" class="hero-cmd-pill" data-tool-filter="recipes" aria-pressed="false">Recipes (8)</button>
                 <button type="button" class="hero-cmd-pill" data-tool-filter="manage" aria-pressed="false">Destinations, Cron &amp; Deadbolt (7)</button>
               </div>
-              <p id="docsToolFilterStatus" class="quickstart-caption" role="status" aria-live="polite">Showing 35 of 35 registered MCP tools</p>
+              <p id="docsToolFilterStatus" class="quickstart-caption" role="status" aria-live="polite">Showing 38 of 38 registered MCP tools</p>
 
               <div data-tool-section="core">
-              <h3>1. Hardened Core &amp; Utility Tools (14)</h3>
+              <h3>1. Hardened Core &amp; Utility Tools (15)</h3>
               <div class="doc-table-wrap va-table-wrap">
               <table>
                 <thead><tr><th>Tool</th><th>Layer</th><th>Capabilities &amp; Hardening</th></tr></thead>
@@ -294,17 +283,18 @@ CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -trimpath -tags netgo -o mcp-
                   <tr><td><code>remote_dns_query</code></td><td>L7</td><td>Queries Cloudflare and Google DoH with <code>AUTO</code> parallel multi-record sweep, <code>ParsedSOA</code>, <code>RawText</code>, and <code>RecordTimings</code></td></tr>
                   <tr><td><code>resolve_hostname</code></td><td>L7</td><td>Resolves IPv4, IPv6, or dual-stack host addresses</td></tr>
                   <tr><td><code>whois_query</code></td><td>L7</td><td>Domain registration and registrar metadata lookup via WHOIS</td></tr>
-                  <tr><td><code>http_ping</code></td><td>L7</td><td>HTTP timing waterfall (<code>dns</code>, <code>conn</code>, <code>tls</code>, <code>ttfb</code>, <code>total</code>)</td></tr>
+                  <tr><td><code>http_ping</code></td><td>L7</td><td>HTTP timing waterfall (<code>dns</code>, <code>conn</code>, <code>tls</code>, <code>ttfb</code>, <code>total</code>) with optional assertions (<code>http_method</code>, <code>expected_status</code>, <code>min_tls_days</code>, <code>body_contains</code>, <code>body_regex</code>)</td></tr>
                   <tr><td><code>tls_certificate_check</code></td><td>L7</td><td>Verifies against <code>x509.SystemCertPool()</code> + wire intermediates; supports <code>Ed25519</code> keys</td></tr>
                   <tr><td><code>network_info</code></td><td>L2/L3</td><td>Inspects host interfaces, active IPv4/IPv6 CIDRs, MACs, gateways, DNS servers, and adapter status</td></tr>
                   <tr><td><code>ip_subnet_calc</code></td><td>L3</td><td>Computes CIDR network, broadcast, wildcard, usable host range, capacity, supernet, and subnet splits</td></tr>
+                  <tr><td><code>geo_ping</code></td><td>L3/L7</td><td>Distributed regional <code>ping</code>, <code>http</code>, <code>dns</code>, or <code>traceroute</code> checks via Globalping probes (public internet endpoints only; optional <code>GLOBALPING_TOKEN</code>)</td></tr>
                 </tbody>
               </table>
               </div>
               </div>
 
               <div data-tool-section="probes">
-              <h3>2. Active L2–L7 Probes (6)</h3>
+              <h3>2. Active L2–L7 Probes (8)</h3>
               <div class="doc-table-wrap va-table-wrap">
               <table>
                 <thead><tr><th>Tool</th><th>Layer</th><th>Description</th></tr></thead>
@@ -315,6 +305,8 @@ CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -trimpath -tags netgo -o mcp-
                   <tr><td><code>mdns_ssdp_discover</code></td><td>L7</td><td>Bounded mDNS (<code>hashicorp/mdns</code>), SSDP/UPnP XML metadata fetch, and UDP 137 <code>NetBIOS NBSTAT</code> local discovery</td></tr>
                   <tr><td><code>split_dns_audit</code></td><td>L7</td><td>Audits record parity (<code>AUTO</code> across <code>A|AAAA|CNAME|MX|NS|TXT|SOA</code>), <code>ParsedSOA</code>, <code>RecordTimings</code>, and TTL drift between internal resolvers and external DoH</td></tr>
                   <tr><td><code>snmp_switch_port</code></td><td>L2</td><td>Read-only SNMP (<code>gosnmp</code>) switch port, VLAN, LLDP, and MAC FDB correlation</td></tr>
+                  <tr><td><code>iperf3_probe</code></td><td>L4</td><td>Pure-Go ESnet iPerf3 TCP/UDP throughput, retransmits, jitter, and packet loss client (Deadbolt-protected, <code>1–15s</code> cap, <code>1–8</code> parallel streams)</td></tr>
+                  <tr><td><code>wan_speed_test</code></td><td>L4/L7</td><td>Opt-in manual WAN download/upload speed test with simultaneous idle vs. loaded latency bufferbloat grading (<code>A+</code>..<code>F</code>, Deadbolt-protected)</td></tr>
                 </tbody>
               </table>
               </div>
@@ -345,9 +337,9 @@ CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -trimpath -tags netgo -o mcp-
               <table>
                 <thead><tr><th>Tool</th><th>Category</th><th>Behavior</th></tr></thead>
                 <tbody>
-                  <tr><td><code>manage_saved_destinations</code></td><td>Destinations</td><td><code>list</code> | <code>save</code> | <code>delete</code> | <code>run</code> persisted targets with <code>TargetGuard</code> validation and automatic <code>dest_&lt;id&gt;</code> cron watchlist synchronization</td></tr>
-                  <tr><td><code>get_cron_status</code></td><td>Cron / Archive</td><td>Sub-5ms <code>24h</code>, <code>7d</code>, and <code>30d</code> health strips and active consecutive-failure alert counts</td></tr>
-                  <tr><td><code>manage_cron_watchlist</code></td><td>Cron / Archive</td><td>Inspects, adds, updates, pauses, resumes, runs, or removes <code>watchlist.yaml</code> entries</td></tr>
+                  <tr><td><code>manage_saved_destinations</code></td><td>Destinations</td><td><code>list</code> | <code>save</code> | <code>delete</code> | <code>run</code> persisted targets with <code>TargetGuard</code> validation, optional <code>assertions</code> (<code>node</code>, HTTP/TLS/body), and automatic <code>dest_&lt;id&gt;</code> cron watchlist synchronization</td></tr>
+                  <tr><td><code>get_cron_status</code></td><td>Cron / Archive</td><td>Sub-5ms <code>24h</code>, <code>7d</code>, and <code>30d</code> node-grouped health strips, <code>recent_incidents</code>, and active consecutive-failure alert counts</td></tr>
+                  <tr><td><code>manage_cron_watchlist</code></td><td>Cron / Archive</td><td>Inspects, adds, updates, pauses, resumes, runs, or removes <code>watchlist.yaml</code> entries (with <code>node</code>, <code>assertions</code>, and <code>allow_cron</code> guard)</td></tr>
                   <tr><td><code>get_job_report</code></td><td>Cron / Archive</td><td>Re-pulls any persisted <code>job_id</code> diagnostic run within its <code>30d</code> <code>expires_at</code> window</td></tr>
                   <tr><td><code>render_run_digest</code></td><td>Digest Renderer</td><td>Re-renders <code>job_ids</code> or runs 1-call time-window audits (<code>window</code>: <code>1h</code>/<code>6h</code>/<code>24h</code>/<code>7d</code>/<code>30d</code>, <code>since</code>/<code>until</code>, <code>target</code>, <code>tool_name</code>, <code>status</code>, <code>incidents_only</code>, <code>limit</code>, <code>window_summary</code> pass rate &amp; top problem targets) into <code>default</code>, <code>quick</code>, <code>rich</code>, or <code>json</code></td></tr>
                   <tr><td><code>unlock_netutils</code></td><td>Deadbolt</td><td>Voice-normalizes passphrase and opens 30-minute Deadbolt window via SHA-256</td></tr>
@@ -363,10 +355,10 @@ CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -trimpath -tags netgo -o mcp-
             <header class="docs-chapter-header">
               <span class="docs-chapter-kicker">Reference</span>
               <h2 class="docs-chapter-title">MCP &amp; CLI Terminal Output</h2>
-              <p class="docs-chapter-summary">Three-Tier ASCII formatting (<code>default</code>, <code>quick</code>, <code>rich</code>) and compact <code>json</code> scoped strictly to MCP clients and CLI terminals—while <code>/web</code> renders Ping packet waveform ECharts, horizontal vector path schematics, and aligned tables with <code>1:1</code> inline row timing whiskers.</p>
+              <p class="docs-chapter-summary">Three-Tier ASCII formatting (<code>default</code>, <code>quick</code>, <code>rich</code>) and compact <code>json</code> scoped strictly to MCP clients and CLI terminals—while <code>/web</code> renders Ping, iPerf3, WAN Speed, and Watcher ECharts, horizontal vector path schematics, and aligned tables with <code>1:1</code> inline row timing whiskers.</p>
             </header>
             <div class="docs-prose">
-              <p>Browser operators in <strong>Network Studio (Operator Studio <code>/web</code>)</strong> inspect Ping packet waveform ECharts, horizontal vector path schematics, aligned tables with <code>1:1</code> inline row timing whiskers, and Markdown/TSV exports. For conversational MCP clients and terminal runs (including <code>--run-watchlist-once</code>), pass the <code>style</code> parameter to match the caller viewport:</p>
+              <p>Browser operators in <strong>Network Studio (Operator Studio <code>/web</code>)</strong> inspect Ping, iPerf3, WAN Speed, and Watcher ECharts, horizontal vector path schematics, aligned tables with <code>1:1</code> inline row timing whiskers, and Markdown/TSV exports. For conversational MCP clients and terminal runs (including <code>--run-watchlist-once</code>), pass the <code>style</code> parameter to match the caller viewport:</p>
               <div class="doc-table-wrap va-table-wrap">
               <table>
                 <thead><tr><th><code>style</code></th><th>Width / Cap</th><th>Formatting Contract</th><th>Best Target Client</th></tr></thead>
@@ -385,45 +377,55 @@ CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -trimpath -tags netgo -o mcp-
             </div>
           </section>
 
-          <section id="doc-cron-watchlist" class="docs-chapter" data-doc-section="1" data-slug="cron-watchlist" data-doc-group="Operations &amp; Security" data-doc-title="Cron Watchlist &amp; 30d Retention" data-keywords="watchlist.yaml robfig cron sqlite wal netutils_jobs.db down-aging max-store-mb vacuum dest_ consecutive failure" tabindex="-1">
+          <section id="doc-cron-watchlist" class="docs-chapter" data-doc-section="1" data-slug="cron-watchlist" data-doc-group="Operations &amp; Security" data-doc-title="Cron Watchlist, Assertions &amp; 30d Retention" data-keywords="watchlist.yaml robfig cron sqlite wal netutils_jobs.db down-aging max-store-mb vacuum dest_ consecutive failure node assertions allow_cron cron_incidents incident log" tabindex="-1">
             <header class="docs-chapter-header">
               <span class="docs-chapter-kicker">Operations &amp; Security</span>
-              <h2 class="docs-chapter-title">Cron Watchlist &amp; 30d Retention</h2>
-              <p class="docs-chapter-summary">Scheduled background checks escalating after two consecutive failures, backed by bounded 30-day SQLite WAL storage.</p>
+              <h2 class="docs-chapter-title">Cron Watchlist, Assertions &amp; 30d Retention</h2>
+              <p class="docs-chapter-summary">Node-grouped background checks with HTTP/TLS/body assertions, state-change Incident Log, two-failure alert hysteresis, and bounded 30-day SQLite WAL storage.</p>
             </header>
             <div class="docs-prose">
               <p><code>mcp-adv-netutils</code> embeds <code>robfig/cron/v3</code> (with <code>SkipIfStillRunning</code> overlap protection) to execute <code>watchlist.yaml</code> and synced <code>dest_&lt;id&gt;</code> Saved Destination schedules in <code>--http</code> mode, or once on demand via <code>--run-watchlist-once</code> for external <code>systemd</code> timers.</p>
               <ul>
-                <li><strong>Two-Failure Alert Threshold:</strong> A single non-OK check records a soft pending state without firing an alert; status escalates only after <code>&gt;= 2</code> consecutive failed checks.</li>
-                <li><strong>30-Day Job Archive (<code>netutils_jobs.db</code>):</strong> Pure-Go SQLite WAL storage (<code>modernc.org/sqlite</code>, read queries via <code>?mode=ro</code>) persists every manual, MCP, Saved Destination, and scheduled check with explicit <code>expires_at</code> timestamps.</li>
+                <li><strong>Node Grouping &amp; HTTP/TLS/Body Assertions:</strong> Group checks by server or site <code>node</code>, and enforce optional <code>assertions</code> (<code>http_method</code>, <code>expected_status</code>, <code>min_tls_days</code>, <code>body_contains</code>, <code>body_regex</code>) on HTTP watchlist entries and Saved Destinations.</li>
+                <li><strong>Opt-In Bandwidth Guard (<code>allow_cron: true</code>):</strong> Heavy bandwidth tools (<code>iperf3_probe</code>, <code>wan_speed_test</code>) are explicit manual triggers and are rejected from cron scheduling unless <code>args.allow_cron: true</code> is explicitly set.</li>
+                <li><strong>Two-Failure Alert Threshold &amp; <code>cron_incidents</code> Log:</strong> A single non-OK check records a soft pending state without firing an alert; status escalates only after <code>&gt;= 2</code> consecutive failed checks, while every state transition (<code>OK &rarr; WARN</code>, <code>WARN &rarr; OK</code>) is written to <code>cron_incidents</code> and displayed in Watcher&apos;s <strong>Incident Log</strong>.</li>
+                <li><strong>30-Day Job Archive (<code>netutils_jobs.db</code>):</strong> Pure-Go SQLite WAL storage (<code>modernc.org/sqlite</code>, read queries via <code>?mode=ro</code>) persists every manual, MCP, Saved Destination, and scheduled check plus <code>cron_incidents</code> with explicit <code>expires_at</code> timestamps.</li>
                 <li><strong>Bounded Storage Retention:</strong> Granular healthy <code>*/5m</code> ticks compact across <code>7d &rarr; 30d</code> while failures keep full diagnostic payloads; an hourly TTL reaper runs <code>PRAGMA incremental_vacuum</code> and enforces <code>--max-store-mb 256</code>.</li>
               </ul>
               <h3>Default <code>watchlist.yaml</code> Structure</h3>
               <pre><code>jobs:
   - id: wan-public-dns-ping
+    node: "1.1.1.1"
     schedule: "*/5 * * * *"
     tool: recipe_diff_ping
     target: "1.1.1.1"
     enabled: true
   - id: wg-mtu-check
+    node: "1.1.1.1"
     schedule: "*/15 * * * *"
     tool: mtu_path_probe
     target: "1.1.1.1"
     enabled: true
   - id: split-dns-diff
+    node: "example.com"
     schedule: "0 */6 * * *"
     tool: recipe_diff_dns
     target: "example.com"
     enabled: true
   - id: edge-http-diff
+    node: "example.com"
     schedule: "0 */6 * * *"
     tool: recipe_diff_http
     target: "https://example.com"
-    enabled: true</code></pre>
+    enabled: true
+    assertions:
+      http_method: GET
+      expected_status: "200-299"
+      min_tls_days: 14</code></pre>
             </div>
           </section>
 
-          <section id="doc-security" class="docs-chapter" data-doc-section="1" data-slug="security" data-doc-group="Operations &amp; Security" data-doc-title="Security Architecture" data-keywords="pass_hash deadbolt constanttimecompare voice normalization origin host csrf dns rebinding 169.254 allow-cidrs netutils cap_net_raw targetguard" tabindex="-1">
+          <section id="doc-security" class="docs-chapter" data-doc-section="1" data-slug="security" data-doc-group="Operations &amp; Security" data-doc-title="Security Architecture" data-keywords="pass_hash deadbolt constanttimecompare voice normalization origin host csrf dns rebinding 169.254 allow-cidrs netutils cap_net_raw targetguard globalping_token" tabindex="-1">
             <header class="docs-chapter-header">
               <span class="docs-chapter-kicker">Operations &amp; Security</span>
               <h2 class="docs-chapter-title">Security Architecture</h2>
@@ -434,36 +436,36 @@ CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -trimpath -tags netgo -o mcp-
               <table>
                 <thead><tr><th>Layer</th><th>Control</th><th>Mechanism</th></tr></thead>
                 <tbody>
-                  <tr><td>Layer 1</td><td>30-Minute <code>PASS_HASH</code> Deadbolt</td><td>SHA-256 + voice normalization + <code>crypto/subtle.ConstantTimeCompare</code>; <code>30m</code> auto-relock and immediate <code>lock_netutils</code></td></tr>
+                  <tr><td>Layer 1</td><td>30-Minute <code>PASS_HASH</code> Deadbolt</td><td>SHA-256 + voice normalization + <code>crypto/subtle.ConstantTimeCompare</code>; guards <code>iperf3_probe</code>, <code>wan_speed_test</code>, and mutations with <code>30m</code> auto-relock and immediate <code>lock_netutils</code></td></tr>
                   <tr><td>Layer 2</td><td>Two-Doorway Setup</td><td>Remote <code>/{PATH_SECRET}/mcp</code> + <code>/web</code> vs LAN <code>/lan/{LAN_MCP_TOKEN}/mcp</code> &amp; <code>/sse</code> rejecting forwarding headers and non-RFC1918 peers</td></tr>
                   <tr><td>Layer 3</td><td><code>/web/api/*</code> Anti-CSRF &amp; Rebinding</td><td>Strict same-origin <code>Origin</code> checks and allowlisted <code>Host</code> header validation</td></tr>
-                  <tr><td>Layer 4</td><td>Central <code>TargetGuard</code> &amp; CLI <code>--</code></td><td>DNS-resolved CIDR checks (<code>--allow-cidrs</code> / <code>--deny-cidrs</code>), mandatory <code>169.254.0.0/16</code> block, no-shell <code>--</code> separation</td></tr>
+                  <tr><td>Layer 4</td><td>Central <code>TargetGuard</code> &amp; CLI <code>--</code></td><td>DNS-resolved CIDR checks (<code>--allow-cidrs</code> / <code>--deny-cidrs</code>), mandatory <code>169.254.0.0/16</code> block, public-only <code>geo_ping</code> enforcement, no-shell <code>--</code> separation</td></tr>
                   <tr><td>Layer 5</td><td>Unprivileged Runtime</td><td><code>USER netutils</code>, minimal <code>cap_net_raw+ep</code> binary capability, runtime-only secret env vars</td></tr>
                 </tbody>
               </table>
               </div>
               <div class="docs-callout" data-tone="warn">
-                <strong>Metadata &amp; Secret Hygiene:</strong> Cloud instance metadata space <code>169.254.0.0/16</code> is unconditionally blocked regardless of allowlist flags, and <code>PASS_HASH</code> stores only a 64-character hex SHA-256 digest—never a plaintext passphrase.
+                <strong>Metadata &amp; Secret Hygiene:</strong> Cloud instance metadata space <code>169.254.0.0/16</code> is unconditionally blocked regardless of allowlist flags, and <code>PASS_HASH</code> stores only a 64-character hex SHA-256 digest—never a plaintext passphrase. Optional <code>GLOBALPING_TOKEN</code> raises Globalping limits without exposing local LAN credentials.
               </div>
             </div>
           </section>
 
-          <section id="doc-skills" class="docs-chapter" data-doc-section="1" data-slug="skills" data-doc-group="Operations &amp; Security" data-doc-title="5 Bundled Agent Skills (skills/)" data-keywords="skills skill.md netutils-ascii-display netutils-differential-ping netutils-lan-radar netutils-split-horizon-web netutils-cron-monitor manage_saved_destinations network_info ip_subnet_calc" tabindex="-1">
+          <section id="doc-skills" class="docs-chapter" data-doc-section="1" data-slug="skills" data-doc-group="Operations &amp; Security" data-doc-title="5 Bundled Agent Skills (skills/)" data-keywords="skills skill.md netutils-ascii-display netutils-differential-ping netutils-lan-radar netutils-split-horizon-web netutils-cron-monitor manage_saved_destinations network_info ip_subnet_calc geo_ping iperf3_probe wan_speed_test" tabindex="-1">
             <header class="docs-chapter-header">
               <span class="docs-chapter-kicker">Operations &amp; Security</span>
               <h2 class="docs-chapter-title">5 Bundled Agent Skills (<code>skills/</code>)</h2>
-              <p class="docs-chapter-summary">Ready-to-load <code>SKILL.md</code> playbooks in <code>skills/</code> aligning AI assistants with all 35 MCP tools.</p>
+              <p class="docs-chapter-summary">Ready-to-load <code>SKILL.md</code> playbooks in <code>skills/</code> aligning AI assistants with all 38 MCP tools.</p>
             </header>
             <div class="docs-prose">
               <div class="doc-table-wrap va-table-wrap">
               <table>
                 <thead><tr><th>Skill</th><th>Core Tools Covered</th><th>Operational Focus</th></tr></thead>
                 <tbody>
-                  <tr><td><code>netutils-ascii-display</code></td><td><code>style</code>, <code>render_run_digest</code></td><td>Picks <code>quick</code>/<code>default</code>/<code>rich</code>/<code>json</code> widths and enforces verbatim fenced terminal output</td></tr>
-                  <tr><td><code>netutils-differential-ping</code></td><td><code>recipe_diff_ping</code>, <code>mtu_path_probe</code>, <code>traceroute</code>, <code>mtr_path_quality</code></td><td>4-stage fault isolation, 30-hop <code>IP_RECVERR</code> ECMP, <code>protocol: auto|udp|icmp|tcp</code>, <code>icmp</code> vs <code>tcp_fallback</code></td></tr>
+                  <tr><td><code>netutils-ascii-display</code></td><td><code>style</code>, <code>render_run_digest</code></td><td>Picks <code>quick</code>/<code>default</code>/<code>rich</code>/<code>json</code> widths across 38 tools and enforces verbatim fenced terminal output</td></tr>
+                  <tr><td><code>netutils-differential-ping</code></td><td><code>recipe_diff_ping</code>, <code>mtu_path_probe</code>, <code>traceroute</code>, <code>mtr_path_quality</code>, <code>geo_ping</code>, <code>iperf3_probe</code>, <code>wan_speed_test</code></td><td>4-stage fault isolation, 30-hop <code>IP_RECVERR</code> ECMP, Globalping regional triage, iPerf3 throughput, and loaded bufferbloat grading</td></tr>
                   <tr><td><code>netutils-lan-radar</code></td><td><code>recipe_lan_radar</code>, <code>network_info</code>, <code>ip_subnet_calc</code>, <code>recipe_diff_snapshot</code>, <code>recipe_wake_verify</code></td><td>Fused ARP/mDNS/UPnP XML/NetBIOS/TCP liveness, <code>lan_devices</code> history, <code>[UAA]</code> vs <code>[LAA]</code> grouping, &amp; WOL</td></tr>
-                  <tr><td><code>netutils-split-horizon-web</code></td><td><code>recipe_diff_dns</code>, <code>split_dns_audit</code>, <code>recipe_diff_http</code>, <code>unlock_netutils</code></td><td>DNS <code>AUTO</code> parallel sweep (<code>ParsedSOA</code>, <code>RecordTimings</code>), HTTP waterfalls, TLS chains, &amp; Operator Studio</td></tr>
-                  <tr><td><code>netutils-cron-monitor</code></td><td><code>get_cron_status</code>, <code>manage_cron_watchlist</code>, <code>manage_saved_destinations</code>, <code>get_job_report</code></td><td><code>24h</code>/<code>7d</code>/<code>30d</code> strips, <code>dest_&lt;id&gt;</code> sync, two-failure alerting, &amp; <code>7d &rarr; 30d</code> compaction</td></tr>
+                  <tr><td><code>netutils-split-horizon-web</code></td><td><code>recipe_diff_dns</code>, <code>split_dns_audit</code>, <code>recipe_diff_http</code>, <code>http_ping</code>, <code>unlock_netutils</code></td><td>DNS <code>AUTO</code> parallel sweep (<code>ParsedSOA</code>, <code>RecordTimings</code>), HTTP/TLS/body assertions, &amp; 20-view Operator Studio</td></tr>
+                  <tr><td><code>netutils-cron-monitor</code></td><td><code>get_cron_status</code>, <code>manage_cron_watchlist</code>, <code>manage_saved_destinations</code>, <code>get_job_report</code></td><td>Node grouping, assertions, <code>allow_cron</code> guard, <code>cron_incidents</code> log, <code>dest_&lt;id&gt;</code> sync, two-failure alerting, &amp; <code>7d &rarr; 30d</code> compaction</td></tr>
                 </tbody>
               </table>
               </div>
@@ -489,6 +491,6 @@ CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -trimpath -tags netgo -o mcp-
     </div>
   </footer>
 
-  <script defer src="../assets/site.js?v=2.2.1"></script>
+  <script defer src="../assets/site.js?v=2.3.0"></script>
 </body>
 </html>

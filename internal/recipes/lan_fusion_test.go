@@ -14,7 +14,7 @@ import (
 )
 
 func buildLANRadarRows(arpRes *probe.ARPSweepResult, discRes *probe.DiscoverResult) ([]probe.ARPNeighbor, []probe.ARPNeighbor, []ascii.TableRow, []string) {
-	_, phys, virt, rows, health := fuseLANRadarData(arpRes, discRes, nil, nil)
+	_, phys, virt, rows, health := fuseLANRadarDataWithCIDR("", arpRes, discRes, nil, nil)
 	return phys, virt, rows, health
 }
 
@@ -60,7 +60,7 @@ func TestFuseLANRadarData(t *testing.T) {
 		},
 	}
 
-	devices, phys, virt, rows, health := fuseLANRadarData(arpRes, discRes, scanRes, nbMap)
+	devices, phys, virt, rows, health := fuseLANRadarDataWithCIDR("", arpRes, discRes, scanRes, nbMap)
 	require.Len(t, phys, 1)
 	require.Len(t, virt, 1)
 	require.Len(t, devices, 4)
@@ -245,7 +245,7 @@ func TestCrossVLANHostPromotionToRouted(t *testing.T) {
 		"10.10.20.13": {IP: "10.10.20.13"},
 	}
 
-	devices, phys, virt, rows, health := fuseLANRadarData(arpRes, discRes, scanRes, nbMap)
+	devices, phys, virt, rows, health := fuseLANRadarDataWithCIDR(arpRes.CIDR, arpRes, discRes, scanRes, nbMap)
 	assert.Empty(t, phys)
 	assert.Empty(t, virt)
 

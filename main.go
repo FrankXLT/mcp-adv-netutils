@@ -45,7 +45,7 @@ type (
 	appConfig struct {
 		Mode                                                       runMode
 		HTTPAddr, DataDir, WatchlistPath                           string
-		PassHash, PathSecret, LANToken                             string
+		PassHash, PathSecret, LANToken, GlobalpingToken            string
 		RemoteServerAddress, CustomWhoisServer                     string
 		EnableSSECompat, AllowLockedCronSummary, WatchlistExplicit bool
 		MaxStoreMB, PingCount, HTTPPingCount                       int
@@ -234,6 +234,7 @@ func finalizeConfig(cfg *appConfig, raw *rawCLIFlags, visited map[string]bool, g
 	cfg.PassHash = firstNonEmpty(getenv("PASS_HASH"), getenv("NETUTILS_PASS_HASH"))
 	cfg.PathSecret = firstNonEmpty(getenv("PATH_SECRET"), getenv("NETUTILS_PATH_SECRET"))
 	cfg.LANToken = firstNonEmpty(getenv("LAN_MCP_TOKEN"), getenv("NETUTILS_LAN_MCP_TOKEN"))
+	cfg.GlobalpingToken = strings.TrimSpace(firstNonEmpty(getenv("GLOBALPING_TOKEN"), getenv("NETUTILS_GLOBALPING_TOKEN")))
 	cfg.RemoteServerAddress = strings.TrimSpace(cfg.RemoteServerAddress)
 	cfg.CustomWhoisServer = strings.TrimSpace(cfg.CustomWhoisServer)
 	return cfg, nil
@@ -320,7 +321,7 @@ func initRuntime(ctx context.Context, cfg *appConfig, logger *log.Logger) (*appR
 		HTTPPingConfig: &http_ping.Config{Timeout: cfg.HTTPPingTimeout, Count: cfg.HTTPPingCount, Guard: guard},
 		TLSConfig:      &tls.Config{Timeout: cfg.TLSTimeout, Port: 443, Guard: guard},
 		Version:        ver, Guard: guard, Store: jobStore, Deadbolt: deadbolt,
-		DefaultStdio: cfg.Mode == modeStdio, AllowLockedCronSummary: cfg.AllowLockedCronSummary,
+		DefaultStdio: cfg.Mode == modeStdio, AllowLockedCronSummary: cfg.AllowLockedCronSummary, GlobalpingToken: cfg.GlobalpingToken,
 	})
 	if err != nil {
 		_ = jobStore.Close()

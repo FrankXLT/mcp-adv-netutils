@@ -61,10 +61,11 @@ type CronDailyStat struct {
 
 // CronSummary holds current cron states and daily rollup/tick buckets for a window.
 type CronSummary struct {
-	Period     string            `json:"period"`
-	Since      int64             `json:"since"`
-	States     []CronStateRecord `json:"states"`
-	DailyStats []CronDailyStat   `json:"daily_stats"`
+	Period          string               `json:"period"`
+	Since           int64                `json:"since"`
+	States          []CronStateRecord    `json:"states"`
+	DailyStats      []CronDailyStat      `json:"daily_stats"`
+	RecentIncidents []CronIncidentRecord `json:"recent_incidents,omitempty"`
 }
 
 // SnapshotRecord represents a named baseline or diagnostic snapshot.
@@ -135,13 +136,16 @@ const (
 	schemaDDL = `
 CREATE TABLE IF NOT EXISTS jobs (job_id TEXT PRIMARY KEY, tool_name TEXT NOT NULL, target TEXT NOT NULL, source TEXT NOT NULL, status TEXT NOT NULL, summary TEXT NOT NULL, payload_json TEXT NOT NULL, ascii_default TEXT NOT NULL, duration_ms INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, is_incident INTEGER NOT NULL DEFAULT 0, down_aged INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS cron_state (job_key TEXT PRIMARY KEY, tool_name TEXT NOT NULL, target TEXT NOT NULL, consecutive_non_ok INTEGER NOT NULL DEFAULT 0, active_alert INTEGER NOT NULL DEFAULT 0, last_status TEXT NOT NULL, last_tick_at INTEGER NOT NULL, last_alert_flip_at INTEGER NOT NULL DEFAULT 0, last_job_id TEXT NOT NULL, last_summary TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS cron_incidents (id INTEGER PRIMARY KEY AUTOINCREMENT, job_key TEXT NOT NULL, node TEXT NOT NULL DEFAULT '', tool_name TEXT NOT NULL, target TEXT NOT NULL, prev_state TEXT NOT NULL, next_state TEXT NOT NULL, raw_status TEXT NOT NULL, summary TEXT NOT NULL, job_id TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS cron_daily_rollups (day_utc TEXT NOT NULL, job_key TEXT NOT NULL, ok_count INTEGER NOT NULL, warn_count INTEGER NOT NULL, fail_count INTEGER NOT NULL, avg_duration_ms REAL NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (day_utc, job_key));
 CREATE TABLE IF NOT EXISTS snapshots (name TEXT PRIMARY KEY, job_id TEXT NOT NULL, target TEXT NOT NULL, payload_json TEXT NOT NULL, created_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS saved_destinations (id TEXT PRIMARY KEY, name TEXT NOT NULL, target TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'Core', mac TEXT NOT NULL DEFAULT '', default_check TEXT NOT NULL DEFAULT 'recipe_diff_ping', pinned INTEGER NOT NULL DEFAULT 0, monitor_enabled INTEGER NOT NULL DEFAULT 0, monitor_schedule TEXT NOT NULL DEFAULT '*/5 * * * *', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS saved_destinations (id TEXT PRIMARY KEY, name TEXT NOT NULL, target TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'Core', mac TEXT NOT NULL DEFAULT '', default_check TEXT NOT NULL DEFAULT 'recipe_diff_ping', pinned INTEGER NOT NULL DEFAULT 0, monitor_enabled INTEGER NOT NULL DEFAULT 0, monitor_schedule TEXT NOT NULL DEFAULT '*/5 * * * *', assertions_json TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS lan_devices (device_key TEXT PRIMARY KEY, ip TEXT NOT NULL, mac TEXT NOT NULL DEFAULT '', hostname TEXT NOT NULL DEFAULT '', vendor TEXT NOT NULL DEFAULT '', segment TEXT NOT NULL DEFAULT 'uaa', netbios_name TEXT NOT NULL DEFAULT '', workgroup TEXT NOT NULL DEFAULT '', first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_jobs_created_at ON jobs(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_jobs_expires_at ON jobs(expires_at);
 CREATE INDEX IF NOT EXISTS idx_jobs_source_created ON jobs(source, created_at);
+CREATE INDEX IF NOT EXISTS idx_cron_incidents_created_at ON cron_incidents(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cron_incidents_expires_at ON cron_incidents(expires_at);
 CREATE INDEX IF NOT EXISTS idx_saved_destinations_pinned ON saved_destinations(pinned DESC, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_lan_devices_ip ON lan_devices(ip);`
 	insertJobSQL = `INSERT INTO jobs (job_id, tool_name, target, source, status, summary, payload_json, ascii_default, duration_ms, created_at, expires_at, is_incident, down_aged) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(job_id) DO UPDATE SET tool_name=excluded.tool_name, target=excluded.target, source=excluded.source, status=excluded.status, summary=excluded.summary, payload_json=excluded.payload_json, ascii_default=excluded.ascii_default, duration_ms=excluded.duration_ms, created_at=excluded.created_at, expires_at=excluded.expires_at, is_incident=excluded.is_incident, down_aged=excluded.down_aged;`
@@ -178,6 +182,10 @@ func Open(ctx context.Context, dbPath string, maxStoreMB int) (*JobStore, error)
 
 	rwDB, err := openPool(ctx, rwDSN, 1, true)
 	if err != nil {
+		return nil, err
+	}
+	if err := ensureColumnExists(ctx, rwDB, "saved_destinations", "assertions_json", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		_ = rwDB.Close()
 		return nil, err
 	}
 	roDB := rwDB
@@ -352,14 +360,6 @@ func (s *JobStore) ListJobs(ctx context.Context, filter JobFilter) ([]JobRecord,
 		return nil, fmt.Errorf("iterate job rows: %w", err)
 	}
 	return jobs, nil
-}
-
-// RecordCronTick updates cron_state using Two-Tick Alert Hysteresis.
-// active_alert flips to true only after consecutive_non_ok >= 2, and resets to false on OK.
-func (s *JobStore) RecordCronTick(
-	ctx context.Context, key, tool, target, status, jobID, summary string, durationMS int64, now time.Time,
-) (CronStateRecord, bool, error) {
-	return s.applyCronTick(ctx, key, tool, target, status, jobID, summary, durationMS, now)
 }
 
 // GetCronStatus returns all cron_state entries and daily rollup/tick buckets for "24h", "7d", or "30d".

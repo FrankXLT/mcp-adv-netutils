@@ -40,10 +40,11 @@ type DiffDNSData struct {
 
 // DiffHTTPParams configures side-by-side HTTP timing and TLS certificate comparison across URLs.
 type DiffHTTPParams struct {
-	URL         string   `json:"url"`
-	CompareURLs []string `json:"compare_urls,omitempty"`
-	Method      string   `json:"method,omitempty"`
-	Count       int      `json:"count,omitempty"`
+	URL         string                    `json:"url"`
+	CompareURLs []string                  `json:"compare_urls,omitempty"`
+	Method      string                    `json:"method,omitempty"`
+	Count       int                       `json:"count,omitempty"`
+	Assertions  *http_ping.HTTPAssertions `json:"assertions,omitempty"`
 }
 
 // DiffHTTPEndpoint holds HTTP timing and TLS inspection metrics for one endpoint.
@@ -151,6 +152,9 @@ func ExecuteDiffHTTP(ctx context.Context, deps Dependencies, params DiffHTTPPara
 	if err := validateContext(ctx); err != nil {
 		return nil, err
 	}
+	if err := http_ping.ValidateAssertions(params.Assertions); err != nil {
+		return nil, fmt.Errorf("invalid assertions: %w", err)
+	}
 	urls := make([]string, 0, 1+len(params.CompareURLs))
 	seen := make(map[string]struct{}, 1+len(params.CompareURLs))
 	for _, raw := range append([]string{params.URL}, params.CompareURLs...) {
@@ -169,7 +173,7 @@ func ExecuteDiffHTTP(ctx context.Context, deps Dependencies, params DiffHTTPPara
 	g.SetLimit(6)
 	for idx, rawURL := range urls {
 		g.Go(func() error {
-			endpoints[idx] = probeDiffHTTPEndpoint(gctx, rawURL, params.Method, params.Count, deps)
+			endpoints[idx] = probeDiffHTTPEndpoint(gctx, rawURL, params.Method, params.Count, params.Assertions, deps)
 			return nil
 		})
 	}
@@ -310,14 +314,14 @@ func buildDiffDNSRows(res *probe.SplitDNSResult) ([]ascii.TableRow, []string, st
 	return rows, health, overall
 }
 
-func probeDiffHTTPEndpoint(ctx context.Context, rawURL, method string, count int, deps Dependencies) DiffHTTPEndpoint {
+func probeDiffHTTPEndpoint(ctx context.Context, rawURL, method string, count int, assertions *http_ping.HTTPAssertions, deps Dependencies) DiffHTTPEndpoint {
 	ep := DiffHTTPEndpoint{URL: rawURL, Status: StatusOK}
 	var cntPtr *int
 	if count > 0 {
 		c := count
 		cntPtr = &c
 	}
-	httpRes, httpErr := http_ping.Execute(ctx, http_ping.HTTPPingParams{URL: rawURL, Method: method, Count: cntPtr}, deps.httpCfg())
+	httpRes, httpErr := http_ping.Execute(ctx, http_ping.HTTPPingParams{URL: rawURL, Method: method, Count: cntPtr, Assertions: assertions}, deps.httpCfg())
 	if httpErr != nil {
 		ep.Status, ep.Detail = StatusFAIL, httpErr.Error()
 		return ep
@@ -328,6 +332,14 @@ func probeDiffHTTPEndpoint(ctx context.Context, rawURL, method string, count int
 	}
 	if httpRes.SuccessCount == 0 {
 		ep.Status = StatusFAIL
+	}
+	if httpRes.AssertionPassed != nil && !*httpRes.AssertionPassed {
+		ep.Status = StatusFAIL
+		if httpRes.FailureReason != "" {
+			ep.Detail = httpRes.FailureReason
+		} else if httpRes.Assertions != nil && !httpRes.Assertions.Passed && httpRes.Assertions.Summary != "" {
+			ep.Detail = httpRes.Assertions.Summary
+		}
 	}
 	parsed, err := url.Parse(rawURL)
 	if err == nil && parsed.Scheme == "" && !strings.Contains(rawURL, "://") {
@@ -342,24 +354,23 @@ func probeDiffHTTPEndpoint(ctx context.Context, rawURL, method string, count int
 	}
 	tlsRes, tlsErr := tls.Execute(ctx, tls.TLSCheckParams{Domain: parsed.Hostname(), Port: port}, deps.tlsCfg())
 	if tlsErr != nil {
-		ep.Status, ep.Detail = worstStatus(ep.Status, StatusWARN), tlsErr.Error()
+		ep.Status, ep.Detail = worstStatus(ep.Status, StatusWARN), joinDetail(ep.Detail, tlsErr.Error())
 		return ep
 	}
 	valid := tlsRes.ChainValid
-	ep.ChainValid = &valid
-	ep.TLSVersion = tlsRes.TLSVersion
-	ep.CipherSuite = tlsRes.CipherSuite
+	ep.ChainValid, ep.TLSVersion, ep.CipherSuite = &valid, tlsRes.TLSVersion, tlsRes.CipherSuite
 	if len(tlsRes.PeerCertificates) > 0 {
 		cert := tlsRes.PeerCertificates[0]
 		days := cert.ExpiresInDays
-		ep.ExpiresDays = &days
-		ep.Subject = cert.Subject
-		ep.Issuer = cert.Issuer
+		ep.ExpiresDays, ep.Subject, ep.Issuer = &days, cert.Subject, cert.Issuer
 		if !cert.NotAfter.IsZero() {
 			ep.NotAfter = cert.NotAfter.UTC().Format(time.RFC3339)
 		}
-		if cert.IsExpired {
+		if cert.IsExpired || (assertions != nil && assertions.MinTLSDays > 0 && days < assertions.MinTLSDays) {
 			ep.Status = StatusFAIL
+			if assertions != nil && assertions.MinTLSDays > 0 && days < assertions.MinTLSDays && !strings.Contains(ep.Detail, "TLS certificate expires in") {
+				ep.Detail = joinDetail(ep.Detail, fmt.Sprintf("TLS certificate expires in %d days (minimum %d)", days, assertions.MinTLSDays))
+			}
 		} else if !valid || days <= 30 {
 			ep.Status = worstStatus(ep.Status, StatusWARN)
 		}
@@ -367,4 +378,11 @@ func probeDiffHTTPEndpoint(ctx context.Context, rawURL, method string, count int
 		ep.Status = worstStatus(ep.Status, StatusWARN)
 	}
 	return ep
+}
+
+func joinDetail(existing, extra string) string {
+	if existing == "" || extra == "" {
+		return firstNonEmpty(existing, extra)
+	}
+	return existing + "; " + extra
 }

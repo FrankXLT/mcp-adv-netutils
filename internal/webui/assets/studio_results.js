@@ -31,60 +31,50 @@
   }
 
   function setRunStatusBadge(rawStatus) {
-    const badge = $("runStatusBadge");
-    if (!badge) return;
+    const badge = $("runStatusBadge"); if (!badge) return;
     const s = String(rawStatus || "").trim().toUpperCase();
-    const [label, tone] = /^(OK|MATCH|PASS|HEALTHY)$/.test(s) ? ["Healthy", "ok"] : /^(WARN|WARNING)$/.test(s) ? ["Warning", "warn"]
-      : /^(FAIL|ERROR|ERR)$/.test(s) ? ["Failed", "fault"] : s === "RUNNING" ? ["Running", "nominal"] : s === "CANCELLED" ? ["Cancelled", "muted"] : ["Ready", "nominal"];
+    const [label, tone] = /^(OK|MATCH|PASS|HEALTHY)$/.test(s) ? ["Healthy", "ok"] : /^(WARN|WARNING)$/.test(s) ? ["Warning", "warn"] : /^(FAIL|ERROR|ERR)$/.test(s) ? ["Failed", "fault"] : s === "RUNNING" ? ["Running", "nominal"] : s === "CANCELLED" ? ["Cancelled", "muted"] : ["Ready", "nominal"];
     badge.textContent = label; badge.setAttribute("data-variant", "status"); badge.setAttribute("data-state", tone);
   }
 
   function computeRunVerdictMeta(run) {
     const r = run || {}, d = r.data && typeof r.data === "object" ? r.data : {}, lan = r.lan_inventory || d;
+    if (r.tool === "geo_ping") {
+      const probes = Array.isArray(d.probes) ? d.probes : [], total = d.probe_count != null ? Number(d.probe_count) : probes.length;
+      const reach = d.reachable_count != null ? Number(d.reachable_count) : probes.filter((p) => p && !p.error && Number(p.loss_pct || 0) < 100).length;
+      return { proto: String(d.type || "PING").toUpperCase(), count: reach + "/" + total + " probes" };
+    }
+    if (r.tool === "iperf3_probe") {
+      const rate = Number(d.throughput_mbps || d.received_mbps || d.sent_mbps || 0), ipfProto = String(d.protocol || "TCP").toUpperCase();
+      return { proto: d.direction ? String(d.direction).toUpperCase() : "", count: (rate > 0 ? rate.toFixed(1) + " Mbps" : "—") + " · " + ipfProto };
+    }
+    if (r.tool === "wan_speed_test") {
+      const dl = Number(d.download_mbps || 0), ul = Number(d.upload_mbps || 0);
+      return { proto: "", count: (d.bufferbloat_grade ? "Grade " + d.bufferbloat_grade + " · " : "") + (dl > 0 ? dl.toFixed(1) : "—") + "/" + (ul > 0 ? ul.toFixed(1) : "—") + " Mbps" };
+    }
     const protoRaw = isTraceTool(r.tool) ? normTraceProto(d) : (nonAuto(d.probe_mode) || nonAuto(d.protocol) || (r.tls_health && r.tls_health.protocol) || (d.tcp_probe ? "TCP" : "") || "");
     const hops = d.hops || (d.mtr && d.mtr.hops) || (d.traceroute && d.traceroute.hops);
     let count = "";
     if (Array.isArray(hops) && hops.length) { const rtt = isTraceTool(r.tool) ? finalHopRtt(hops) : 0; count = plural(hops.length, "hop") + (rtt > 0 ? " · " + fmtDuration(rtt) : ""); }
-    else if (r.tool === "tcp_port_scan" || d.open_count != null || Array.isArray(d.open_ports)) {
-      const oc = d.open_count != null ? Number(d.open_count) : (Array.isArray(d.open_ports) ? d.open_ports.length : 0);
-      if (oc > 0 || d.open_count != null) count = oc + " open";
-    } else if (Array.isArray(d.answer) && d.answer.length) count = plural(d.answer.length, "record");
+    else if (r.tool === "tcp_port_scan" || d.open_count != null || Array.isArray(d.open_ports)) { const oc = d.open_count != null ? Number(d.open_count) : (Array.isArray(d.open_ports) ? d.open_ports.length : 0); if (oc > 0 || d.open_count != null) count = oc + " open"; }
+    else if (Array.isArray(d.answer) && d.answer.length) count = plural(d.answer.length, "record");
     else if (Array.isArray(r.dns_comparisons) && r.dns_comparisons.length) count = plural(r.dns_comparisons.length, "resolver");
     else if (Array.isArray(d.record_timings) && d.record_timings.length) count = plural(d.record_timings.length, "record");
-    else if (Array.isArray(d.hosts) || Array.isArray(d.neighbors) || r.lan_inventory || Array.isArray(d.physical) || Array.isArray(d.virtual) || d.total_count != null) {
-      const hc = Array.isArray(d.hosts) ? d.hosts.length : (Array.isArray(d.neighbors) ? d.neighbors.length : ((Array.isArray(lan.physical) || Array.isArray(lan.virtual)) ? (lan.physical || []).length + (lan.virtual || []).length : Number(d.total_count || 0)));
-      if (hc > 0) count = plural(hc, "host");
-    } else if (Array.isArray(d.services) && d.services.length) count = plural(d.services.length, "service");
-    else if (d.packets_sent != null || d.requests_sent != null || (Array.isArray(d.results) && d.results.length)) {
-      const pc = Number(d.packets_sent ?? d.requests_sent ?? (Array.isArray(d.results) ? d.results.length : 0));
-      if (pc > 0) count = plural(pc, "probe");
-    } else if (Array.isArray(d.endpoints) && d.endpoints.length) count = plural(d.endpoints.length, "endpoint");
+    else if (Array.isArray(d.hosts) || Array.isArray(d.neighbors) || r.lan_inventory || Array.isArray(d.physical) || Array.isArray(d.virtual) || d.total_count != null) { const hc = Array.isArray(d.hosts) ? d.hosts.length : (Array.isArray(d.neighbors) ? d.neighbors.length : ((Array.isArray(lan.physical) || Array.isArray(lan.virtual)) ? (lan.physical || []).length + (lan.virtual || []).length : Number(d.total_count || 0))); if (hc > 0) count = plural(hc, "host"); }
+    else if (Array.isArray(d.services) && d.services.length) count = plural(d.services.length, "service");
+    else if (d.packets_sent != null || d.requests_sent != null || (Array.isArray(d.results) && d.results.length)) { const pc = Number(d.packets_sent ?? d.requests_sent ?? (Array.isArray(d.results) ? d.results.length : 0)); if (pc > 0) count = plural(pc, "probe"); }
+    else if (Array.isArray(d.endpoints) && d.endpoints.length) count = plural(d.endpoints.length, "endpoint");
     return { proto: protoRaw ? String(protoRaw).toUpperCase() : "", count };
   }
 
-  function applyVerdictMeta(proto, count) {
-    const pEl = $("runResultProto"), cEl = $("runResultCount");
-    if (pEl) { pEl.textContent = proto || ""; pEl.hidden = !proto; }
-    if (cEl) { cEl.textContent = count || ""; cEl.hidden = !count; }
-  }
-
-  function markSelectedRow(tr) {
-    document.querySelectorAll("#runResultTableWrap tr.is-selected, #runToolLedgerHost tr.is-selected").forEach((r) => r.classList.remove("is-selected"));
-    if (tr) tr.classList.add("is-selected");
-  }
-
+  function applyVerdictMeta(proto, count) { const pEl = $("runResultProto"), cEl = $("runResultCount"); if (pEl) { pEl.textContent = proto || ""; pEl.hidden = !proto; } if (cEl) { cEl.textContent = count || ""; cEl.hidden = !count; } }
+  function markSelectedRow(tr) { document.querySelectorAll("#runResultTableWrap tr.is-selected, #runToolLedgerHost tr.is-selected").forEach((r) => r.classList.remove("is-selected")); if (tr) tr.classList.add("is-selected"); }
   function scrollIntoViewAsync(targetEl, blockMode) {
     if (!targetEl || typeof targetEl.scrollIntoView !== "function") return Promise.resolve();
     const reduced = globalScope.matchMedia && globalScope.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const res = targetEl.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: blockMode || "nearest" });
     if (res && typeof res.then === "function") return res;
-    return new Promise((resolve) => {
-      let timer;
-      const finish = () => { clearTimeout(timer); globalScope.removeEventListener("scrollend", finish); globalScope.removeEventListener("scroll", onScroll); resolve(); };
-      const onScroll = () => { clearTimeout(timer); timer = globalScope.setTimeout(finish, 110); };
-      globalScope.addEventListener("scrollend", finish, { once: true }); globalScope.addEventListener("scroll", onScroll, { passive: true });
-      timer = globalScope.setTimeout(finish, 110);
-    });
+    return new Promise((resolve) => { let t; const fin = () => { clearTimeout(t); globalScope.removeEventListener("scrollend", fin); globalScope.removeEventListener("scroll", onS); resolve(); }, onS = () => { clearTimeout(t); t = globalScope.setTimeout(fin, 110); }; globalScope.addEventListener("scrollend", fin, { once: true }); globalScope.addEventListener("scroll", onS, { passive: true }); t = globalScope.setTimeout(fin, 110); });
   }
 
   async function focusTargetSection(targetEl, highlightEl) {
@@ -217,14 +207,18 @@
   }
 
   function renderMainLedger(run) {
-    const ledgerHost = $("runToolLedgerHost"), tableWrap = $("runResultTableWrap"), hv = globalScope.NetUtilsHomeViews, insp = inspectorApi();
+    const ledgerHost = $("runToolLedgerHost"), tableWrap = $("runResultTableWrap"), hv = globalScope.NetUtilsHomeViews, w2 = globalScope.NetUtilsWave2Views || globalScope.NetutilsWave2Views, insp = inspectorApi();
     if ($("lanEmptyState")) $("lanEmptyState").hidden = true;
     if (!ledgerHost) return false;
+    const onRowInspect = (spec) => { if (insp && typeof insp.open === "function") insp.open(spec); };
+    if (w2 && typeof w2.canRenderWave2 === "function" && w2.canRenderWave2(run && run.tool)) {
+      const show = w2.renderWave2Ledger(ledgerHost, run, { fmtTime: state.deps && state.deps.fmtTime, onRowInspect }) === true || ledgerHost.children.length > 0;
+      ledgerHost.hidden = !show; if (tableWrap) tableWrap.hidden = show; return Boolean(show);
+    }
     if (hv && typeof hv.renderToolLedger === "function") {
       const lanState = state.deps && typeof state.deps.getLanState === "function" ? state.deps.getLanState() : undefined;
-      const rendered = hv.renderToolLedger(ledgerHost, run, { onRowInspect: (spec) => { if (insp && typeof insp.open === "function") insp.open(spec); }, lanState });
-      const showLedger = rendered === true || ledgerHost.children.length > 0;
-      ledgerHost.hidden = !showLedger; if (tableWrap) tableWrap.hidden = showLedger; return Boolean(showLedger);
+      const show = hv.renderToolLedger(ledgerHost, run, { onRowInspect, lanState }) === true || ledgerHost.children.length > 0;
+      ledgerHost.hidden = !show; if (tableWrap) tableWrap.hidden = show; return Boolean(show);
     }
     ledgerHost.replaceChildren(); ledgerHost.hidden = true; if (tableWrap) tableWrap.hidden = false;
     return false;
@@ -234,49 +228,54 @@
     const metricsEl = $("telemetryMetrics"), metaEl = $("telemetryMeta"), tv = tvMod || globalScope.NetUtilsToolViews || globalScope.NetutilsToolViews;
     if (!metricsEl) return;
     const tid = toolIdOverride || (state.deps && state.deps.getActiveTool ? state.deps.getActiveTool() : (run && run.tool));
-    const inf = state.deps && state.deps.getInfoPayload ? state.deps.getInfoPayload() : null;
-    const ws = state.deps && state.deps.getWatcherSummary ? state.deps.getWatcherSummary() : null;
+    const inf = state.deps && state.deps.getInfoPayload ? state.deps.getInfoPayload() : null, ws = state.deps && state.deps.getWatcherSummary ? state.deps.getWatcherSummary() : null;
     const footer = tv && typeof tv.computeTelemetryFooter === "function" ? tv.computeTelemetryFooter(tid, run, inf, ws) : null;
     const rawItems = footer && (Array.isArray(footer.metrics) ? footer.metrics : footer.items), r = run || {};
-    const items = rawItems && rawItems.length ? rawItems : [
-      { label: "Check", value: state.deps ? state.deps.getCheckLabel(r.tool || tid) : (tid || "Info") },
-      { label: "Status", value: String(r.status || "OK").toUpperCase() },
-      { label: "Duration", value: fmtDuration(outcomeDurationMs(r)) }
-    ];
+    const items = rawItems && rawItems.length ? rawItems : [{ label: "Check", value: state.deps ? state.deps.getCheckLabel(r.tool || tid) : (tid || "Info") }, { label: "Status", value: String(r.status || "OK").toUpperCase() }, { label: "Duration", value: fmtDuration(outcomeDurationMs(r)) }];
     const frag = document.createDocumentFragment();
-    items.forEach((item) => {
-      const wrap = el("span", "telemetry-metric"); if (item.state) wrap.setAttribute("data-state", item.state);
-      wrap.append(el("span", "telemetry-metric-label", item.label || ""), el("span", "telemetry-metric-val", item.value ?? "—"));
-      frag.appendChild(wrap);
-    });
+    items.forEach((item) => { const w = el("span", "telemetry-metric"); if (item.state) w.setAttribute("data-state", item.state); w.append(el("span", "telemetry-metric-label", item.label || ""), el("span", "telemetry-metric-val", item.value ?? "—")); frag.appendChild(w); });
     metricsEl.replaceChildren(frag);
     if (metaEl) metaEl.textContent = (footer && footer.meta) || (r.created_at && state.deps ? state.deps.fmtTime(r.created_at) : "");
   }
 
+  function setDrawerSwitchMode(card, mode) {
+    if (!card) return;
+    const tbl = mode === "table", cp = card.querySelector(".va-card-chart-panel"), tp = card.querySelector(".va-card-table-panel");
+    if (cp) cp.hidden = tbl; if (tp) { if (tbl) tp.removeAttribute("hidden"); else tp.setAttribute("hidden", "until-found"); }
+    card.querySelectorAll("[data-qe-view]").forEach((b) => { const a = (b.getAttribute("data-qe-view") === "table") === tbl; b.classList.toggle("is-active", a); b.setAttribute("aria-pressed", String(a)); });
+  }
   function renderDrawerCharts(run, charts, toolView, exp) {
     const card = $("jobDrawerResultCard"), host = $("jobDrawerChartsHost"), ledger = $("jobDrawerLedgerHost"), ch = charts || globalScope.NetUtilsCharts || globalScope.NetutilsCharts;
+    const w2 = globalScope.NetUtilsWave2Views || globalScope.NetutilsWave2Views, w2c = globalScope.NetUtilsChartsWave2;
     const sw = card && card.querySelector(".va-chart-table-switch"), chartPanel = card && card.querySelector(".va-card-chart-panel"), tablePanel = card && card.querySelector(".va-card-table-panel");
     if (ch && host && typeof ch.disposeHost === "function") host.querySelectorAll(".echart-host").forEach((elHost) => ch.disposeHost(elHost));
     if (ch && typeof ch.disposeByPrefix === "function") ch.disposeByPrefix("drawer");
-    if (host) host.replaceChildren();
+    if (host) host.replaceChildren(); if (ledger) delete ledger.dataset.wave2Chart;
     if ($("jobDrawerFacts")) { $("jobDrawerFacts").replaceChildren(); $("jobDrawerFacts").hidden = true; }
     if (chartPanel) chartPanel.querySelectorAll(".facts-grid").forEach((fg) => { fg.replaceChildren(); fg.hidden = true; });
-    if (run && run.tool === "ping") {
-      if (sw) sw.hidden = false; if (ledger) { ledger.replaceChildren(); ledger.hidden = true; }
-      if (chartPanel && (!tablePanel || tablePanel.hidden)) { chartPanel.hidden = false; if (tablePanel) tablePanel.setAttribute("hidden", "until-found"); }
-      if (host && ch && typeof ch.renderPingWaveform === "function") { const b = el("div", "chart-panel"), h = el("div", "echart-host"); b.append(el("h3", "chart-title", "Ping Packet Latency"), h); host.appendChild(b); ch.renderPingWaveform(h, run, "drawer"); }
+    const isW2Chart = Boolean(w2c && typeof w2c.isWave2StandaloneChart === "function" && w2c.isWave2StandaloneChart(run && run.tool));
+    const isW2Ledger = Boolean(w2 && typeof w2.canRenderWave2 === "function" && w2.canRenderWave2(run && run.tool));
+    const drawerOpts = { readOnly: true, archive: true, isArchive: true, fmtTime: state.deps && state.deps.fmtTime, onRowInspect: () => {}, deps: state.deps, toolView };
+    if (run && (run.tool === "ping" || isW2Chart)) {
+      if (sw) sw.hidden = false; setDrawerSwitchMode(card, "chart");
+      if (run.tool === "ping") {
+        if (ledger) { ledger.replaceChildren(); ledger.hidden = true; }
+        if (host && ch && typeof ch.renderPingWaveform === "function") { const b = el("div", "chart-panel"), h = el("div", "echart-host"); b.append(el("h3", "chart-title", "Ping Packet Latency"), h); host.appendChild(b); ch.renderPingWaveform(h, run, "drawer"); }
+      } else {
+        if (w2c && typeof w2c.renderWave2Charts === "function") w2c.renderWave2Charts("drawer", run, ch && ch._helpers);
+        if (ledger) { if (isW2Ledger) { const show = w2.renderWave2Ledger(ledger, run, drawerOpts) === true || ledger.children.length > 0; if (show) ledger.dataset.wave2Chart = "1"; ledger.hidden = !show; } else { ledger.replaceChildren(); ledger.hidden = true; } }
+      }
       return;
     }
     if (sw) sw.hidden = true; if (chartPanel) chartPanel.hidden = true; if (tablePanel) tablePanel.hidden = true;
     if ($("jobDrawerTlsStrip")) { $("jobDrawerTlsStrip").replaceChildren(); $("jobDrawerTlsStrip").hidden = true; }
-    if (!ledger) return;
-    ledger.replaceChildren(); ledger.hidden = false;
+    if (!ledger) return; ledger.replaceChildren(); ledger.hidden = false;
     const shv = globalScope.StudioHomeViews, nhv = globalScope.NetUtilsHomeViews || globalScope.NetutilsHomeViews || null;
     const archiveFn = (shv && typeof shv.renderArchiveLedger === "function" && shv.renderArchiveLedger) || (nhv && typeof nhv.renderArchiveLedger === "function" && nhv.renderArchiveLedger) || null;
     const richFn = (shv && (shv.renderToolLedger || shv.renderRichLedger)) || (nhv && (nhv.renderToolLedger || nhv.renderRichLedger)) || null;
-    const archiveOpts = { readOnly: true, archive: true, isArchive: true, onRowInspect: () => {}, deps: state.deps, toolView };
-    let handled = Boolean(archiveFn && (archiveFn(ledger, run, archiveOpts) === true || ledger.children.length > 0));
-    if (!handled && typeof richFn === "function") handled = richFn(ledger, run, archiveOpts) === true || ledger.children.length > 0;
+    let handled = Boolean(isW2Ledger && w2.renderWave2Ledger(ledger, run, drawerOpts));
+    if (!handled && archiveFn) handled = archiveFn(ledger, run, drawerOpts) === true || ledger.children.length > 0;
+    if (!handled && typeof richFn === "function") handled = richFn(ledger, run, drawerOpts) === true || ledger.children.length > 0;
     if (!handled && exp) { const wrap = el("div", "va-table-scroll va-table-wrap"); wrap.setAttribute("role", "region"); wrap.setAttribute("aria-label", "Archived Check Data"); wrap.tabIndex = 0; renderStructuredTable(wrap, { headers: exp.headers, rows: exp.displayRows || exp.rows }); if (!wrap.hidden) ledger.appendChild(wrap); }
     if (run && run.tls_health && !ledger.querySelector(".tls-health-strip")) { const tlsEl = el("div", "tls-health-strip"); renderTlsStrip(tlsEl, run.tls_health); if (!tlsEl.hidden) ledger.prepend(tlsEl); }
     ledger.hidden = ledger.children.length === 0;
@@ -336,16 +335,19 @@
     if (isMainCard || run.tool === "ping") renderTlsStrip($(isMainCard ? "tlsHealthStrip" : "jobDrawerTlsStrip"), run.tls_health);
     const hasW = Array.isArray(run.whiskers) && run.whiskers.length > 0, hasF = run.tool !== "recipe_diff_ping" && Array.isArray(run.waterfall) && run.waterfall.length > 0;
     const hasD = (Array.isArray(run.data && run.data.record_timings) && run.data.record_timings.length > 0) || (Array.isArray(run.dns_comparisons) && run.dns_comparisons.length > 0);
-    const exp = buildExportData(run, toolView), isDrawerArchive = !isMainCard && run.tool !== "ping";
+    const w2c = globalScope.NetUtilsChartsWave2, isW2Chart = Boolean(w2c && typeof w2c.isWave2StandaloneChart === "function" && w2c.isWave2StandaloneChart(run.tool));
+    const exp = buildExportData(run, toolView), isDrawerArchive = !isMainCard && run.tool !== "ping" && !isW2Chart;
     let hasMainLedger = false;
     if (isMainCard) {
       if (run.lan_inventory || run.physical || run.virtual) state.deps.ingestLanData(run.lan_inventory || run);
       hasMainLedger = renderMainLedger(run);
       if ($("snapshotDiffPanel")) { if (run.snapshot_diff || run.added || run.removed || run.changed) state.deps.renderSnapshotDiff(run.snapshot_diff || run); else $("snapshotDiffPanel").hidden = true; }
-      const standaloneChart = Boolean(charts && typeof charts.isStandaloneChartTool === "function" && charts.isStandaloneChartTool(run.tool));
+      const standaloneChart = isW2Chart || Boolean(charts && typeof charts.isStandaloneChartTool === "function" && charts.isStandaloneChartTool(run.tool));
       if (charts && typeof charts.renderOutcomeCharts === "function") {
         charts.renderOutcomeCharts("run", run);
         if ($("runDnsTableWrap")) { if (standaloneChart && hasD) renderDnsTable($("runDnsTableWrap"), run.dns_comparisons); else $("runDnsTableWrap").replaceChildren(); }
+      } else if (isW2Chart && w2c && typeof w2c.renderWave2Charts === "function") {
+        w2c.renderWave2Charts("run", run, charts && charts._helpers);
       } else {
         $("runWhiskersWrap").hidden = !hasW; $("runWaterfallWrap").hidden = !hasF; $("runDnsWrap").hidden = !hasD;
         if (charts) {
@@ -398,14 +400,15 @@
     const api = progressApi(); if (api && typeof api.cancelSurface === "function") api.cancelSurface("drawer", true);
     const seq = ++state.drawerReqSeq, j = await state.deps.loadJobById(jobId);
     if (seq !== state.drawerReqSeq || !j) return;
-    const isPing = j.tool === "ping";
+    const ch = globalScope.NetUtilsCharts || globalScope.NetutilsCharts, w2c = globalScope.NetUtilsChartsWave2;
+    const isStandalone = j.tool === "ping" || Boolean(ch && typeof ch.isStandaloneChartTool === "function" && ch.isStandaloneChartTool(j.tool)) || Boolean(w2c && typeof w2c.isWave2StandaloneChart === "function" && w2c.isWave2StandaloneChart(j.tool));
     state.drawerJob = j; $("jobDrawerTitle").textContent = state.deps.getCheckLabel(j.tool) + " — " + (cleanTarget(j.tool, j.target) || "Local");
     $("jobDrawerMeta").textContent = [j.job_id || jobId, j.status || "OK", state.deps.fmtMsText(outcomeDurationMs(j)), "Recorded " + state.deps.fmtTime(j.created_at), "Retained until " + state.deps.fmtTime(j.expires_at)].join(" · ");
     $("jobDrawerSummary").textContent = j.summary || "Archived check report."; $("jobDrawerComparePanel").hidden = true; $("jobDrawerRunAgainBtn").setAttribute("aria-busy", "false");
-    const cb = isPing && $("jobDrawerResultCard") ? $("jobDrawerResultCard").querySelector('[data-qe-view="chart"]') : null; if (cb) cb.click();
+    setDrawerSwitchMode($("jobDrawerResultCard"), "chart");
     const dlg = $("jobDrawer"); if (dlg) { dlg.returnValue = ""; if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", ""); }
     renderOutcome(j, false);
-    const ch = globalScope.NetUtilsCharts || globalScope.NetutilsCharts; if (isPing && dlg && ch && typeof ch.refreshInContainer === "function") ch.refreshInContainer(dlg);
+    if (isStandalone && dlg && ch && typeof ch.refreshInContainer === "function") ch.refreshInContainer(dlg);
   }
 
   async function handleRunAgain() {
@@ -449,20 +452,16 @@
     const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), bg = document.createElementNS(NS, "rect"), fill = document.createElementNS(NS, "rect");
     svg.setAttribute("class", "va-inline-bar-svg"); svg.setAttribute("viewBox", "0 0 100 8"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
     bg.setAttribute("class", "va-inline-bar-bg"); bg.setAttribute("width", "100"); bg.setAttribute("height", "8"); bg.setAttribute("rx", "4");
-    fill.setAttribute("class", "va-inline-bar-fill"); fill.setAttribute("data-state", Number(rttMs || 0) > 4 ? "warn" : "ok");
-    fill.setAttribute("width", String(Math.max(8, Math.min(100, Math.round((Number(rttMs || 0) / 5) * 100))))); fill.setAttribute("height", "8"); fill.setAttribute("rx", "4");
+    fill.setAttribute("class", "va-inline-bar-fill"); fill.setAttribute("data-state", Number(rttMs || 0) > 4 ? "warn" : "ok"); fill.setAttribute("width", String(Math.max(8, Math.min(100, Math.round((Number(rttMs || 0) / 5) * 100))))); fill.setAttribute("height", "8"); fill.setAttribute("rx", "4");
     svg.append(bg, fill); return svg;
   }
 
   function bindDialogDismiss(dlg) {
-    if (!dlg) return;
-    dlg.addEventListener("close", () => { dlg.returnValue = ""; });
+    if (!dlg) return; dlg.addEventListener("close", () => { dlg.returnValue = ""; });
     if ("closedBy" in HTMLDialogElement.prototype || dlg.dataset.quietClosedBy === "1") return;
     dlg.dataset.quietClosedBy = "1"; let pressedOut = false;
     const outside = (ev) => { if (ev.target !== dlg || (ev.button != null && ev.button !== 0)) return false; const r = dlg.getBoundingClientRect(); return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom; };
-    dlg.addEventListener("pointerdown", (ev) => { pressedOut = outside(ev); });
-    dlg.addEventListener("pointercancel", () => { pressedOut = false; });
-    dlg.addEventListener("pointerup", (ev) => { if (pressedOut && outside(ev)) dlg.close(); pressedOut = false; });
+    dlg.addEventListener("pointerdown", (ev) => { pressedOut = outside(ev); }); dlg.addEventListener("pointercancel", () => { pressedOut = false; }); dlg.addEventListener("pointerup", (ev) => { if (pressedOut && outside(ev)) dlg.close(); pressedOut = false; });
   }
 
   function clearMainOutcome(toolId) {
@@ -480,20 +479,20 @@
   }
 
   function init(deps) {
-    state.deps = deps; const dlg = $("jobDrawer");
+    state.deps = deps; const dlg = $("jobDrawer"), card = $("jobDrawerResultCard"), sw = card && card.querySelector(".va-chart-table-switch");
     [$("jobDrawerCloseBtn"), $("jobDrawerDoneBtn")].forEach((b) => { if (b) b.addEventListener("click", () => dlg.close()); });
     $("jobDrawerRunAgainBtn").addEventListener("click", handleRunAgain); bindDialogDismiss(dlg);
+    if (sw) sw.addEventListener("click", (ev) => { const b = ev.target.closest("[data-qe-view]"), lh = $("jobDrawerLedgerHost"); if (b && lh && lh.dataset.wave2Chart === "1") lh.hidden = b.getAttribute("data-qe-view") === "table"; });
+    if (card) card.addEventListener("beforematch", () => { const lh = $("jobDrawerLedgerHost"); if (lh && lh.dataset.wave2Chart === "1") lh.hidden = true; });
     if (dlg) dlg.addEventListener("close", () => {
-      const api = progressApi(); if (api && typeof api.cancelSurface === "function") api.cancelSurface("drawer", true);
-      state.drawerReqSeq += 1; state.drawerJob = null;
-      const ch = globalScope.NetUtilsCharts || globalScope.NetutilsCharts, host = $("jobDrawerChartsHost");
+      const api = progressApi(); if (api && typeof api.cancelSurface === "function") api.cancelSurface("drawer", true); state.drawerReqSeq += 1; state.drawerJob = null;
+      const ch = globalScope.NetUtilsCharts || globalScope.NetutilsCharts, host = $("jobDrawerChartsHost"), lh = $("jobDrawerLedgerHost");
       if (ch && host && typeof ch.disposeHost === "function") host.querySelectorAll(".echart-host").forEach((elHost) => ch.disposeHost(elHost));
-      if ($("jobDrawerLedgerHost")) { $("jobDrawerLedgerHost").replaceChildren(); $("jobDrawerLedgerHost").hidden = true; }
+      if (lh) { delete lh.dataset.wave2Chart; lh.replaceChildren(); lh.hidden = true; }
       $("jobDrawerRunAgainBtn").setAttribute("aria-busy", "false");
     });
   }
 
   const resApi = { init, renderOutcome, clearMainOutcome, openJobDrawer, focusTargetSection, beginRunFocus, renderTableRows, makeSvgBar, bindDialogDismiss, outcomeDurationMs, updateTelemetryFooter };
-  globalScope.NetutilsResults = resApi;
-  globalScope.NetUtilsResults = resApi;
+  globalScope.NetutilsResults = resApi; globalScope.NetUtilsResults = resApi;
 })(typeof window !== "undefined" ? window : globalThis);

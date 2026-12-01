@@ -1,6 +1,7 @@
 package webui
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -37,15 +38,17 @@ type stripDay struct {
 }
 
 type watchlistRow struct {
-	Key            string   `json:"key"`
-	Target         string   `json:"target"`
-	Check          string   `json:"check"`
-	Health         string   `json:"health"`
-	Hysteresis     string   `json:"hysteresis"`
-	AvgMS          float64  `json:"avg_ms"`
-	MaxMS          float64  `json:"max_ms"`
-	LastTick       string   `json:"last_tick"`
-	RecentStatuses []string `json:"recent_statuses,omitempty"`
+	Key            string                  `json:"key"`
+	Node           string                  `json:"node,omitempty"`
+	Target         string                  `json:"target"`
+	Check          string                  `json:"check"`
+	Health         string                  `json:"health"`
+	Hysteresis     string                  `json:"hysteresis"`
+	AvgMS          float64                 `json:"avg_ms"`
+	MaxMS          float64                 `json:"max_ms"`
+	LastTick       string                  `json:"last_tick"`
+	RecentStatuses []string                `json:"recent_statuses,omitempty"`
+	Assertions     *watchlistAssertionView `json:"assertions,omitempty"`
 }
 
 type jobSummaryRow struct {
@@ -185,10 +188,14 @@ func (h *studioHandler) handleCron(w http.ResponseWriter, r *http.Request) {
 	resp := cronResponse{
 		Locked: !unlocked, Summary: buildWorkspaceSummary(cronStatus, &stats, wlRows, sampleCount),
 		Warmup: isWarmup, Strip: strip,
-		Watchlist: []watchlistRow{}, Jobs: []jobSummaryRow{}, Timeseries: timeseries, Range: normRange,
+		Watchlist: []watchlistRow{}, Jobs: []jobSummaryRow{}, IncidentLog: []incidentLogRow{},
+		Timeseries: timeseries, Range: normRange,
 	}
 	if unlocked {
-		resp.Watchlist, resp.Jobs, resp.LANInventory = wlRows, toJobSummaryRows(jobs), h.findLatestLANInventory(r.Context(), jobs)
+		resp.Watchlist = wlRows
+		resp.Jobs = toJobSummaryRows(jobs)
+		resp.IncidentLog = toIncidentLogRows(cronStatus.RecentIncidents)
+		resp.LANInventory = h.findLatestLANInventory(r.Context(), jobs)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -258,9 +265,33 @@ func (h *studioHandler) handleWatchlist(w http.ResponseWriter, r *http.Request) 
 	}
 	params := cronmon.ManageParams{Action: "list"}
 	if r.Method == http.MethodPost {
-		if status, msg := decodeLimitedJSON(w, r.Body, maxRunBodySize, &params); status != 0 {
+		raw, status, msg := readLimitedBody(w, r.Body, maxRunBodySize)
+		if status != 0 {
 			writeJSON(w, status, map[string]string{"error": msg})
 			return
+		}
+		var rawFields map[string]json.RawMessage
+		if len(bytes.TrimSpace(raw)) == 0 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "request body must not be empty"})
+			return
+		}
+		if err := json.Unmarshal(raw, &params); err != nil || json.Unmarshal(raw, &rawFields) != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON payload"})
+			return
+		}
+		if rawNode, hasNode := rawFields["node"]; hasNode {
+			var nodeVal string
+			if string(bytes.TrimSpace(rawNode)) == "null" || (json.Unmarshal(rawNode, &nodeVal) == nil && strings.TrimSpace(nodeVal) == "") {
+				params.ClearNode = true
+			}
+		}
+		hasAssertions, validatedAssertions, ok := parseAndValidateAssertions(w, rawFields, params.Assertions)
+		if !ok {
+			return
+		}
+		if hasAssertions {
+			params.Assertions = validatedAssertions
+			params.ClearAssertions = validatedAssertions == nil
 		}
 	}
 	res, err := h.scheduler.ManageWatchlist(r.Context(), params)

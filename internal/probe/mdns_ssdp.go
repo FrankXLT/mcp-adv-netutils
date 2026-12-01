@@ -446,14 +446,14 @@ func dedupeAndCapServices(in []DiscoveredService, maxResults int) ([]DiscoveredS
 	seen := make(map[string]int, len(in))
 	out := make([]DiscoveredService, 0, len(in))
 	for i := range in {
-		svc := in[i]
+		svc := &in[i]
 		key := buildServiceDedupeKey(svc)
 		if idx, exists := seen[key]; exists {
 			mergeDiscoveredService(&out[idx], svc)
 			continue
 		}
 		seen[key] = len(out)
-		out = append(out, svc)
+		out = append(out, *svc)
 	}
 
 	sort.Slice(out, func(i, j int) bool {

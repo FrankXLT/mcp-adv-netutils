@@ -34,7 +34,7 @@ func unescapeDNSSDRaw(raw string) string {
 			continue
 		}
 		if val, is3Digits := parseDecimalEscape(raw[i+1:]); is3Digits {
-			if val <= 255 {
+			if val >= 0 && val <= 255 {
 				buf = append(buf, byte(val))
 				i += 3
 				continue
@@ -125,7 +125,7 @@ func isHexString(s string) bool {
 	return s != "" && strings.Trim(s, "0123456789abcdefABCDEF") == ""
 }
 
-func buildServiceDedupeKey(svc DiscoveredService) string {
+func buildServiceDedupeKey(svc *DiscoveredService) string {
 	name := firstNonEmpty(svc.Name, firstNonEmpty(svc.FriendlyName, svc.Host))
 	return strings.ToLower(strings.TrimSpace(svc.Protocol)) + "|" +
 		normalizeDedupePart(svc.ServiceType) + "|" + normalizeDedupePart(name) + "|" +
@@ -136,7 +136,7 @@ func normalizeDedupePart(s string) string {
 	return strings.ToLower(strings.Join(strings.Fields(unescapeDNSSD(s)), " "))
 }
 
-func mergeDiscoveredService(dst *DiscoveredService, src DiscoveredService) {
+func mergeDiscoveredService(dst, src *DiscoveredService) {
 	if dst.FriendlyName == "" || (isUUIDPlaceholder(dst.FriendlyName) && src.FriendlyName != "" && !isUUIDPlaceholder(src.FriendlyName)) {
 		dst.FriendlyName = src.FriendlyName
 	}
