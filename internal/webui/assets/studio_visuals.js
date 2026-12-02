@@ -306,13 +306,15 @@
   function overviewHttpAndPing(run, d) {
     if (run.tool === "http_ping" || run.tool === "recipe_diff_http" || run.tool === "tls_certificate_check") {
       const tls = run.tls_health || d.tls_health || d.tls || null, wf = Array.isArray(run.waterfall) ? run.waterfall : (Array.isArray(d.waterfall) ? d.waterfall : []);
-      const total = wf.find((p) => p && (p.isTotal || String(p.label || "").toLowerCase() === "total"));
+      const total = wf.find((p) => p && (p.isTotal || String(p.label || "").toLowerCase() === "total")), eps = Array.isArray(d.endpoints) ? d.endpoints : [];
+      const epRows = d.mode === "auto_http_https" ? eps.map((e) => [/^https:/i.test(String(e.url || "")) ? "HTTPS" : "HTTP", e.status_text || e.status || "—"]) : [];
       return {
-        overview: kvClean([["Target", run.target || "—"], ["Status", run.status || "OK"],
+        overview: kvClean([["Target", run.target || "—"], ["Status", d.verdict || run.status || "OK"],
+          d.protocol_summary ? ["Protocols", d.protocol_summary] : null,
           ["Total Time", fmtMs((total && total.durationMs) || d.avg_ms || run.duration_ms)],
           (d.status_code || d.http_status) ? ["HTTP Status", String(d.status_code || d.http_status)] : null,
           tls ? ["TLS Expiry", (tls.days_remaining != null ? tls.days_remaining + " days" : "—") + (tls.valid === false ? " (Invalid)" : "")] : null,
-          tls ? ["TLS Issuer", tls.issuer || "—"] : null]),
+          tls ? ["TLS Issuer", tls.issuer || "—"] : null].concat(epRows)),
         details: kvClean([tls ? ["TLS Subject", tls.subject || "—"] : null, tls ? ["TLS Protocol", [tls.protocol, tls.cipher].filter(Boolean).join(" · ") || "—"] : null,
           tls ? ["Hostname Match", tls.hostname_match === false ? "Mismatch" : "Verified"] : null, tls && tls.not_after ? ["Not After", tls.not_after] : null]
           .concat(wf.filter((p) => p && !p.isTotal).map((p) => [p.label, fmtMs(p.durationMs)])))

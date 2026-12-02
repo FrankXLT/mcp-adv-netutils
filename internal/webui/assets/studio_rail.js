@@ -170,12 +170,13 @@
     {
       id: "http-tls", label: "Website and TLS", group: "Web, DNS & Tools", mcpTool: "recipe_diff_http",
       defaultTarget: "example.com", placeholder: "example.com",
-      targetHint: "Time DNS, TCP, TLS, TTFB phases and verify certificate chain health.",
+      targetHint: "Check HTTP-to-HTTPS redirect, phase timing waterfall, and TLS certificate health.",
       runButtonLabel: "Check Site & TLS", supportsChart: true, hasCommandBar: true,
       modes: [
-        { value: "http_diff", label: "HTTP + TLS" },
-        { value: "tls_only", label: "TLS Only" },
-        { value: "http_only", label: "HTTP Only" }
+        { value: "auto", label: "Auto (HTTP + HTTPS)" },
+        { value: "https_tls", label: "HTTPS + TLS Only" },
+        { value: "http_only", label: "HTTP Only" },
+        { value: "tls_only", label: "TLS Certificate" }
       ]
     },
     {

@@ -89,9 +89,9 @@ func (d *Dispatcher) runRecipeTool(ctx context.Context, tool string, r *argReade
 		}
 	case "recipe_diff_http":
 		target = r.str("url", "target")
-		p := recipes.DiffHTTPParams{URL: target, CompareURLs: r.strs("compare_urls"), Method: cmp.Or(r.str("method"), r.str("http_method")), Count: r.i("count"), Assertions: parseHTTPAssertions(r)}
+		p := recipes.DiffHTTPParams{URL: target, CompareURLs: r.strs("compare_urls"), Method: cmp.Or(r.str("method"), r.str("http_method")), Count: r.i("count"), AutoScheme: r.b("auto_scheme"), Assertions: parseHTTPAssertions(r)}
 		if r.err == nil {
-			res, err = recipes.ExecuteDiffHTTP(ctx, deps, p)
+			res, err = recipes.ExecuteDiffHTTP(ctx, deps, &p)
 		}
 	case "recipe_diff_snapshot":
 		target = r.str("baseline", "target")

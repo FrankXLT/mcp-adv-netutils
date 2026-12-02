@@ -42,7 +42,7 @@ type NetUtilsConfig struct {
 
 const (
 	serverTitle    = "Advanced Network Utilities"
-	defaultVersion = "2.3.0"
+	defaultVersion = "2.4.0"
 	defaultStyle   = "default"
 )
 

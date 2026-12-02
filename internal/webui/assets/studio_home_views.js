@@ -394,12 +394,17 @@
       if (eps.length) {
         const scaleMax = maxScale(eps.map((e) => e.total_ms || e.ttfb_ms));
         mountLedgerTable(ledgerHost, "Endpoint Comparison", ["Endpoint", "Status", "TTFB", "Total", "Timing"], [2, 3, 4], eps, opts, (e) => {
-          const tot = numPos(e.total_ms), ttfb = numPos(e.ttfb_ms) || tot, st = e.status_code ? (e.status_code + " " + (e.status || "OK")) : String(e.status || "OK"), tone = /fail|err/i.test(st) || Number(e.status_code) >= 500 ? "fault" : (Number(e.status_code) >= 400 || tot > 300 ? "warn" : "ok");
-          return { inspect: { kind: "http-endpoint", title: e.url || outcome.target, subtitle: st, overviewRows: [["URL", e.url], ["Status", st], ["DNS", fmtMs(e.dns_ms)], ["TCP", fmtMs(e.tcp_ms)], ["TLS", fmtMs(e.tls_ms)], ["TTFB", fmtMs(e.ttfb_ms)], ["Total", fmtMs(tot)], ["Issuer", e.issuer || "—"]], rawData: e, pivotTarget: e.url }, cells: [["Endpoint", makeEllipsisSpan("", e.url || "—", e.url || "")], ["Status", makeQuietStatus(st, tone)], ["TTFB", makeRttBadge(ttfb), "num-cell tabular-nums"], ["Total", makeRttBadge(tot), "num-cell tabular-nums"]], timing: { min: ttfb, avg: tot, max: tot, scaleMax, showText: false, tone: tone === "ok" ? "" : tone, colLabel: "Timing" } };
+          const tot = numPos(e.total_ms), ttfb = numPos(e.ttfb_ms) || tot, rawSt = String(e.status || "").toUpperCase();
+          const st = e.status_text ? String(e.status_text) : (e.status_code ? (e.status_code + " " + (e.status || "OK")) : String(e.status || "OK"));
+          const tone = rawSt === "FAIL" || rawSt === "ERROR" || Number(e.status_code) >= 500 ? "fault" : (rawSt === "WARN" || Number(e.status_code) >= 400 || (!e.port_closed && tot > 300) ? "warn" : (e.port_closed || rawSt === "INFO" ? "muted" : "ok"));
+          const ov = [["URL", e.url], ["Status", st]]; if (e.redirect_url) ov.push(["Redirects To", e.redirect_url]);
+          ov.push(["DNS", fmtMs(e.dns_ms)], ["TCP", fmtMs(e.tcp_ms)], ["TLS", fmtMs(e.tls_ms)], ["TTFB", fmtMs(e.ttfb_ms)], ["Total", fmtMs(tot)], ["Issuer", e.issuer || "—"]); if (e.detail) ov.push(["Detail", e.detail]);
+          return { inspect: { kind: "http-endpoint", title: e.url || outcome.target, subtitle: st, overviewRows: ov, rawData: e, pivotTarget: e.url }, cells: [["Endpoint", makeEllipsisSpan("", e.url || "—", e.url || "")], ["Status", makeQuietStatus(st, tone)], ["TTFB", makeRttBadge(ttfb), "num-cell tabular-nums"], ["Total", makeRttBadge(tot), "num-cell tabular-nums"]], timing: { min: ttfb, avg: tot, max: tot, scaleMax, showText: false, tone: tone === "ok" || tone === "muted" ? "" : tone, colLabel: "Timing" } };
         });
         return true;
       }
-      if (!res.length && !wf.length) return false;
+      const hasConnected = res.some((r) => r && (r.success || Number(r.status_code) > 0));
+      if ((!res.length || !hasConnected) && !wf.length) return false;
       const rows = res.length ? res : wf, scaleMax = maxScale(rows.map((r) => (res.length ? r.total_time_ms : (numPos(r.startMs) + numPos(r.durationMs)))));
       mountLedgerTable(ledgerHost, "HTTP Timing Phases", [res.length ? "#" : "Phase", "Status", "Duration", "Timing"], [2, 3], rows, opts, (r) => {
         const isReq = res.length > 0, tot = numPos(isReq ? r.total_time_ms : r.durationMs), st = isReq ? (r.status_code ? (r.status_code + " " + (r.status || "OK")) : (r.success ? "OK" : "FAIL")) : (r.isTotal ? "Total" : "Measured");

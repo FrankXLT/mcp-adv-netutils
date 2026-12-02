@@ -45,6 +45,7 @@ type DiffHTTPParams struct {
 	CompareURLs []string                  `json:"compare_urls,omitempty"`
 	Method      string                    `json:"method,omitempty"`
 	Count       int                       `json:"count,omitempty"`
+	AutoScheme  bool                      `json:"auto_scheme,omitempty"`
 	Assertions  *http_ping.HTTPAssertions `json:"assertions,omitempty"`
 }
 
@@ -52,6 +53,9 @@ type DiffHTTPParams struct {
 type DiffHTTPEndpoint struct {
 	URL         string  `json:"url"`
 	StatusCode  int     `json:"status_code"`
+	RedirectURL string  `json:"redirect_url,omitempty"`
+	StatusText  string  `json:"status_text,omitempty"`
+	PortClosed  bool    `json:"port_closed,omitempty"`
 	DNSMs       float64 `json:"dns_ms"`
 	TCPMs       float64 `json:"tcp_ms"`
 	TLSMs       float64 `json:"tls_ms"`
@@ -70,7 +74,10 @@ type DiffHTTPEndpoint struct {
 
 // DiffHTTPData holds side-by-side HTTP/TLS comparisons across all requested URLs.
 type DiffHTTPData struct {
-	Endpoints []DiffHTTPEndpoint `json:"endpoints"`
+	Mode            string             `json:"mode,omitempty"`
+	Verdict         string             `json:"verdict,omitempty"`
+	ProtocolSummary string             `json:"protocol_summary,omitempty"`
+	Endpoints       []DiffHTTPEndpoint `json:"endpoints"`
 }
 
 // DiffSnapshotParams configures baseline ARP snapshot comparison and optional persistence.
@@ -149,12 +156,19 @@ func ExecuteDiffDNS(ctx context.Context, deps Dependencies, params DiffDNSParams
 }
 
 // ExecuteDiffHTTP compares HTTP/TLS latency phases and certificate validity across multiple URLs concurrently.
-func ExecuteDiffHTTP(ctx context.Context, deps Dependencies, params DiffHTTPParams) (*RecipeResult, error) {
+func ExecuteDiffHTTP(ctx context.Context, deps Dependencies, params *DiffHTTPParams) (*RecipeResult, error) {
 	if err := validateContext(ctx); err != nil {
 		return nil, err
 	}
+	if params == nil {
+		params = &DiffHTTPParams{}
+	}
 	if err := http_ping.ValidateAssertions(params.Assertions); err != nil {
 		return nil, fmt.Errorf("invalid assertions: %w", err)
+	}
+	started := time.Now()
+	if shouldRunAutoScheme(params) {
+		return executeAutoHTTP(ctx, deps, params, started)
 	}
 	urls := make([]string, 0, 1+len(params.CompareURLs))
 	seen := make(map[string]struct{}, 1+len(params.CompareURLs))
@@ -168,7 +182,6 @@ func ExecuteDiffHTTP(ctx context.Context, deps Dependencies, params DiffHTTPPara
 	if len(urls) == 0 {
 		return nil, errors.New("parameter \"url\" is required")
 	}
-	started := time.Now()
 	endpoints := make([]DiffHTTPEndpoint, len(urls))
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(6)

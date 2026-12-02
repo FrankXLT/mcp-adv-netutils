@@ -30,10 +30,11 @@ type Config struct {
 
 // HTTPPingParams represents the parameters for HTTP ping operations.
 type HTTPPingParams struct {
-	URL        string          `json:"url"`
-	Method     string          `json:"method"`
-	Count      *int            `json:"count"`
-	Assertions *HTTPAssertions `json:"assertions,omitempty"`
+	URL               string          `json:"url"`
+	Method            string          `json:"method"`
+	Count             *int            `json:"count"`
+	NoFollowRedirects bool            `json:"no_follow_redirects,omitempty"`
+	Assertions        *HTTPAssertions `json:"assertions,omitempty"`
 }
 
 // HTTPPingResult represents the result of a single HTTP ping.
@@ -43,6 +44,7 @@ type HTTPPingResult struct {
 	URL             string           `json:"url"`
 	StatusCode      int              `json:"status_code"`
 	Status          string           `json:"status"`
+	RedirectURL     string           `json:"redirect_url,omitempty"`
 	DNSTime         float64          `json:"dns_time_ms"`
 	ConnTime        float64          `json:"connect_time_ms"`
 	TLSTime         float64          `json:"tls_time_ms"`
@@ -157,7 +159,7 @@ func Execute(ctx context.Context, params HTTPPingParams, cfg *Config) (*HTTPPing
 		return nil, fmt.Errorf("target blocked by security policy: %w", err)
 	}
 
-	return performHTTPPing(ctxWithTimeout, method, parsedURL, count, timeout, guard, tlsConfig, assertions), nil
+	return performHTTPPing(ctxWithTimeout, method, parsedURL, count, timeout, guard, tlsConfig, assertions, params.NoFollowRedirects), nil
 }
 
 func parseAndValidateURL(rawURL string) (*url.URL, error) {
@@ -229,7 +231,7 @@ func resolveConfig(cfg *Config, paramCount *int) (time.Duration, int, *security.
 // performHTTPPing executes the actual HTTP ping operation.
 func performHTTPPing(
 	ctx context.Context, method string, parsedURL *url.URL, count int, timeout time.Duration,
-	guard *security.TargetGuard, tlsConfig *tls.Config, assertions *HTTPAssertions,
+	guard *security.TargetGuard, tlsConfig *tls.Config, assertions *HTTPAssertions, noFollowRedirects bool,
 ) *HTTPPingResponse {
 	cleanTarget := cleanURLString(parsedURL)
 
@@ -240,30 +242,8 @@ func performHTTPPing(
 		Timestamp: time.Now().Format(time.RFC3339),
 	}
 
-	transport := &http.Transport{
-		DisableKeepAlives: true, // Ensure fresh connections for accurate timing
-		Proxy:             nil,
-		DialContext:       guard.DialContext,
-		TLSClientConfig:   tlsConfig,
-	}
+	client, transport := newHTTPClient(timeout, guard, tlsConfig, noFollowRedirects)
 	defer transport.CloseIdleConnections()
-	client := &http.Client{
-		Timeout:   timeout,
-		Transport: transport,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= maxRedirects {
-				return fmt.Errorf("stopped after %d redirects", maxRedirects)
-			}
-			redirectHost := req.URL.Hostname()
-			if redirectHost == "" {
-				return errors.New("redirect URL missing host")
-			}
-			if _, err := guard.ValidateHostOrIP(req.Context(), redirectHost); err != nil {
-				return fmt.Errorf("redirect target blocked by security policy: %w", err)
-			}
-			return nil
-		},
-	}
 
 	var stats timingStats
 
@@ -377,6 +357,7 @@ func performSingleHTTPPing(
 	result.TotalTime = durationToMillis(endTime.Sub(startTime))
 	result.StatusCode = httpResp.StatusCode
 	result.Status = httpResp.Status
+	result.RedirectURL = resolveRedirectLocation(parsedURL, httpResp)
 	timings.applyToResult(&result)
 
 	var bodyPrefix []byte

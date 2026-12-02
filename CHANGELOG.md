@@ -4,6 +4,20 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-02
+
+### Added
+- **Concurrent `Auto (HTTP + HTTPS)` Redirect & TLS Check (`Website and TLS` / `recipe_diff_http`)**: Probes unencrypted `HTTP` (port `80`, capturing first-hop redirects via `http.ErrUseLastResponse`) and `HTTPS` (port `443` waterfall + X.509 certificate verification) in parallel from a bare hostname or IP (`internal/recipes/http_auto.go`, `internal/http_ping/redirect.go`), reporting `301 -> HTTPS` as Healthy, cleartext `200 OK` without redirect as Warning, broken `HTTP -> HTTPS` redirects into a closed HTTPS port as Failed, and closed optional ports cleanly without false alarms (`Port 80 closed` / `Port 443 closed`).
+- **Unified `Saved + Recent Targets` Combobox & `recent_targets` API**: Extended `GET /api/destinations` (`internal/webui/destinations_api.go`) with Deadbolt-gated normalized `recent_targets` (`internal/store/recent_targets.go`) and added `studio_target_combobox.js` (`role="combobox"` / `role="listbox"`, `★` Saved Destinations above up to `15` `↺` Recent Hosts & IPs with human-readable check labels, left-edge alignment across `1440px`/`900px`/`390px`, CIDR vs. host scoping, smart URL paste decomposition, `×` dismiss, and Clear Recents).
+
+### Changed
+- **Host-First Target Bar & Inline Validation**: Simplified **Website and TLS** to the single left mode selector (`Auto (HTTP + HTTPS)` default plus `HTTPS + TLS Only`, `HTTP Only`, and `TLS Certificate`), keeping the conditional `HTTPS | HTTP` scheme toggle on HTTP-capable `Ping`/`Geo-Ping` modes with an optional `Path / Port` composer; unified empty-target validation to a single inline prompt (`Enter a destination host or IP.`) while clearing stale results.
+- **Version Bump & Release Parity**: Updated server, CLI, `server.json`, GitHub showcase (`V2.4.0`, `?v=2.4.0`), `skills/`, `docs/WORKFLOWS.md`, and tests from `2.3.0` to `2.4.0`.
+
+### Fixed
+- **Backend Host/IP & IPv6 Extraction**: Added `security.ExtractHostOrIP` and `security.ExtractHostAndPort` across host-only dispatchers (`internal/dispatch/`) while preserving CIDRs via `netip.ParsePrefix`, plus IPv6 bracketing and schemeless `host:port/path` parsing (`internal/http_ping/`, `internal/geoping/`, `internal/recipes/`).
+- **Inspector URL Wrapping & Responsive Polish**: Added semantic `<wbr>` boundaries at `/` and `.` in the Row Detail Inspector (`studio_inspector.js`) and verified `<= 2px` combobox alignment and `0px` horizontal overflow across `1440px`, `900px`, and `390px`.
+
 ## [2.3.0] - 2026-12-01
 
 ### Added
@@ -67,7 +81,8 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 ### Fixed
 - golangci-lint v2.15 gosec findings; traceroute installed on Ubuntu CI runners.
 
-[Unreleased]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.2.1...v2.3.0
 [2.2.1]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.1.0...v2.2.0

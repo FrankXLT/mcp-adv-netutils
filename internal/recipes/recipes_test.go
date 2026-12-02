@@ -229,7 +229,7 @@ func TestExecuteDiffHTTP(t *testing.T) {
 		HTTP: &http_ping.Config{Timeout: 3 * time.Second, TLSConfig: &cryptotls.Config{RootCAs: pool}},
 		TLS:  &tls.Config{Timeout: 3 * time.Second, RootCAs: pool},
 	}
-	res, err := ExecuteDiffHTTP(context.Background(), deps, DiffHTTPParams{URL: srvOK.URL, CompareURLs: []string{srvFail.URL}, Count: 1})
+	res, err := ExecuteDiffHTTP(context.Background(), deps, &DiffHTTPParams{URL: srvOK.URL, CompareURLs: []string{srvFail.URL}, Count: 1})
 	require.NoError(t, err)
 	assert.Equal(t, StatusFAIL, res.Status)
 	assert.Equal(t, "Compared 2 HTTPS endpoints — failed", res.Summary)
@@ -250,7 +250,7 @@ func TestExecuteDiffHTTP(t *testing.T) {
 	assert.Len(t, res.Card.Rows, 2)
 	assert.Len(t, res.SparkValues, 2)
 
-	singleRes, err := ExecuteDiffHTTP(context.Background(), deps, DiffHTTPParams{URL: srvOK.URL, Count: 1})
+	singleRes, err := ExecuteDiffHTTP(context.Background(), deps, &DiffHTTPParams{URL: srvOK.URL, Count: 1})
 	require.NoError(t, err)
 	assert.Equal(t, StatusOK, singleRes.Status)
 	assert.Equal(t, "Checked 1 HTTPS endpoint — healthy", singleRes.Summary)

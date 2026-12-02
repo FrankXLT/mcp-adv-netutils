@@ -46,6 +46,9 @@
       const rate = Number(d.throughput_mbps || d.received_mbps || d.sent_mbps || 0), ipfProto = String(d.protocol || "TCP").toUpperCase();
       return { proto: d.direction ? String(d.direction).toUpperCase() : "", count: (rate > 0 ? rate.toFixed(1) + " Mbps" : "—") + " · " + ipfProto };
     }
+    if (r.tool === "recipe_diff_http" && d.protocol_summary) {
+      return { proto: String(d.protocol_summary), count: String(d.verdict || plural(Array.isArray(d.endpoints) ? d.endpoints.length : 0, "endpoint")) };
+    }
     if (r.tool === "wan_speed_test") {
       const dl = Number(d.download_mbps || 0), ul = Number(d.upload_mbps || 0);
       return { proto: "", count: (d.bufferbloat_grade ? "Grade " + d.bufferbloat_grade + " · " : "") + (dl > 0 ? dl.toFixed(1) : "—") + "/" + (ul > 0 ? ul.toFixed(1) : "—") + " Mbps" };

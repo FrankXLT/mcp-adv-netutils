@@ -66,14 +66,31 @@
     return tabs;
   }
 
+  function appendBreakableText(parent, raw) {
+    const str = String(raw || "");
+    parent.replaceChildren();
+    if (!/^https?:\/\//i.test(str) && !str.includes("/")) { parent.textContent = str; return; }
+    const parts = str.split(/(https?:\/\/|\/[^\s/?#]*|\?[^\s#]*|#\S*|\.[^.\s/?#]+)/g).filter(Boolean);
+    parts.forEach((part, idx) => {
+      if (idx > 0) parent.appendChild(document.createElement("wbr"));
+      parent.appendChild(document.createTextNode(part));
+    });
+  }
+
   function renderValueNode(val) {
     if (val instanceof Node) return val;
     const str = val === null || val === undefined || val === "" ? "—" : String(val);
     const href = safeHttpUrl(str);
     if (href) {
-      const a = el("a", "", str);
+      const a = el("a", "");
+      appendBreakableText(a, str);
       a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
       return a;
+    }
+    if (/^https?:\/\//i.test(str)) {
+      const span = el("span", "");
+      appendBreakableText(span, str);
+      return span;
     }
     return document.createTextNode(str);
   }
@@ -230,8 +247,8 @@
     state.lastFocus = null;
     pane.dataset.overview = spec.isOverview ? "1" : "0";
     if ($("inspectorCloseBtn")) $("inspectorCloseBtn").hidden = Boolean(spec.isOverview);
-    if ($("inspectorTitle")) $("inspectorTitle").textContent = spec.title || "Overview";
-    if ($("inspectorSubtitle")) $("inspectorSubtitle").textContent = spec.subtitle || "";
+    if ($("inspectorTitle")) appendBreakableText($("inspectorTitle"), spec.title || "Overview");
+    if ($("inspectorSubtitle")) appendBreakableText($("inspectorSubtitle"), spec.subtitle || "");
     if (spec.fullHeight) pane.setAttribute("data-full-height", "true");
     else pane.removeAttribute("data-full-height");
     renderActiveTab(tabs);
@@ -252,8 +269,8 @@
       if (sheet && sheet.open && typeof sheet.close === "function") sheet.close();
       pane.dataset.overview = "0";
       if ($("inspectorCloseBtn")) $("inspectorCloseBtn").hidden = false;
-      if ($("inspectorTitle")) $("inspectorTitle").textContent = spec.title || "Row Inspector";
-      if ($("inspectorSubtitle")) $("inspectorSubtitle").textContent = spec.subtitle || "";
+      if ($("inspectorTitle")) appendBreakableText($("inspectorTitle"), spec.title || "Row Inspector");
+      if ($("inspectorSubtitle")) appendBreakableText($("inspectorSubtitle"), spec.subtitle || "");
       renderActiveTab(tabs);
       if (spec.fullHeight || spec.kind === "lan-device") pane.setAttribute("data-full-height", "true");
       else pane.removeAttribute("data-full-height");
@@ -263,8 +280,9 @@
 
     if (pane) { pane.hidden = true; pane.dataset.overview = "0"; pane.removeAttribute("data-full-height"); }
     if (!sheet || !mount) return;
-    if ($("inspectorSheetTitle")) $("inspectorSheetTitle").textContent = spec.title || "Row Details";
-    const card = el("div", "inspector-sheet-card"), sub = el("p", "inspector-subtitle", spec.subtitle || "");
+    if ($("inspectorSheetTitle")) appendBreakableText($("inspectorSheetTitle"), spec.title || "Row Details");
+    const card = el("div", "inspector-sheet-card"), sub = el("p", "inspector-subtitle");
+    appendBreakableText(sub, spec.subtitle || "");
     const tBar = el("div", "va-toolbar-joined va-tb-group va-segmented inspector-tabs");
     tBar.setAttribute("role", "tablist"); tBar.setAttribute("aria-label", "Inspector Tabs");
     const bEl = el("div", "inspector-body"), pEl = el("div", "inspector-pivot-bar");

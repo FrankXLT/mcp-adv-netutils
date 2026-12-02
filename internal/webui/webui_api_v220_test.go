@@ -202,11 +202,11 @@ func TestWebUICronWatcherNodeAssertionsAndIncidentLog(t *testing.T) {
 	})
 	require.NoError(t, err)
 	disp, err := dispatch.New(dispatch.Config{
-		Version: "2.3.0-test", Deadbolt: db, Guard: guard, Store: st, Scheduler: sched, AllowLockedCronSummary: true,
+		Version: "2.4.0-test", Deadbolt: db, Guard: guard, Store: st, Scheduler: sched, AllowLockedCronSummary: true,
 	})
 	require.NoError(t, err)
 	h, err := webui.NewHandler(webui.Config{
-		Version: "2.3.0-test", Dispatcher: disp, Store: st, Scheduler: sched, Deadbolt: db, AllowLockedCronSummary: true,
+		Version: "2.4.0-test", Dispatcher: disp, Store: st, Scheduler: sched, Deadbolt: db, AllowLockedCronSummary: true,
 	})
 	require.NoError(t, err)
 

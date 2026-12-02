@@ -128,8 +128,7 @@ func buildRecipeExec(_ string, res *recipes.RecipeResult, target string, durMS i
 			exec.DNSComparisons = append(exec.DNSComparisons, resolverDNSRow(v.SystemResolver))
 		}
 	case recipes.DiffHTTPData:
-		if len(v.Endpoints) > 0 {
-			ep := &v.Endpoints[0]
+		if ep := selectPrimaryDiffHTTPEndpoint(v.Endpoints); ep != nil {
 			exec.Waterfall = buildHTTPWaterfall(ep.DNSMs, ep.TCPMs, ep.TLSMs, ep.TTFBMs, ep.TotalMs)
 			exec.TLSHealth = extractDiffHTTPTLSHealth(v.Endpoints)
 		}
@@ -187,6 +186,26 @@ func extractTLSHealth(res *tls.CheckResult) *TLSHealthView {
 		}
 	}
 	return view
+}
+
+func selectPrimaryDiffHTTPEndpoint(endpoints []recipes.DiffHTTPEndpoint) *recipes.DiffHTTPEndpoint {
+	if len(endpoints) == 0 {
+		return nil
+	}
+	for i := range endpoints {
+		ep := &endpoints[i]
+		isHTTPS := strings.HasPrefix(strings.ToLower(ep.URL), "https://") || ep.TLSMs > 0 || ep.ChainValid != nil
+		if !ep.PortClosed && isHTTPS && (ep.TotalMs > 0 || ep.StatusCode > 0) {
+			return ep
+		}
+	}
+	for i := range endpoints {
+		ep := &endpoints[i]
+		if !ep.PortClosed && (ep.TotalMs > 0 || ep.StatusCode > 0) {
+			return ep
+		}
+	}
+	return &endpoints[0]
 }
 
 func extractDiffHTTPTLSHealth(endpoints []recipes.DiffHTTPEndpoint) *TLSHealthView {

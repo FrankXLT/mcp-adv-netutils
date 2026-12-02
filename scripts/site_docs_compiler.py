@@ -238,12 +238,12 @@ def _build_overview_chapter(readme: str, counts: dict[str, int], used_ids: set[s
         '<p><strong>Advanced Network Utilities</strong> (<code>mcp-adv-netutils</code>) is a pure-Go (<code>CGO_ENABLED=0</code>) '
         'Model Context Protocol (MCP) server, scheduled cron monitor, and embedded 4-theme Network Studio (<code>/web</code>) '
         'engineered for Layer 1–Layer 7 diagnostics across home labs, multi-VLAN infrastructure, and container hosts.</p>'
-        f'{cards}<h2 id="ov-highlights">v2.3.0 Highlights</h2>{_md_to_html(_md_section(readme, "## What\'s New in v2.3.0"), used_ids)}'
+        f'{cards}<h2 id="ov-highlights">v2.4.0 Highlights</h2>{_md_to_html(_md_section(readme, "## What\'s New in v2.4.0"), used_ids)}'
     )
     return _make_chapter(
         "ch-overview", 1, GROUPS[0], "Project Overview", "Overview",
-        "Capabilities summary, key platform metrics, and v2.3.0 highlights across MCP, Cron Watcher, and Network Studio.",
-        body, ["overview", "v2.3.0", "geo_ping", "iperf3_probe", "wan_speed_test", "studio", "38 tools"],
+        "Capabilities summary, key platform metrics, and v2.4.0 highlights across MCP, Cron Watcher, and Network Studio.",
+        body, ["overview", "v2.4.0", "geo_ping", "iperf3_probe", "wan_speed_test", "studio", "38 tools"],
     )
 
 def _build_quickstart_chapter(readme: str, used_ids: set[str]) -> dict[str, Any]:
@@ -430,9 +430,9 @@ def _build_workflows_chapter(workflows_md: str, used_ids: set[str]) -> dict[str,
 
 def _build_changelog_chapter(changelog_md: str, readme_md: str, used_ids: set[str]) -> dict[str, Any]:
     parts: list[str] = []
-    if "[2.3.0]" not in changelog_md:
-        used_ids.add("rel-2-3-0")
-        parts.extend(['<h2 id="rel-2-3-0">v2.3.0</h2>', _md_to_html(_md_section(readme_md, "## What's New in v2.3.0"), used_ids, heading_shift=1)])
+    if "[2.4.0]" not in changelog_md:
+        used_ids.add("rel-2-4-0")
+        parts.extend(['<h2 id="rel-2-4-0">v2.4.0</h2>', _md_to_html(_md_section(readme_md, "## What's New in v2.4.0"), used_ids, heading_shift=1)])
     matches = list(re.finditer(r"(?m)^##\s+\[([^\]]+)\](.*)$", changelog_md))
     for idx, m in enumerate(matches):
         ver, rest = m.group(1).strip(), m.group(2).strip()
@@ -446,8 +446,8 @@ def _build_changelog_chapter(changelog_md: str, readme_md: str, used_ids: set[st
         parts.extend([f'<h2 id="{rel_id}">{_esc(heading)}</h2>', _md_to_html(body, used_ids, heading_shift=1)])
     return _make_chapter(
         "ch-changelog", 10, GROUPS[3], "Changelog and Release History", "Changelog",
-        "Release history from v2.0.0 through v2.3.0 documenting Wave 2 diagnostics, Network Studio, and CI hardening.",
-        "\n".join(parts), ["changelog", "releases", "2.3.0", "2.2.1", "2.2.0", "2.1.0", "2.0.0"],
+        "Release history from v2.0.0 through v2.4.0 documenting Auto HTTP+HTTPS, Host-First Combobox, Wave 2 diagnostics, and Network Studio.",
+        "\n".join(parts), ["changelog", "releases", "2.4.0", "2.3.0", "2.2.1", "2.2.0", "2.1.0", "2.0.0"],
     )
 
 def compile_docs_payload(repo_root: Path, studio_views: list[dict[str, Any]] | None = None, mcp_tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -470,7 +470,7 @@ def compile_docs_payload(repo_root: Path, studio_views: list[dict[str, Any]] | N
         _build_tools_chapter(tools, repo_root), _build_watcher_chapter(), _build_security_chapter(repo_root, used_ids),
         _build_workflows_chapter(workflows, used_ids), _build_changelog_chapter(changelog, readme, used_ids),
     ]
-    return {"version": vm.group(1) if vm else "2.3.0", "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "groups": list(GROUPS), "counts": counts, "chapters": chapters}
+    return {"version": vm.group(1) if vm else "2.4.0", "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "groups": list(GROUPS), "counts": counts, "chapters": chapters}
 
 def write_docs_data_js(payload: dict[str, Any], out_path: Path) -> str:
     """Serialize compiled docs payload to `window.NETUTILS_DOCS_DATA = <json>;\\n`."""

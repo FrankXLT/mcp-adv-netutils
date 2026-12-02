@@ -33,7 +33,7 @@ func TestExecuteDiffHTTP_Assertions(t *testing.T) {
 
 	t.Run("passing assertions", func(t *testing.T) {
 		t.Parallel()
-		res, err := ExecuteDiffHTTP(context.Background(), deps, DiffHTTPParams{
+		res, err := ExecuteDiffHTTP(context.Background(), deps, &DiffHTTPParams{
 			URL:        srv.URL,
 			Count:      2,
 			Assertions: &http_ping.HTTPAssertions{ExpectedStatus: "200", MinTLSDays: 1, BodyContains: "healthy", BodyRegex: `"version":"2\.[0-9]+\.0"`},
@@ -47,7 +47,7 @@ func TestExecuteDiffHTTP_Assertions(t *testing.T) {
 
 	t.Run("unexpected status fails with detail", func(t *testing.T) {
 		t.Parallel()
-		res, err := ExecuteDiffHTTP(context.Background(), deps, DiffHTTPParams{
+		res, err := ExecuteDiffHTTP(context.Background(), deps, &DiffHTTPParams{
 			URL:        srv.URL,
 			Count:      1,
 			Assertions: &http_ping.HTTPAssertions{ExpectedStatus: "204"},
@@ -62,7 +62,7 @@ func TestExecuteDiffHTTP_Assertions(t *testing.T) {
 
 	t.Run("missing body text fails with detail", func(t *testing.T) {
 		t.Parallel()
-		res, err := ExecuteDiffHTTP(context.Background(), deps, DiffHTTPParams{
+		res, err := ExecuteDiffHTTP(context.Background(), deps, &DiffHTTPParams{
 			URL:        srv.URL,
 			Count:      1,
 			Assertions: &http_ping.HTTPAssertions{BodyContains: "missing-token"},
@@ -78,7 +78,7 @@ func TestExecuteDiffHTTP_Assertions(t *testing.T) {
 	t.Run("min tls days fails with detail", func(t *testing.T) {
 		t.Parallel()
 		daysRemaining := int(time.Until(srv.Certificate().NotAfter).Hours() / 24)
-		res, err := ExecuteDiffHTTP(context.Background(), deps, DiffHTTPParams{
+		res, err := ExecuteDiffHTTP(context.Background(), deps, &DiffHTTPParams{
 			URL:        srv.URL,
 			Count:      1,
 			Assertions: &http_ping.HTTPAssertions{MinTLSDays: daysRemaining + 30},
@@ -93,7 +93,7 @@ func TestExecuteDiffHTTP_Assertions(t *testing.T) {
 
 	t.Run("invalid assertions fail fast", func(t *testing.T) {
 		t.Parallel()
-		res, err := ExecuteDiffHTTP(context.Background(), deps, DiffHTTPParams{
+		res, err := ExecuteDiffHTTP(context.Background(), deps, &DiffHTTPParams{
 			URL:        srv.URL,
 			Assertions: &http_ping.HTTPAssertions{BodyRegex: "[unclosed"},
 		})

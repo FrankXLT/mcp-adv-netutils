@@ -215,7 +215,7 @@
     .command-bar-row { display: flex; align-items: stretch; flex-wrap: nowrap; gap: 0; min-block-size: 40px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-surface); overflow: hidden; }
     #cmdModeSelect {
       flex: 0 0 auto; border: 0; border-radius: 0; border-inline-end: 1px solid var(--border-hairline); background: var(--bg-elevated);
-      inline-size: auto; max-inline-size: 168px; min-block-size: 38px; padding: 0.2rem 0.65rem; font-size: var(--ts-xs); font-weight: 500; text-overflow: ellipsis;
+      inline-size: auto; max-inline-size: 196px; min-block-size: 38px; padding: 0.2rem 0.65rem; font-size: var(--ts-xs); font-weight: 500; text-overflow: ellipsis;
     }
     #cmdSchemeGroup { flex: 0 0 auto; flex-wrap: nowrap; border: 0; border-radius: 0; border-inline-end: 1px solid var(--border-hairline); min-block-size: 38px; padding: 2px; background: var(--bg-elevated); }
     #targetInput, #discoverFilterInput { flex: 1 1 0; min-inline-size: 0; border: 0; border-radius: 0; background: transparent; min-block-size: 38px; box-shadow: none; }

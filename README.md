@@ -1,4 +1,4 @@
-# Advanced Network Utilities (`mcp-adv-netutils`) v2.3.0
+# Advanced Network Utilities (`mcp-adv-netutils`) v2.4.0
 <!-- mcp-name: io.github.FrankXLT/mcp-adv-netutils -->
 
 [![Docker Image](https://img.shields.io/badge/docker-ghcr.io%2Ffrankxlt%2Fmcp--adv--netutils-blue?logo=docker)](https://github.com/FrankXLT/mcp-adv-netutils/pkgs/container/mcp-adv-netutils)
@@ -11,8 +11,11 @@
 
 ---
 
-## What's New in v2.3.0
+## What's New in v2.4.0
 
+- **v2.4.0 — Auto (`HTTP + HTTPS`) Redirect Check, Host-First Command Bar & Unified Combobox**:
+  - **Concurrent Redirect & TLS Verification**: **Website and TLS** defaults to **`Auto (HTTP + HTTPS)`**, probing port `80` (`http.ErrUseLastResponse` first-hop redirect capture) and port `443` (waterfall + X.509 cert) in parallel from a bare hostname/IP (`301 -> HTTPS` reports Healthy, cleartext `200 OK` without redirect warns, broken HTTPS redirects fail, and closed optional ports stay clean without false alarms).
+  - **Host-First Input & Unified Combobox**: Backend host/IP extraction (`ExtractHostOrIP`/`ExtractHostAndPort`) keeps bare targets clean when switching tools (`Ping`, `DNS Lookup`, `Traceroute`, `Port Scanner`), while `/web` and `/demo/` pair starred **Saved Destinations** above up to `15` normalized **Recent Hosts & IPs** (`GET /api/destinations`, dismiss, Clear Recents, CIDR scoping, `Path / Port` composer, single inline validation, and clean `<wbr>` Inspector URL wrapping).
 - **Wave 1 — Pure-Go Foundation, Security & 8 Diagnostic Recipes**: Single static `CGO_ENABLED=0` Go binary inside a single-layer Alpine container (`USER netutils`, `setcap cap_net_raw+ep`, zero Node.js / zero `supergateway`) serving `--stdio`, Streamable HTTP, `/sse`, `/web`, and `/healthz`; Two-Doorway access + Thirty-Minute Passphrase Deadbolt (`PASS_HASH`) + `TargetGuard`; pure-Go WAL SQLite (`netutils_jobs.db`, `?mode=ro` readers) with 30-day job retention and Two-Tick Alert Hysteresis (`watchlist.yaml`); plus **8 Diagnostic Recipes** (`recipe_*`), **5 bundled skills (`skills/`)**, and Three-Tier ASCII formatting (`default` `72c`, `quick` `<= 40c`, `rich` `76c`, `json` `< 18.5 KB`).
 - **Wave 2 — Distributed Geo-Ping, Pure-Go iPerf3, WAN Bufferbloat & 20-View Network Studio**: Adds **`geo_ping`** (Globalping regional probes across 6 regions), Deadbolt-protected **`iperf3_probe`** (`1–15s` cap, `1–8` streams), and opt-in **`wan_speed_test`** with **`A+`** (`< 5 ms`) through **`F`** (`>= 400 ms`) loaded bufferbloat grading and dual-band Apache ECharts waveforms—bringing the suite to **38 registered MCP tools** and expanding `/web` to **20 interactive views** (`32×8` `/24` tonal Micro-LED strip, horizontal path schematic, inline timing whiskers, Master-Detail `List | Chart | Split`, `IP Calculator` visual split bar, and node-grouped Watcher with HTTP/TLS/body assertions and 30-day `cron_incidents`).
 - **Wave 3 — Unified OAW Docs Portal, High-DPI Studio Plates, SVG Architecture & Scoped Search**: Unified **10-chapter grouped OAW `Docs` reader** compiled directly from repository sources, sanitized high-DPI Network Studio plates on **`Overview`** & **`Docs`**, inline **SVG architecture diagram**, **`38px` sticky mobile chapter subbar** + bottom chapter pager, **Scoped-First `Ctrl+K` global search** (`This Space` + `All OAW`), synchronized **`oaw_theme_v99`** 4-theme storage (`Pure White`, `Warm Paper`, `Dark`, `Dark Paper`), and shared Supporters footer.
@@ -21,11 +24,11 @@
 
 ## MCP Tool Suite
 
-`mcp-adv-netutils` v2.3.0 provides **`38` registered MCP tools** (`15` Core & Utility + `8` Active L2–L7 Probes + `8` Diagnostic Recipes + `7` Digest, Cron, Destinations & Deadbolt controls: `1` digest renderer, `4` Cron, Destinations & Archive, and `2` Deadbolt session controls `unlock_netutils` and `lock_netutils`).
+`mcp-adv-netutils` v2.4.0 provides **`38` registered MCP tools** (`15` Core & Utility + `8` Active L2–L7 Probes + `8` Diagnostic Recipes + `7` Digest, Cron, Destinations & Deadbolt controls: `1` digest renderer, `4` Cron, Destinations & Archive, and `2` Deadbolt session controls `unlock_netutils` and `lock_netutils`).
 
 ### 1. Hardened Core & Utility Tools (15)
 
-| Tool | Layer | Capabilities & v2.3.0 Hardening |
+| Tool | Layer | Capabilities & v2.4.0 Hardening |
 | :--- | :--- | :--- |
 | **`mac_vendor_lookup`** | L2 | Embedded `39,800+` IEEE OUI lookup; separates physical `[UAA]` from Docker/VM `[LAA]` (`02:42:...`) |
 | **`ping`** | L3 | Per-call Echo ID/sequence isolation, IPv4/IPv6 TTL control messages, explicit `icmp` vs `tcp_fallback` |

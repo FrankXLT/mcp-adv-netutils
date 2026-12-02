@@ -189,3 +189,21 @@ func TestV220LANRadarFusedInventoryAndSQLiteHydration(t *testing.T) {
 	assert.Equal(t, seedUnix, arpExec.LANInventory.Physical[0].FirstSeen)
 	assert.GreaterOrEqual(t, arpExec.LANInventory.Physical[0].LastSeen, view.Physical[0].LastSeen)
 }
+
+func TestSelectPrimaryDiffHTTPEndpoint(t *testing.T) {
+	t.Parallel()
+	valid := true
+	httpRedirect := recipes.DiffHTTPEndpoint{URL: "http://example.com", StatusCode: 301, TotalMs: 12}
+	httpsHealthy := recipes.DiffHTTPEndpoint{URL: "https://example.com", StatusCode: 200, TotalMs: 38, TLSMs: 14, ChainValid: &valid}
+	httpsClosed := recipes.DiffHTTPEndpoint{URL: "https://192.168.1.50", PortClosed: true}
+	httpOK := recipes.DiffHTTPEndpoint{URL: "http://192.168.1.50", StatusCode: 200, TotalMs: 8}
+
+	picked := selectPrimaryDiffHTTPEndpoint([]recipes.DiffHTTPEndpoint{httpRedirect, httpsHealthy})
+	require.NotNil(t, picked)
+	assert.Equal(t, "https://example.com", picked.URL)
+
+	pickedHTTPOnly := selectPrimaryDiffHTTPEndpoint([]recipes.DiffHTTPEndpoint{httpOK, httpsClosed})
+	require.NotNil(t, pickedHTTPOnly)
+	assert.Equal(t, "http://192.168.1.50", pickedHTTPOnly.URL)
+}
+

@@ -32,8 +32,8 @@
   const setStatusPill = (p, txt, st) => { if (!p) return; const raw = String(txt || "Ready").trim().replace(/^\[|\]$/g, ""); p.textContent = p.id === "deadboltPill" ? raw.toUpperCase() : (CALM_STATUS[raw.toUpperCase()] || raw); p.setAttribute("data-variant", "status"); p.setAttribute("data-state", st || badgeVariant(raw)); };
   const fmtTime = (iso) => { const ms = iso ? Date.parse(iso) : NaN; return Number.isFinite(ms) ? new Date(ms).toISOString().replace("T", " ").slice(0, 16) + "Z" : (iso || "—"); };
   const fmtMsText = (ms) => { const n = Number(ms); return !Number.isFinite(n) ? "—" : n >= 1000 ? (n / 1000).toFixed(2) + " s" : (n >= 10 ? n.toFixed(1) : n.toFixed(2)) + " ms"; };
-  const syncValidity = (inp, msg) => { if (!inp) return true; const err = inp.getAttribute("data-error") ? $(inp.getAttribute("data-error")) : null; inp.setCustomValidity(msg || ""); inp.setAttribute("aria-invalid", msg ? "true" : "false"); if (err) err.textContent = msg || ""; return !msg; };
-  const wireRequired = (inp, msg) => { if (!inp) return; inp.addEventListener("input", () => { if (!inp.required || inp.value.trim()) syncValidity(inp, ""); }); inp.addEventListener("blur", () => { if (inp.required && !inp.value.trim()) syncValidity(inp, msg); }); };
+  const syncValidity = (inp, msg) => { if (!inp) return true; const errId = inp.getAttribute("data-error"), err = errId ? $(errId) : null; inp.setCustomValidity(msg || ""); inp.setAttribute("aria-invalid", msg ? "true" : "false"); if (errId) { const cur = (inp.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean); if (!cur.includes(errId)) inp.setAttribute("aria-describedby", cur.concat(errId).join(" ")); } if (err) err.textContent = msg || ""; return !msg; };
+  const wireRequired = (inp, msg) => { if (!inp) return; inp.addEventListener("input", () => { if (!inp.required || inp.value.trim()) syncValidity(inp, ""); }); inp.addEventListener("blur", (ev) => { if (ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest("#targetSuggestPopover")) return; if (inp.required && !inp.value.trim()) syncValidity(inp, msg); }); };
   const wireSegmented = (id, attr, fn) => { const g = $(id); if (g) g.addEventListener("click", (ev) => { const b = ev.target.closest("[" + attr + "]"); if (!b) return; g.querySelectorAll("[" + attr + "]").forEach((x) => { const act = x === b; x.setAttribute("aria-pressed", act ? "true" : "false"); x.classList.toggle("is-active", act); }); fn(b.getAttribute(attr)); }); };
   function readSyncedTheme() { for (let i = 0; i < OAW_THEME_KEYS.length; i += 1) { const v = storeVal(OAW_THEME_KEYS[i]); if (THEMES[v] === 1) return v; } return ""; }
   function syncThemeDom(theme) {
@@ -190,7 +190,7 @@
         targetEl.placeholder = meta.placeholder || "1.1.1.1";
         if (/^https?:\/\//i.test(targetEl.value.trim())) targetComboApi()?.decomposeTargetInput(() => { state.autoFilledTarget = ""; });
         const cur = targetEl.value.trim(); if (!cur || cur === state.autoFilledTarget) { targetEl.value = meta.defaultTarget || ""; state.autoFilledTarget = meta.defaultTarget || ""; targetComboApi()?.resetWebOverrides?.(); }
-        targetEl.required = !meta.optional && !(meta.mac && $("wakeMacInput") && $("wakeMacInput").value.trim()); if (!targetEl.required) syncValidity(targetEl, "");
+        targetEl.required = !meta.optional && !(meta.mac && $("wakeMacInput") && $("wakeMacInput").value.trim()); syncValidity(targetEl, "");
       }
     }
     [["portsWrap", "ports"], ["traceMaxHopsWrap", "trace"], ["wakeMacWrap", "mac"], ["ipCalcOptsWrap", "ipCalc"], ["lanOptsWrap", "lan"], ["httpCompareWrap", "httpCompare"], ["geoPingOptsWrap", "geo"], ["iperfOptsWrap", "iperf"], ["wanSpeedOptsWrap", "wan"]].forEach(([id, k]) => { if ($(id)) $(id).hidden = !(meta && meta[k]); });
@@ -271,7 +271,7 @@
       "port-scan": { tool: "tcp_port_scan", target: t, args: { target: t, ports: ports || "common" } },
       upnp: { tool: "mdns_ssdp_discover", target: "", args: { protocol: mode || "ssdp" } }, bonjour: { tool: "mdns_ssdp_discover", target: "", args: { protocol: mode || "mdns" } },
       "split-dns": { tool: mode === "audit" ? "split_dns_audit" : "recipe_diff_dns", target: t, args: { domain: t } },
-      "http-tls": mode === "tls_only" ? { tool: "tls_certificate_check", target: t, args: parseTlsTarget(t) } : mode === "http_only" ? { tool: "http_ping", target: t, args: { url: webUrl } } : { tool: "recipe_diff_http", target: t, args: Object.assign({ url: webUrl }, cmp.length ? { compare_urls: cmp } : {}) },
+      "http-tls": mode === "tls_only" ? { tool: "tls_certificate_check", target: t, args: parseTlsTarget(t, ep) } : mode === "http_only" ? { tool: "http_ping", target: t, args: { url: webUrl } } : cmp.length ? { tool: "recipe_diff_http", target: t, args: { url: webUrl, compare_urls: cmp } } : (mode === "https_tls" || mode === "http_diff") ? { tool: "recipe_diff_http", target: t, args: { url: webUrl } } : { tool: "recipe_diff_http", target: t, args: { url: combo ? combo.composeWebUrl(t, "https", ep).replace(/^https:\/\//i, "") : t, auto_scheme: true } },
       whois: { tool: "whois_query", target: t, args: { domain: t } }, "ip-calc": { tool: "ip_subnet_calc", target: mode === "supernet" ? "" : (t || sup.join(", ")), args: ipArgs },
       wol: mode === "wol_only" ? { tool: "wol_wake", target: mac || t, args: { mac: mac || t } } : { tool: "recipe_wake_verify", target: (!isMac.test(t) ? t : "") || mac, args: Object.assign({ mac }, t && !isMac.test(t) ? { target: t } : {}) }
     };
@@ -379,8 +379,8 @@
       const toolId = state.activeTool, targetEl = $("targetInput"), cmpEl = $("httpCompareInput"), macEl = $("wakeMacInput"), epEl = $("webEndpointInput"), combo = targetComboApi(), mode = $("cmdModeSelect") ? $("cmdModeSelect").value : "", hasSupernet = toolId === "ip-calc" && $("ipSupernetInput") && $("ipSupernetInput").value.trim() !== "";
       if (targetEl && !isDiscoverTool(toolId) && targetEl.value) { const norm = normalizeTarget(targetEl.value); if (norm !== targetEl.value) { targetEl.value = norm; if (state.autoFilledTarget && norm !== state.autoFilledTarget) state.autoFilledTarget = ""; } }
       if (cmpEl && toolId === "http-tls" && cmpEl.value.trim()) cmpEl.value = normalizeCompare(cmpEl.value).join(", ");
-      const failVal = (inp, msg) => { syncValidity(inp, msg); state.lastRun = null; state.toolOutcomes.delete(toolId); combo?.closePopover?.(); resultsApi()?.renderFailureOutcome?.(msg, toolId, targetEl?.value || inp?.value, { validation: true }); announce(msg); if (inp) { inp.dataset.quietFocus = "1"; inp.focus(); delete inp.dataset.quietFocus; } };
-      if (targetEl && targetEl.required && !hasSupernet && !targetEl.value.trim()) return failVal(targetEl, "Enter a destination host, IP, or URL.");
+      const failVal = (inp, msg) => { syncValidity(inp, msg); combo?.closePopover?.(); if (inp && inp !== targetEl) { const pop = $("cmdOptionsPopover"); if (pop && (!pop.matches || !pop.matches(":popover-open"))) { try { pop.showPopover?.(); } catch (_) { pop.classList.add("is-open"); } } if (!inp.getAttribute("data-error")) resultsApi()?.renderFailureOutcome?.(msg, toolId, targetEl?.value || inp.value, { validation: true }); } announce(msg); if (inp) { inp.dataset.quietFocus = "1"; inp.focus(); delete inp.dataset.quietFocus; } };
+      if (targetEl && targetEl.required && !hasSupernet && !targetEl.value.trim()) return failVal(targetEl, "Enter a destination host or IP.");
       if (targetEl && targetEl.required) syncValidity(targetEl, "");
       if (toolId === "wol" && macEl && macEl.value.trim() && !/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(macEl.value.trim())) return failVal(macEl, "Enter a valid MAC address (e.g. 00:00:5E:00:53:42).");
       if (macEl) syncValidity(macEl, "");
@@ -438,7 +438,7 @@
     initAppearanceControls(); wireSegmented("viewModeGroup", "data-view-mode", (m) => { state.userViewMode = true; setViewMode(m, true); });
     wireSegmented("lanSegmentGroup", "data-segment", (seg) => { state.lanSegment = seg; refreshLanView(); });
     wireSegmented("historyRangeGroup", "data-range", (r) => { state.userSelectedRange = true; state.historyRange = r; if (state.mode === "demo") applyDemoRange(r); else loadLiveWorkspace(); });
-    wireRequired($("passphraseInput"), "Enter the operator passphrase."); wireRequired($("targetInput"), "Enter a destination host, IP, or URL.");
+    wireRequired($("passphraseInput"), "Enter the operator passphrase."); wireRequired($("targetInput"), "Enter a destination host or IP.");
     on("unlockForm", "submit", handleUnlockSubmit); on("exitDemoLink", "click", exitDemoMode);
     on("lockModeBtn", "click", async () => { closeAllPopovers(); const act = $("lockModeBtn").getAttribute("data-action"); if (act === "live") exitDemoMode(); else if (act === "demo") globalScope.location.assign("?demo=1"); else if (act === "lock") { try { await apiFetch("./api/lock", { method: "POST", skipAuthRedirect: true }); } finally { enterLockedMode(""); } } });
     const jumpWatcher = (secId) => { selectTool("watcher"); globalScope.requestAnimationFrame(() => { if (resultsApi()) resultsApi().focusTargetSection($(secId)); }); };
@@ -478,15 +478,17 @@
       onSelectPinned: (d) => {
         const chk = d.default_check || "recipe_diff_ping", tid = ensureRunSurfaceVisible(chk), combo = targetComboApi(), isHttp = chk === "http_ping" || chk === "recipe_diff_http"; state.autoFilledTarget = "";
         if ($("targetInput") && tid !== "info") { $("targetInput").value = d.target || ""; if (combo && !combo.decomposeTargetInput(() => { state.autoFilledTarget = ""; })) combo.resetWebOverrides?.(); syncSchemeAndOptions(tid, $("cmdModeSelect") ? $("cmdModeSelect").value : ""); }
-        const bare = normalizeTarget(($("targetInput") && tid !== "info" ? $("targetInput").value : "") || d.target || ""), url = isHttp ? (String(d.target || "").includes("://") ? normalizeTarget(d.target) : (combo ? combo.composeWebUrl(bare, combo.getWebScheme(), combo.getWebEndpoint()) : bare)) : "";
-        executeRun({ tool: chk, target: bare, args: isHttp ? Object.assign({ url }, d.mac ? { mac: d.mac } : {}) : (d.mac ? { mac: d.mac } : undefined) }, { toolId: tid });
+        const rawTgt = String(d.target || "").trim(), bare = normalizeTarget(($("targetInput") && tid !== "info" ? $("targetInput").value : "") || rawTgt), ep = combo ? combo.getWebEndpoint() : "";
+        const url = isHttp ? (rawTgt.includes("://") ? normalizeTarget(rawTgt) : (chk === "recipe_diff_http" ? (combo ? combo.composeWebUrl(bare, "https", ep).replace(/^https:\/\//i, "") : bare) : (combo ? combo.composeWebUrl(bare, combo.getWebScheme(), ep) : bare))) : "";
+        const extraArgs = isHttp ? Object.assign({ url }, chk === "recipe_diff_http" && !rawTgt.includes("://") ? { auto_scheme: true } : {}, d.mac ? { mac: d.mac } : {}) : (d.mac ? { mac: d.mac } : undefined);
+        executeRun({ tool: chk, target: bare, args: extraArgs }, { toolId: tid });
       },
       onSelectWakeMac: (d) => { if ($("wakeMacInput")) $("wakeMacInput").value = d.mac || ""; if ($("targetInput") && !$("targetInput").value.trim()) $("targetInput").value = d.target || ""; announce("Selected MAC for " + d.name + "."); },
       onShowOutcome: (out, dest, runSeq) => { if (runSeq != null && runSeq !== state.liveJobSeq) return; if (resultsApi()) resultsApi().renderOutcome(out, true); },
       onRunError: (msg, runSeq) => failActiveRun(msg, runSeq), onDestinationsChanged: () => { state.destinationsLoaded = true; renderSummary(state.lastSummary); }
     });
     targetComboApi()?.init({
-      getToolId: () => state.activeTool, getDestinations: () => (destsApi() ? destsApi().getDestinations() : []), isAutoFilled: () => Boolean(state.autoFilledTarget && $("targetInput") && $("targetInput").value.trim() === state.autoFilledTarget),
+      getToolId: () => state.activeTool, getCheckLabel, getDestinations: () => (destsApi() ? destsApi().getDestinations() : []), isAutoFilled: () => Boolean(state.autoFilledTarget && $("targetInput") && $("targetInput").value.trim() === state.autoFilledTarget),
       onClearAutoFilled: () => { state.autoFilledTarget = ""; }, onSelect: () => { state.autoFilledTarget = ""; syncValidity($("targetInput"), ""); syncSchemeAndOptions(state.activeTool, $("cmdModeSelect") ? $("cmdModeSelect").value : ""); },
       onDecompose: () => { state.autoFilledTarget = ""; syncValidity($("targetInput"), ""); syncSchemeAndOptions(state.activeTool, $("cmdModeSelect") ? $("cmdModeSelect").value : ""); }
     });

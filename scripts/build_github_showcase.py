@@ -198,8 +198,8 @@ def _rewrite_demo_index_for_static(html_text: str, topbar_html: str) -> str:
         (
             f'<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">\n'
             f'  {css_anchor}\n'
-            f'  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.3.0" />\n'
-            f'  <link rel="stylesheet" href="../assets/oaw_search.css?v=2.3.0" />'
+            f'  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.4.0" />\n'
+            f'  <link rel="stylesheet" href="../assets/oaw_search.css?v=2.4.0" />'
         ),
         1,
     )
@@ -217,8 +217,8 @@ def _rewrite_demo_index_for_static(html_text: str, topbar_html: str) -> str:
         studio_anchor,
         (
             f'{studio_anchor}\n'
-            f'  <script defer src="../assets/site.js?v=2.3.0"></script>\n'
-            f'  <script defer src="../assets/oaw_search.js?v=2.3.0"></script>'
+            f'  <script defer src="../assets/site.js?v=2.4.0"></script>\n'
+            f'  <script defer src="../assets/oaw_search.js?v=2.4.0"></script>'
         ),
         1,
     )

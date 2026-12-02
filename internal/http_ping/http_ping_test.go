@@ -402,3 +402,56 @@ func TestExecute_AssertionsTLSMinDays(t *testing.T) {
 	assert.NotNil(t, noAssertRes.TLSExpiryDays)
 	assert.Nil(t, noAssertRes.Assertions)
 }
+
+func TestExecute_NoFollowRedirectsCapturesFirstHop(t *testing.T) {
+	t.Parallel()
+
+	target := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("final-https"))
+	}))
+	defer target.Close()
+
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		dest := target.URL
+		if r.URL.Path == "/rel" {
+			dest = "/next"
+		}
+		http.Redirect(w, r, dest, http.StatusMovedPermanently)
+	}))
+	defer redirector.Close()
+
+	certPool := x509.NewCertPool()
+	certPool.AddCert(target.Certificate())
+	guard, err := security.NewTargetGuard(nil, nil)
+	require.NoError(t, err)
+	cfg := &http_ping.Config{
+		Timeout: 5 * time.Second, Count: 1, Guard: guard,
+		TLSConfig: &tls.Config{RootCAs: certPool, MinVersion: tls.VersionTLS12},
+	}
+
+	noFollowRes, err := http_ping.Execute(context.Background(), http_ping.HTTPPingParams{
+		URL: redirector.URL, NoFollowRedirects: true,
+	}, cfg)
+	require.NoError(t, err)
+	require.Len(t, noFollowRes.Results, 1)
+	assert.Equal(t, 1, noFollowRes.SuccessCount)
+	assert.Equal(t, http.StatusMovedPermanently, noFollowRes.Results[0].StatusCode)
+	assert.Equal(t, target.URL, noFollowRes.Results[0].RedirectURL)
+
+	relRes, err := http_ping.Execute(context.Background(), http_ping.HTTPPingParams{
+		URL: redirector.URL + "/rel", NoFollowRedirects: true,
+	}, cfg)
+	require.NoError(t, err)
+	require.Len(t, relRes.Results, 1)
+	assert.Equal(t, redirector.URL+"/next", relRes.Results[0].RedirectURL)
+
+	followRes, err := http_ping.Execute(context.Background(), http_ping.HTTPPingParams{
+		URL: redirector.URL, NoFollowRedirects: false,
+	}, cfg)
+	require.NoError(t, err)
+	require.Len(t, followRes.Results, 1)
+	assert.Equal(t, http.StatusOK, followRes.Results[0].StatusCode)
+	assert.Empty(t, followRes.Results[0].RedirectURL)
+}
+

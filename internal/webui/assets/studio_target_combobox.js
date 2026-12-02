@@ -1,17 +1,11 @@
 (function (globalScope) {
   "use strict";
 
-  const KEY_RECENTS = "netutils_recent_targets_v1";
-  const KEY_DISMISSED = "netutils_dismissed_recents_v1";
-  const KEY_CLEARED = "netutils_recents_cleared_v1";
-  const MAX_RECENTS = 15, MAX_STORED = 30;
-  const CIDR_TOOLS = new Set(["local-network", "subnet-scan", "ip-calc"]);
-
-  let webScheme = "https", appMode = "live", currentToolId = "";
-  let serverRecents = [], demoRecents = [], demoDismissed = new Set(), demoClearedBefore = 0;
+  const KEY_RECENTS = "netutils_recent_targets_v1", KEY_DISMISSED = "netutils_dismissed_recents_v1", KEY_CLEARED = "netutils_recents_cleared_v1";
+  const MAX_RECENTS = 15, MAX_STORED = 30, CIDR_TOOLS = new Set(["local-network", "subnet-scan", "ip-calc"]);
+  let webScheme = "https", appMode = "live", currentToolId = "", serverRecents = [], demoRecents = [], demoDismissed = new Set(), demoClearedBefore = 0;
   let isOpen = false, isFiltering = false, activeIdx = -1, renderedItems = [], optionEls = [], domBound = false;
-  const config = { isAutoFilled: null, onClearAutoFilled: null, getToolId: null, getDestinations: null, onSelect: null, onSchemeChange: null, onDecompose: null };
-
+  const config = { isAutoFilled: null, onClearAutoFilled: null, getToolId: null, getCheckLabel: null, getDestinations: null, onSelect: null, onSchemeChange: null, onDecompose: null };
   const el = (id) => (typeof document !== "undefined" ? document.getElementById(id) : null);
   const storeGet = (k) => { try { return typeof localStorage !== "undefined" ? localStorage.getItem(k) : null; } catch (_) { return null; } };
   const storeSet = (k, v) => { try { if (typeof localStorage !== "undefined") localStorage.setItem(k, v); } catch (_) {} };
@@ -104,9 +98,11 @@
   function syncSchemeControls(toolId, mode) {
     if (toolId) currentToolId = toolId;
     const capable = isHttpCapable(toolId, mode);
+    const showScheme = (toolId === "ping" || toolId === "geo-ping") && mode === "http";
     const group = el("cmdSchemeGroup"), epField = el("webEndpointField"), cmpWrap = el("httpCompareWrap"), cmpField = el("httpCompareUrlField");
-    if (group) group.hidden = !capable;
-    setWebScheme(webScheme);
+    if (group) group.hidden = !showScheme;
+    if (toolId === "http-tls") setWebScheme(mode === "http_only" || mode === "http" ? "http" : "https");
+    else setWebScheme(webScheme);
     if (epField) epField.hidden = !capable;
     if (cmpWrap) cmpWrap.hidden = !capable;
     const showCompare = toolId === "http-tls" && capable && mode !== "http_only" && mode !== "http";
@@ -302,7 +298,8 @@
     const hostSpan = document.createElement("span"); hostSpan.className = "target-suggest-host"; hostSpan.textContent = item.host;
     left.appendChild(hostSpan); opt.appendChild(left);
     if (item.tool) {
-      const meta = document.createElement("span"); meta.className = "target-suggest-meta"; meta.textContent = item.tool;
+      const lbl = (typeof config.getCheckLabel === "function" ? config.getCheckLabel(item.tool) : "") || item.tool;
+      const meta = document.createElement("span"); meta.className = "target-suggest-meta"; meta.textContent = lbl;
       opt.appendChild(meta);
     }
     row.appendChild(opt);
@@ -351,10 +348,10 @@
     const inp = el("targetInput"), pop = el("targetSuggestPopover");
     if (!inp || !pop) return;
     const r = inp.getBoundingClientRect(), pad = 8, gap = 4;
-    const vw = globalScope.innerWidth || document.documentElement.clientWidth || 1024;
-    const vh = globalScope.innerHeight || document.documentElement.clientHeight || 768;
-    const width = Math.min(Math.max(r.width, Math.min(420, vw - pad * 2)), vw - pad * 2);
-    const left = Math.max(pad, Math.min(r.left, vw - pad - width));
+    if (r.width <= 0) return;
+    const vw = globalScope.innerWidth || document.documentElement.clientWidth || 1024, vh = globalScope.innerHeight || document.documentElement.clientHeight || 768;
+    const left = Math.max(pad, Math.min(r.left, vw - pad - Math.min(r.width, vw - pad * 2)));
+    const maxFromLeft = Math.max(180, vw - pad - left), width = Math.min(Math.max(r.width, Math.min(360, maxFromLeft)), maxFromLeft);
     const spaceBelow = vh - r.bottom - gap - pad, spaceAbove = r.top - gap - pad;
     if (spaceBelow < 160 && spaceAbove > spaceBelow) {
       pop.style.top = "auto"; pop.style.bottom = `${Math.round(Math.max(pad, vh - r.top + gap))}px`;
@@ -373,10 +370,10 @@
     isFiltering = Boolean(filtering);
     if (!renderSuggestions()) { closePopover(); return; }
     if (!pop.getAttribute("popover")) pop.setAttribute("popover", "manual");
-    pop.hidden = false;
-    positionPopover(); pop.classList.add("is-open");
+    pop.hidden = false; positionPopover(); pop.classList.add("is-open");
     if (hasPopoverApi()) { try { if (!pop.matches(":popover-open")) pop.showPopover(); } catch (_) {} }
     positionPopover(); isOpen = true; inp.setAttribute("aria-expanded", "true");
+    if (typeof globalScope.requestAnimationFrame === "function") globalScope.requestAnimationFrame(() => { if (isOpen) positionPopover(); });
   }
 
   function closePopover() {
@@ -398,18 +395,15 @@
     if (idx >= 0 && optionEls[idx]) { inp.setAttribute("aria-activedescendant", optionEls[idx].id); optionEls[idx].scrollIntoView({ block: "nearest" }); }
     else inp.removeAttribute("aria-activedescendant");
   }
-
   function selectSuggestion(item) {
     const inp = el("targetInput");
     if (!inp || !item) return;
-    inp.value = item.host;
-    setWebScheme(item.scheme || "https");
+    inp.value = item.host; setWebScheme(item.scheme || "https");
     setWebEndpoint((item.port ? `:${item.port}` : "") + (item.path && item.path !== "/" ? item.path : ""));
     clearAutoFilled(); closePopover();
     if (typeof config.onSelect === "function") config.onSelect(item);
     else inp.dispatchEvent(new Event("input", { bubbles: true }));
   }
-
   function dismissRecentHost(host) {
     const key = String(host || "").toLowerCase();
     if (!key) return;
@@ -417,11 +411,7 @@
     saveRecents(loadRecents().filter((e) => e && String(e.host || "").toLowerCase() !== key));
     if (!renderSuggestions()) closePopover(); else positionPopover();
   }
-
-  const shouldFilterCurrent = () => {
-    const inp = el("targetInput"), auto = typeof config.isAutoFilled === "function" && config.isAutoFilled();
-    return Boolean(inp && inp.value.trim() && !auto);
-  };
+  const shouldFilterCurrent = () => { const inp = el("targetInput"); return Boolean(inp && inp.value.trim() && !(typeof config.isAutoFilled === "function" && config.isAutoFilled())); };
 
   function handleInputKeydown(e) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -457,6 +447,9 @@
     pop.addEventListener("keydown", (e) => {
       if (isOpen && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePopover(); inp.dataset.quietFocus = "1"; inp.focus(); delete inp.dataset.quietFocus; }
     });
+    pop.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".target-suggest-opt, .target-suggest-dismiss, #clearRecentsBtn")) e.preventDefault();
+    });
     pop.addEventListener("click", (e) => {
       const dismissBtn = e.target.closest(".target-suggest-dismiss");
       if (dismissBtn) { e.preventDefault(); dismissRecentHost(dismissBtn.getAttribute("data-dismiss-host")); inp.focus(); return; }
@@ -475,10 +468,14 @@
       });
     }
     const onOutside = (e) => { if (isOpen && e.target !== inp && !pop.contains(e.target) && !inp.contains(e.target)) closePopover(); };
-    document.addEventListener("pointerdown", onOutside);
-    document.addEventListener("focusin", onOutside);
+    document.addEventListener("pointerdown", onOutside); document.addEventListener("focusin", onOutside);
     globalScope.addEventListener("resize", () => { if (isOpen) positionPopover(); });
     globalScope.addEventListener("scroll", () => { if (isOpen) positionPopover(); }, true);
+    if (typeof globalScope.ResizeObserver === "function") {
+      const ro = new globalScope.ResizeObserver(() => { if (isOpen) positionPopover(); });
+      ro.observe(inp);
+      if (inp.parentElement) ro.observe(inp.parentElement);
+    }
   }
 
   function init(opts) { if (opts && typeof opts === "object") Object.assign(config, opts); bindDom(); }
