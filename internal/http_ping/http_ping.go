@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptrace"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -165,10 +166,13 @@ func parseAndValidateURL(rawURL string) (*url.URL, error) {
 		return nil, errors.New("parameter \"url\" is required")
 	}
 
-	parsedURL, err := url.Parse(trimmed)
-	if (err != nil && !strings.Contains(trimmed, "://")) || (err == nil && parsedURL.Scheme == "") {
-		parsedURL, err = url.Parse("https://" + trimmed)
+	if !strings.Contains(trimmed, "://") {
+		if addr, err := netip.ParseAddr(trimmed); err == nil && addr.Is6() {
+			trimmed = "[" + trimmed + "]"
+		}
+		trimmed = "https://" + trimmed
 	}
+	parsedURL, err := url.Parse(trimmed)
 	if err != nil {
 		return nil, fmt.Errorf("invalid URL: %w", err)
 	}
@@ -224,14 +228,8 @@ func resolveConfig(cfg *Config, paramCount *int) (time.Duration, int, *security.
 
 // performHTTPPing executes the actual HTTP ping operation.
 func performHTTPPing(
-	ctx context.Context,
-	method string,
-	parsedURL *url.URL,
-	count int,
-	timeout time.Duration,
-	guard *security.TargetGuard,
-	tlsConfig *tls.Config,
-	assertions *HTTPAssertions,
+	ctx context.Context, method string, parsedURL *url.URL, count int, timeout time.Duration,
+	guard *security.TargetGuard, tlsConfig *tls.Config, assertions *HTTPAssertions,
 ) *HTTPPingResponse {
 	cleanTarget := cleanURLString(parsedURL)
 

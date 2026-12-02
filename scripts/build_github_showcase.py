@@ -46,7 +46,7 @@ _DEMO_WEBUI_ASSETS = (
     "tokens.css", "studio.css", "studio_rail.css", "studio_overlays.css", "studio_wave2.css",
     "theme_boot.js", "charts.js", "charts_wave2.js", "studio_visuals.js", "studio_rail.js", "studio_inspector.js",
     "studio_home_views.js", "studio_destinations.js", "studio_tool_views.js", "studio_discover_views.js",
-    "studio_wave2_views.js", "studio_watcher.js", "studio_results.js", "studio_progress.js", "studio.js",
+    "studio_wave2_views.js", "studio_watcher.js", "studio_results.js", "studio_progress.js", "studio_target_combobox.js", "studio.js",
 )
 _DEMO_VENDOR_ASSETS = ("echarts.min.js", "quiet-evidence-bundle.js", "quiet-evidence-bundle.css")
 _REQUIRED_DEMO_FILES = tuple(f"demo/{name}" for name in _DEMO_WEBUI_ASSETS) + tuple(

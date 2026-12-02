@@ -28,6 +28,7 @@
   <script defer src="./charts_wave2.js"></script>
   <script defer src="./studio_wave2_views.js"></script>
   <script defer src="./studio_watcher.js"></script>
+  <script defer src="./studio_target_combobox.js"></script>
   <script defer src="./studio.js"></script>
 </head>
 <body>
@@ -163,7 +164,8 @@
             <select id="checkSelect" name="tool" aria-label="Selected check tool" hidden></select>
             <div class="command-bar-row">
               <select id="cmdModeSelect" class="va-select command-mode-select" aria-label="Protocol or preset"></select>
-              <input id="targetInput" name="target" class="va-input command-target-input" type="text" placeholder="1.1.1.1" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" enterkeyhint="go" required aria-label="Destination Host, IP, or URL" aria-describedby="targetHint targetError" aria-invalid="false" data-error="targetError">
+              <div id="cmdSchemeGroup" class="va-toolbar-joined va-tb-group va-segmented cmd-scheme-group" role="group" aria-label="Web protocol" hidden><button type="button" class="va-tb-btn va-seg-btn is-active" data-scheme="https" aria-pressed="true">HTTPS</button><button type="button" class="va-tb-btn va-seg-btn" data-scheme="http" aria-pressed="false">HTTP</button></div>
+              <input id="targetInput" name="target" class="va-input command-target-input" type="text" placeholder="1.1.1.1" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" enterkeyhint="go" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="targetSuggestList" aria-label="Destination Host, IP, or URL" aria-describedby="targetHint targetError" aria-invalid="false" data-error="targetError">
               <input id="discoverFilterInput" class="va-input command-target-input discover-filter-input" type="search" placeholder="Filter name, IP, or port…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Filter discovered services" hidden>
               <div class="command-bar-actions">
                 <button id="saveCurrentDestBtn" class="va-btn va-btn-secondary cmd-save-btn" type="button" aria-label="Save destination" title="Save destination"><svg class="cmd-star-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span class="visually-hidden">Save Destination</span></button>
@@ -171,6 +173,7 @@
                 <button id="runCheckBtn" class="va-btn va-btn-primary" type="submit" aria-busy="false"><span id="runCheckLabel">Run Check</span><span id="cmdRunTimer" class="tabular-nums" hidden>0.0s</span></button>
               </div>
             </div>
+            <div id="targetSuggestPopover" class="va-popover target-suggest-popover" popover="manual"><div id="targetSuggestList" class="target-suggest-list" role="listbox" aria-label="Saved and recent targets"></div><div id="targetSuggestFooter" class="target-suggest-footer" hidden><button id="clearRecentsBtn" class="va-btn va-btn-ghost va-btn-xs" type="button">Clear Recents</button></div></div>
             <span id="targetError" class="va-field-error" role="alert" aria-live="polite"></span>
             <span id="targetHint" class="va-field-hint" hidden></span>
 
@@ -208,9 +211,7 @@
                     <button id="diffSnapshotBtn" class="va-btn va-btn-secondary va-btn-sm" type="button">Compare</button>
                   </div>
                 </div>
-                <div id="httpCompareWrap" class="context-param-group" hidden>
-                  <div class="va-field command-inline-field"><label for="httpCompareInput" class="va-label">Compare Endpoint URL</label><input id="httpCompareInput" name="compare_url" class="va-input" type="text" placeholder="https://example.org" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url"></div>
-                </div>
+                <div id="httpCompareWrap" class="context-param-group" hidden><div id="webEndpointField" class="va-field command-inline-field"><label for="webEndpointInput" class="va-label">Path / Port</label><input id="webEndpointInput" name="web_endpoint" class="va-input" type="text" placeholder=":8080/healthz or /" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div><div id="httpCompareUrlField" class="va-field command-inline-field"><label for="httpCompareInput" class="va-label">Compare Endpoint URL</label><input id="httpCompareInput" name="compare_url" class="va-input" type="text" placeholder="https://example.org" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url"></div></div>
                 <div id="geoPingOptsWrap" class="context-param-group" hidden><div class="va-field command-inline-field"><label for="geoRegionSelect" class="va-label">Region</label><select id="geoRegionSelect" name="geo_region" class="va-select va-select-compact"><option value="world">All Regions</option><option value="North America">North America</option><option value="Europe">Europe</option><option value="Asia-Pacific">Asia-Pacific</option><option value="South America">South America</option><option value="Oceania">Oceania</option><option value="custom">Custom Filter</option></select></div><div class="va-field command-inline-field"><label for="geoLocationInput" class="va-label">Location Filter</label><input id="geoLocationInput" name="geo_location" class="va-input" type="text" placeholder="US, DE, AS13335" autocomplete="off" autocapitalize="none" spellcheck="false"></div><div class="va-field command-inline-num"><label for="geoLimitInput" class="va-label">Probes</label><input id="geoLimitInput" name="geo_limit" class="va-input" type="number" min="1" max="16" value="6"></div></div>
                 <div id="iperfOptsWrap" class="context-param-group" hidden><div class="va-field command-inline-num"><label for="iperfPortInput" class="va-label">Port</label><input id="iperfPortInput" name="iperf_port" class="va-input" type="number" min="1" max="65535" value="5201"></div><div class="va-field command-inline-num"><label for="iperfDurationInput" class="va-label">Duration (s)</label><input id="iperfDurationInput" name="iperf_duration" class="va-input" type="number" min="1" max="15" value="5"></div><div class="va-field command-inline-num"><label for="iperfParallelInput" class="va-label">Streams</label><input id="iperfParallelInput" name="iperf_parallel" class="va-input" type="number" min="1" max="8" value="1"></div><div class="va-field command-inline-num"><label for="iperfBandwidthInput" class="va-label">UDP Mbps</label><input id="iperfBandwidthInput" name="iperf_bandwidth" class="va-input" type="number" min="1" max="1000" value="10"></div></div>
                 <div id="wanSpeedOptsWrap" class="context-param-group" hidden><div class="va-field command-inline-num"><label for="wanDurationInput" class="va-label">Duration (s)</label><input id="wanDurationInput" name="wan_duration" class="va-input" type="number" min="2" max="12" value="4"></div><div class="va-field command-inline-num"><label for="wanParallelInput" class="va-label">Streams</label><input id="wanParallelInput" name="wan_parallel" class="va-input" type="number" min="1" max="6" value="3"></div><div class="va-field command-inline-field"><label for="wanProbeUrlInput" class="va-label">RTT Probe URL</label><input id="wanProbeUrlInput" name="wan_probe_url" class="va-input" type="text" placeholder="Default (speed.cloudflare.com)" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url"></div></div>
@@ -341,6 +342,7 @@
               </div>
             </div>
           </div>
+          <div id="runFailureState" class="va-empty-state run-failure-state" data-kind="error" role="status" hidden><p id="runFailureTitle" class="empty-state-title">Check failed</p><p id="runFailureMessage" class="va-field-hint"></p></div>
           <div id="workspaceSplitBody" class="va-workbench-panes workspace-split-body" data-view="split">
             <div id="ledgerPane" class="workspace-ledger-pane">
               <div id="runToolLedgerHost" class="tool-ledger-host" hidden></div>

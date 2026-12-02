@@ -12,15 +12,21 @@ import (
 	"github.com/FrankXLT/mcp-adv-netutils/internal/ascii"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/geoping"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/iperf3"
+	"github.com/FrankXLT/mcp-adv-netutils/internal/security"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/speedtest"
 )
 
 func (d *Dispatcher) runWave2Tool(ctx context.Context, tool string, r *argReader, started time.Time) (*toolExec, error) {
 	switch tool {
 	case "geo_ping":
+		geoType := r.str("type")
+		rawTarget := r.str("target")
+		if !strings.EqualFold(strings.TrimSpace(geoType), "http") {
+			rawTarget = security.ExtractHostOrIP(rawTarget)
+		}
 		p := geoping.Params{
-			Target:     r.str("target"),
-			Type:       r.str("type"),
+			Target:     rawTarget,
+			Type:       geoType,
 			Region:     r.str("region"),
 			Locations:  r.strs("locations"),
 			Limit:      r.i("limit"),
@@ -36,7 +42,7 @@ func (d *Dispatcher) runWave2Tool(ctx context.Context, tool string, r *argReader
 		return wrapExec(tool, err, func() *toolExec { return buildGeoPingExec(res, msSince(started)) })
 	case "iperf3_probe":
 		p := iperf3.Params{
-			Target:          r.str("target"),
+			Target:          security.ExtractHostOrIP(r.str("target")),
 			Port:            r.i("port"),
 			Protocol:        r.str("protocol"),
 			DurationSeconds: r.i("duration_seconds"),

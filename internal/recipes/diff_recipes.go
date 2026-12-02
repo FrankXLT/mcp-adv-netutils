@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -341,10 +342,14 @@ func probeDiffHTTPEndpoint(ctx context.Context, rawURL, method string, count int
 			ep.Detail = httpRes.Assertions.Summary
 		}
 	}
-	parsed, err := url.Parse(rawURL)
-	if err == nil && parsed.Scheme == "" && !strings.Contains(rawURL, "://") {
-		parsed, err = url.Parse("https://" + rawURL)
+	trimmedURL := strings.TrimSpace(rawURL)
+	if trimmedURL != "" && !strings.Contains(trimmedURL, "://") {
+		if addr, err := netip.ParseAddr(trimmedURL); err == nil && addr.Is6() {
+			trimmedURL = "[" + trimmedURL + "]"
+		}
+		trimmedURL = "https://" + trimmedURL
 	}
+	parsed, err := url.Parse(trimmedURL)
 	if err != nil || !strings.EqualFold(parsed.Scheme, "https") || parsed.Hostname() == "" {
 		return ep
 	}

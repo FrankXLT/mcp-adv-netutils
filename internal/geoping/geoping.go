@@ -218,6 +218,9 @@ func prepareMeasurement(ctx context.Context, guard *security.TargetGuard, p *Par
 	opts := map[string]any{}
 	if mType == "http" {
 		if rawTarget != "" && !strings.Contains(rawTarget, "://") {
+			if addr, err := netip.ParseAddr(rawTarget); err == nil && addr.Is6() {
+				rawTarget = "[" + rawTarget + "]"
+			}
 			rawTarget = "https://" + rawTarget
 		}
 		u, uErr := url.Parse(rawTarget)

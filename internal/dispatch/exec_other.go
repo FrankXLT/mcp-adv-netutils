@@ -32,14 +32,14 @@ func (d *Dispatcher) runProbeTool(ctx context.Context, tool string, r *argReader
 			return out
 		})
 	case "mtu_path_probe":
-		p := probe.MTUProbeParams{Target: r.str("target"), MinMTU: r.i("min_mtu"), MaxMTU: r.i("max_mtu"), Protocol: r.str("protocol")}
+		p := probe.MTUProbeParams{Target: security.ExtractHostOrIP(r.str("target")), MinMTU: r.i("min_mtu"), MaxMTU: r.i("max_mtu"), Protocol: r.str("protocol")}
 		if r.err != nil {
 			return nil, r.err
 		}
 		res, err := probe.ExecuteMTUProbe(ctx, p, d.guard)
 		return wrapExec(tool, err, func() *toolExec { return buildMTUProbeExec(res, msSince(started)) })
 	case "mtr_path_quality":
-		p := probe.MTRParams{Target: r.str("target"), Protocol: strings.ToLower(r.str("protocol")), MaxHops: r.i("max_hops"), Cycles: r.i("cycles"), TimeoutMS: r.i("timeout_ms")}
+		p := probe.MTRParams{Target: security.ExtractHostOrIP(r.str("target")), Protocol: strings.ToLower(r.str("protocol")), MaxHops: r.i("max_hops"), Cycles: r.i("cycles"), TimeoutMS: r.i("timeout_ms")}
 		if r.err != nil {
 			return nil, r.err
 		}
@@ -53,7 +53,7 @@ func (d *Dispatcher) runProbeTool(ctx context.Context, tool string, r *argReader
 		res, err := probe.ExecuteMDNSSSDPDiscover(ctx, p, d.guard)
 		return wrapExec(tool, err, func() *toolExec { return buildDiscoverExec(res, msSince(started)) })
 	case "split_dns_audit":
-		p := probe.SplitDNSParams{Domain: r.str("domain", "target"), RecordTypes: r.strs("record_types")}
+		p := probe.SplitDNSParams{Domain: security.ExtractHostOrIP(r.str("domain", "target")), RecordTypes: r.strs("record_types")}
 		if r.err != nil {
 			return nil, r.err
 		}
@@ -76,13 +76,13 @@ func (d *Dispatcher) runRecipeTool(ctx context.Context, tool string, r *argReade
 	var err error
 	switch tool {
 	case "recipe_diff_ping":
-		target = r.str("target")
+		target = security.ExtractHostOrIP(r.str("target"))
 		p := recipes.DiffPingParams{Target: target, Gateway: r.str("gateway"), WireGuardPeer: r.str("wireguard_peer"), Canary: r.str("reference_host", "canary"), Count: r.i("count")}
 		if r.err == nil {
 			res, err = recipes.ExecuteDiffPing(ctx, deps, p)
 		}
 	case "recipe_diff_dns":
-		target = r.str("domain", "target")
+		target = security.ExtractHostOrIP(r.str("domain", "target"))
 		p := recipes.DiffDNSParams{Domain: target, RecordTypes: r.strs("record_types")}
 		if r.err == nil {
 			res, err = recipes.ExecuteDiffDNS(ctx, deps, p)
@@ -97,7 +97,7 @@ func (d *Dispatcher) runRecipeTool(ctx context.Context, tool string, r *argReade
 		target = r.str("baseline", "target")
 		res, err = recipes.ExecuteDiffSnapshot(ctx, deps, recipes.DiffSnapshotParams{Baseline: target, CIDR: r.str("cidr"), SaveAs: r.str("save_as")})
 	case "recipe_host_card":
-		target = r.str("target")
+		target = security.ExtractHostOrIP(r.str("target"))
 		chkSNMP := r.b("check_snmp")
 		var snmpPtr *probe.SNMPParams
 		if m := r.obj("snmp_params"); len(m) > 0 {
@@ -117,7 +117,7 @@ func (d *Dispatcher) runRecipeTool(ctx context.Context, tool string, r *argReade
 			res, err = recipes.ExecuteLANRadar(ctx, deps, p)
 		}
 	case "recipe_path_autopsy":
-		target = r.str("target")
+		target = security.ExtractHostOrIP(r.str("target"))
 		p := recipes.PathAutopsyParams{Target: target, MaxHops: r.i("max_hops"), Cycles: r.i("cycles")}
 		if r.err == nil {
 			res, err = recipes.ExecutePathAutopsy(ctx, deps, p)
@@ -126,10 +126,12 @@ func (d *Dispatcher) runRecipeTool(ctx context.Context, tool string, r *argReade
 		macVal, hostVal := r.str("mac"), r.str("target")
 		if macVal == "" {
 			if parts := strings.Fields(hostVal); len(parts) == 2 {
-				macVal, hostVal = parts[0], parts[1]
+				macVal, hostVal = parts[0], security.ExtractHostOrIP(parts[1])
 			} else {
 				macVal = hostVal
 			}
+		} else if hostVal != macVal {
+			hostVal = security.ExtractHostOrIP(hostVal)
 		}
 		target = firstNonEmpty(hostVal, macVal)
 		p := recipes.WakeVerifyParams{MAC: macVal, Target: hostVal, BroadcastIP: r.str("broadcast_ip"), Port: r.i("port"), WaitSeconds: r.i("wait_seconds"), Ports: r.str("ports")}

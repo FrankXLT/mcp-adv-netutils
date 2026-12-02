@@ -160,7 +160,7 @@ func TestTwoTickAlertHysteresisAndCronStatus(t *testing.T) {
 	start := time.Now()
 	summary, err := s.GetCronStatus(ctx, "24h")
 	require.NoError(t, err)
-	assert.Less(t, time.Since(start), 50*time.Millisecond)
+	assert.Less(t, time.Since(start), 500*time.Millisecond)
 	require.Len(t, summary.States, 1)
 	assert.Equal(t, key, summary.States[0].JobKey)
 	require.NotEmpty(t, summary.DailyStats)

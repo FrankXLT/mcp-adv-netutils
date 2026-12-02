@@ -24,7 +24,10 @@ type pinnedScanResult struct {
 	Error       string                 `json:"error,omitempty"`
 }
 
-const maxPinnedScanConcurrency = 4
+const (
+	maxPinnedScanConcurrency  = 4
+	defaultRecentTargetsLimit = 15
+)
 
 func (h *studioHandler) handleDestinations(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodGet, http.MethodPost) || !h.requireUnlocked(w, r) {
@@ -39,7 +42,21 @@ func (h *studioHandler) handleDestinations(w http.ResponseWriter, r *http.Reques
 			writeMappedError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"destinations": nonNilDestinations(res.Items)})
+		recent := []store.RecentTarget{}
+		if h.store != nil {
+			items, err := h.store.ListRecentTargets(r.Context(), defaultRecentTargetsLimit)
+			if err != nil {
+				writeMappedError(w, err)
+				return
+			}
+			if items != nil {
+				recent = items
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"destinations":   nonNilDestinations(res.Items),
+			"recent_targets": recent,
+		})
 		return
 	}
 	h.saveDestinationFromRequest(w, r, "")

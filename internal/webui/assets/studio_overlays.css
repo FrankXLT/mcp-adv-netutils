@@ -15,38 +15,24 @@
   }
 
   .appearance-popover {
-    inline-size: min(15.5rem, calc(100dvw - 1rem));
-    max-inline-size: calc(100dvw - 1rem);
-    max-block-size: min(26rem, calc(100dvh - 4rem));
-    overflow-y: auto; overscroll-behavior: contain;
-    padding: 0.6rem;
+    inline-size: min(15.5rem, calc(100dvw - 1rem)); max-inline-size: calc(100dvw - 1rem); max-block-size: min(26rem, calc(100dvh - 4rem));
+    overflow-y: auto; overscroll-behavior: contain; padding: 0.6rem;
     border: 1px solid var(--border-strong); border-radius: var(--radius-card);
-    background: var(--bg-surface); color: var(--text-primary);
-    box-shadow: var(--shadow-elevated); z-index: 80;
+    background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-elevated); z-index: 80;
   }
-  @supports not selector(:popover-open) {
-    .appearance-popover[popover]:not(.\:popover-open):not(.is-open) { display: none; }
-  }
-  .appearance-popover:is(:popover-open, .\:popover-open, .is-open) {
-    display: flex; flex-direction: column; gap: 0.55rem;
-  }
+  @supports not selector(:popover-open) { .appearance-popover[popover]:not(.\:popover-open):not(.is-open) { display: none; } }
+  .appearance-popover:is(:popover-open, .\:popover-open, .is-open) { display: flex; flex-direction: column; gap: 0.55rem; }
   @supports (position-area: block-end) {
     .appearance-trigger { anchor-name: --appearance-trigger; }
     .appearance-popover {
-      position-anchor: --appearance-trigger;
-      inset: auto; margin: 0; margin-block-start: 0.35rem;
-      position-area: block-end span-inline-start;
-      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+      position-anchor: --appearance-trigger; inset: auto; margin: 0; margin-block-start: 0.35rem;
+      position-area: block-end span-inline-start; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
     }
   }
-  @supports not (position-area: block-end) {
-    .appearance-popover { position: fixed; inset: auto; margin: 0; }
-  }
+  @supports not (position-area: block-end) { .appearance-popover { position: fixed; inset: auto; margin: 0; } }
   @media (prefers-reduced-motion: no-preference) {
     .appearance-popover { transition: opacity 140ms ease-out, transform 140ms ease-out; }
-    @starting-style {
-      .appearance-popover:is(:popover-open, .\:popover-open, .is-open) { opacity: 0; transform: translateY(-4px); }
-    }
+    @starting-style { .appearance-popover:is(:popover-open, .\:popover-open, .is-open) { opacity: 0; transform: translateY(-4px); } }
   }
 
   .appearance-section { display: flex; flex-direction: column; gap: 0.35rem; min-inline-size: 0; }
@@ -134,12 +120,8 @@
   @supports not (position-area: block-end) {
     .demo-mode-popover,
     .demo-mode-popover[popover]:is(:popover-open, .\:popover-open, .is-open) {
-      position: fixed;
-      inset-block-start: calc(var(--sticky-top, 48px) + 0.35rem);
-      inset-inline-start: 0.75rem;
-      inset-block-end: auto;
-      inset-inline-end: auto;
-      margin: 0;
+      position: fixed; inset-block-start: calc(var(--sticky-top, 48px) + 0.35rem); inset-inline-start: 0.75rem;
+      inset-block-end: auto; inset-inline-end: auto; margin: 0;
     }
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -181,29 +163,16 @@
   progress.va-spinner:indeterminate::slider-fill { display: none; background: none; }
 
   progress.va-spinner:indeterminate {
-    --_from: calc(90deg + var(--arc-start, 0deg));
-    --_to: calc(90deg + var(--arc-end, 158deg));
-    --size: 20px;
-    --thickness: 2.5px;
-    --spinner-color: var(--accent-primary);
-    --track-color: var(--border-hairline);
-    --spinner-duration: 1.2s;
-    --_used-spinner-duration: var(--spinner-duration);
-
-    position: relative; display: inline-block; flex: 0 0 auto;
-    inline-size: var(--size); block-size: var(--size);
+    --_from: calc(90deg + var(--arc-start, 0deg)); --_to: calc(90deg + var(--arc-end, 158deg));
+    --size: 20px; --thickness: 2.5px; --spinner-color: var(--accent-primary); --track-color: var(--border-hairline);
+    --spinner-duration: 1.2s; --_used-spinner-duration: var(--spinner-duration);
+    position: relative; display: inline-block; flex: 0 0 auto; inline-size: var(--size); block-size: var(--size);
     border: 0; border-radius: var(--radius-pill); appearance: none;
-    background: conic-gradient(
-      from var(--_from),
-      var(--spinner-color) calc(var(--_to) - var(--_from)),
-      transparent 0
-    ) var(--track-color);
+    background: conic-gradient(from var(--_from), var(--spinner-color) calc(var(--_to) - var(--_from)), transparent 0) var(--track-color);
     animation: progress-spin var(--_used-spinner-duration) linear infinite var(--progress-dash-animation, );
   }
   @supports (background-clip: border-area) {
-    progress.va-spinner:indeterminate {
-      background-clip: border-area; border: var(--thickness) solid transparent; background-origin: border-box;
-    }
+    progress.va-spinner:indeterminate { background-clip: border-area; border: var(--thickness) solid transparent; background-origin: border-box; }
   }
   @supports not (background-clip: border-area) {
     progress.va-spinner:indeterminate {
@@ -212,18 +181,12 @@
     }
   }
   @media (forced-colors: active) {
-    progress.va-spinner:indeterminate {
-      forced-color-adjust: none; --spinner-color: CanvasText; --track-color: Canvas;
-    }
+    progress.va-spinner:indeterminate { forced-color-adjust: none; --spinner-color: CanvasText; --track-color: Canvas; }
   }
   @media (prefers-reduced-motion: reduce) {
-    progress.va-spinner:indeterminate {
-      --_used-spinner-duration: 6s; --progress-dash-animation: ; --arc-start: 0deg; --arc-end: 158deg;
-    }
+    progress.va-spinner:indeterminate { --_used-spinner-duration: 6s; --progress-dash-animation: ; --arc-start: 0deg; --arc-end: 158deg; }
   }
-  @keyframes progress-spin {
-    to { rotate: 1turn; }
-  }
+  @keyframes progress-spin { to { rotate: 1turn; } }
   @keyframes progress-dash {
     from { --arc-start: 0deg; --arc-end: 3deg; }
     50% { --arc-start: 100deg; --arc-end: 358deg; }
@@ -231,8 +194,7 @@
   }
 
   .run-progress-card {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 0.55rem 0.75rem; padding: 0.65rem 0.8rem;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.55rem 0.75rem; padding: 0.65rem 0.8rem;
     border: 1px solid var(--border-strong); border-inline-start: 3px solid var(--accent-primary);
     border-radius: var(--radius-inner); background: var(--bg-elevated); min-inline-size: 0;
   }
@@ -248,15 +210,12 @@
   /* Command Options Popover & Conditional Pinned Bar */
   .command-options-btn { flex-shrink: 0; }
   .command-options-popover {
-    inline-size: min(36rem, calc(100dvw - 1.5rem));
-    max-inline-size: calc(100dvw - 1rem); max-block-size: min(28rem, calc(100dvh - 5rem));
+    inline-size: min(36rem, calc(100dvw - 1.5rem)); max-inline-size: calc(100dvw - 1rem); max-block-size: min(28rem, calc(100dvh - 5rem));
     overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem;
     border: 1px solid var(--border-strong); border-radius: var(--radius-card);
     background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-elevated); z-index: 75;
   }
-  @supports not selector(:popover-open) {
-    .command-options-popover[popover]:not(.\:popover-open):not(.is-open) { display: none; }
-  }
+  @supports not selector(:popover-open) { .command-options-popover[popover]:not(.\:popover-open):not(.is-open) { display: none; } }
   .command-options-popover:is(:popover-open, .\:popover-open, .is-open) { display: flex; flex-direction: column; gap: 0.65rem; }
   @supports (position-area: block-end) {
     .command-options-btn { anchor-name: --cmd-options-trigger; }
@@ -265,9 +224,7 @@
       position-area: block-end span-inline-start; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
     }
   }
-  @supports not (position-area: block-end) {
-    .command-options-popover { position: fixed; inset: auto; margin: 0; }
-  }
+  @supports not (position-area: block-end) { .command-options-popover { position: fixed; inset: auto; margin: 0; } }
   .command-bar-card:has(#cmdExtraRow[hidden]) #cmdOptionsBtn { display: none; }
   #pinnedBarCard[data-pinned-count="0"],
   #studioShellGrid:has([data-tool="ip-calc"][aria-current="page"]) #pinnedBarCard { display: none; }
@@ -421,36 +378,111 @@
   /* Archive Drawer Ledger Host & Mobile Bottom-Sheet Safe-Area Padding */
   #jobDrawerResultCard { min-inline-size: 0; max-inline-size: 100%; }
   #jobDrawerLedgerHost {
-    display: flex; flex-direction: column; gap: 0.6rem;
-    min-inline-size: 0; max-inline-size: 100%; margin-block: 0.5rem 0;
-    overflow-x: auto; overscroll-behavior-x: contain;
+    display: flex; flex-direction: column; gap: 0.6rem; min-inline-size: 0; max-inline-size: 100%;
+    margin-block: 0.5rem 0; overflow-x: auto; overscroll-behavior-x: contain;
   }
   #jobDrawerLedgerHost .va-table-scroll {
-    min-inline-size: 0; max-inline-size: 100%; max-block-size: min(360px, 55dvh);
-    overflow-x: auto; overflow-y: auto;
+    min-inline-size: 0; max-inline-size: 100%; max-block-size: min(360px, 55dvh); overflow: auto;
     border: 1px solid var(--border-hairline); border-radius: var(--radius-inner); background: var(--bg-surface);
   }
   @media (max-width: 899px) {
-    .drawer-card,
-    .modal-card,
-    .drawer-body,
-    dialog.va-modal-sheet:not(.rail-drawer-dialog) > .modal-footer,
-    dialog.va-modal-sheet:not(.rail-drawer-dialog) > .va-modal-sheet-body:last-child,
-    dialog.va-modal-sheet:not(.rail-drawer-dialog) > .modal-body:last-child {
+    .drawer-card, .modal-card, .drawer-body,
+    dialog.va-modal-sheet:not(.rail-drawer-dialog) > :is(.modal-footer, .va-modal-sheet-body:last-child, .modal-body:last-child) {
       padding-block-end: calc(var(--space-4, 16px) + env(safe-area-inset-bottom, 0px));
     }
   }
 
+  /* Command Scheme Toggle, Target Combobox Popover & Run Failure State */
+  .command-bar-row .cmd-scheme-group,
+  .cmd-scheme-group {
+    display: inline-flex; align-items: center; gap: 2px; padding: 2px; flex: 0 0 auto;
+    background: var(--bg-subtle); border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);
+    font-family: var(--font-mono); font-variant-numeric: var(--font-nums);
+  }
+  .cmd-scheme-group[hidden], .target-suggest-footer[hidden] { display: none; }
+  .cmd-scheme-group > button {
+    display: inline-flex; align-items: center; justify-content: center; min-block-size: 30px; padding: 0 0.55rem;
+    border: 1px solid transparent; border-radius: var(--radius-trough-pill); background: transparent; color: var(--text-muted);
+    font-family: var(--font-mono); font-size: var(--ts-xs); font-weight: 600; line-height: 1.2; cursor: pointer;
+  }
+  .cmd-scheme-group > button:hover { color: var(--text-primary); }
+  .cmd-scheme-group > button:is([aria-pressed="true"], .is-active) {
+    background: var(--bg-surface); color: var(--text-primary); border-color: var(--border-hairline);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+  .cmd-scheme-group > button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+
+  .target-suggest-popover {
+    position: fixed; inset: auto; margin: 0; padding: 0; overflow: hidden;
+    border: 1px solid var(--border-strong); border-radius: var(--radius-card);
+    background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-elevated); z-index: 85;
+  }
+  @supports not selector(:popover-open) {
+    .target-suggest-popover[popover]:not(.\:popover-open):not(.is-open) { display: none; }
+  }
+  .target-suggest-popover:is(:popover-open, .\:popover-open, .is-open) { display: flex; flex-direction: column; }
+  .target-suggest-list {
+    display: flex; flex-direction: column; gap: 2px; padding: 0.35rem;
+    overflow-y: auto; overscroll-behavior: contain; min-block-size: 0; flex: 1 1 auto;
+  }
+  .target-suggest-group-label {
+    padding: 0.25rem 0.5rem 0.15rem; font-size: var(--ts-xs); font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);
+  }
+  .target-suggest-row { display: flex; align-items: stretch; gap: 2px; min-inline-size: 0; }
+  .target-suggest-opt {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex: 1 1 auto; min-inline-size: 0;
+    min-block-size: 36px; padding: 0.3rem 0.55rem; border: 1px solid transparent; border-radius: var(--radius-sm);
+    background: transparent; color: var(--text-primary); font: inherit; font-size: var(--ts-sm); text-align: start; cursor: pointer;
+  }
+  .target-suggest-opt:hover { background: var(--bg-elevated); border-color: var(--border-hairline); }
+  .target-suggest-opt:is([aria-selected="true"], .is-active) { background: var(--bg-elevated); border-color: var(--accent-primary); }
+  .target-suggest-opt:focus-visible,
+  .target-suggest-dismiss:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+  .target-suggest-label { display: inline-flex; align-items: center; gap: 0.45rem; min-inline-size: 0; overflow: hidden; }
+  .target-suggest-badge { color: var(--accent-primary); font-size: var(--ts-xs); flex-shrink: 0; }
+  .target-suggest-name { font-weight: 600; color: var(--text-primary); white-space: nowrap; }
+  .target-suggest-host {
+    font-family: var(--font-mono); color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .target-suggest-name + .target-suggest-host { color: var(--text-muted); font-size: var(--ts-xs); }
+  .target-suggest-meta { font-family: var(--font-mono); font-size: var(--ts-xs); color: var(--text-muted); flex-shrink: 0; }
+  .target-suggest-dismiss {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    min-inline-size: 36px; min-block-size: 36px; padding: 0; border: 1px solid transparent;
+    border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); cursor: pointer;
+  }
+  .target-suggest-dismiss:hover { background: var(--bg-subtle); color: var(--text-primary); border-color: var(--border-hairline); }
+  .target-suggest-footer {
+    display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; padding: 0.35rem 0.5rem;
+    border-block-start: 1px solid var(--border-hairline); background: var(--bg-elevated); flex-shrink: 0;
+  }
+  @media (max-width: 699px), (pointer: coarse) and (max-width: 767px) {
+    .cmd-scheme-group > button { min-block-size: 44px; padding: 0 0.65rem; }
+    .target-suggest-opt { min-block-size: 44px; }
+    .target-suggest-dismiss { min-inline-size: 44px; min-block-size: 44px; }
+  }
+  .run-failure-state {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.55rem 0.75rem;
+    padding: 0.65rem 0.8rem; border: 1px solid color-mix(in oklab, var(--status-err) 36%, var(--border-hairline));
+    border-inline-start: 3px solid var(--status-err); border-radius: var(--radius-inner);
+    background: var(--fail-surface, var(--status-err-bg)); color: var(--text-primary); min-inline-size: 0;
+  }
+  :where([data-chromatic="c1"], [data-color-policy="c1"]) .run-failure-state {
+    background: var(--bg-elevated); border-color: var(--border-strong); color: var(--text-primary);
+  }
+
   @media (forced-colors: active) {
     .run-progress-card { border-color: CanvasText; border-inline-start-color: Highlight; }
-    .command-options-popover,
+    .run-failure-state { border-color: CanvasText; border-inline-start-color: Highlight; }
+    .command-options-popover, .target-suggest-popover,
     dialog.va-modal-sheet.inspector-sheet-dialog { border-color: CanvasText; }
-    .pinned-bar-strip, .inspector-pivot-bar { border-block-start-color: CanvasText; border-block-end-color: CanvasText; }
+    .pinned-bar-strip, .inspector-pivot-bar, .target-suggest-footer { border-block-start-color: CanvasText; border-block-end-color: CanvasText; }
     tr.port-row-closed td, .port-state-closed { color: GrayText; }
-    .quiet-status-dot.port-state-closed::before,
-    .port-state-closed .quiet-status-dot::before { background: GrayText; }
+    .quiet-status-dot.port-state-closed::before, .port-state-closed .quiet-status-dot::before { background: GrayText; }
     .split-dns-shared-callout { border-color: CanvasText; border-inline-start-color: Highlight; }
-    :is(.port-open-filter-group > button, .discover-group-toggle:not(button) > button, button.discover-group-toggle):is([aria-pressed="true"], [aria-selected="true"], .is-active) {
+    :is(.port-open-filter-group > button, .discover-group-toggle:not(button) > button, button.discover-group-toggle, .cmd-scheme-group > button):is([aria-pressed="true"], [aria-selected="true"], .is-active),
+    .target-suggest-opt:is([aria-selected="true"], .is-active) {
       background: Highlight; color: HighlightText; border-color: Highlight;
     }
   }
@@ -458,7 +490,7 @@
 
 @layer utilities {
   @media print {
-    .appearance-popover, .demo-mode-popover, .command-options-popover,
+    .appearance-popover, .demo-mode-popover, .command-options-popover, .target-suggest-popover,
     .run-progress-card, .row-inspector-pane, dialog.inspector-sheet-dialog,
     .discover-toolbar-row { display: none; }
   }

@@ -100,6 +100,13 @@
       "updated_at": 1795730500
     }
   ],
+  "recent_targets": [
+    { "target": "1.1.1.1", "last_tool": "ping", "last_used": 1795730900 },
+    { "target": "example.com", "last_tool": "recipe_diff_http", "last_used": 1795730800 },
+    { "target": "198.51.100.1", "last_tool": "traceroute", "last_used": 1795730700 },
+    { "target": "192.0.2.10", "last_tool": "tcp_port_scan", "last_used": 1795730600 },
+    { "target": "198.51.100.0/24", "last_tool": "recipe_lan_radar", "last_used": 1795730500 }
+  ],
   "default_targets": {
     "recipe_diff_ping": "1.1.1.1",
     "recipe_lan_radar": "192.0.2.0/24",

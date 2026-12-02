@@ -212,17 +212,15 @@
   .command-inline-num { flex: 0 0 6.5rem; min-inline-size: 5.5rem; }
   .command-progress-strip { margin-block-start: 0.1rem; }
   @media (min-width: 700px) {
-    .command-bar-row {
-      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; gap: 0;
-      min-block-size: 40px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-surface); overflow: hidden;
-    }
-    .command-bar-row:has(#cmdModeSelect[hidden]) { grid-template-columns: minmax(0, 1fr) auto; }
+    .command-bar-row { display: flex; align-items: stretch; flex-wrap: nowrap; gap: 0; min-block-size: 40px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-surface); overflow: hidden; }
     #cmdModeSelect {
-      border: 0; border-radius: 0; border-inline-end: 1px solid var(--border-hairline); background: var(--bg-elevated);
+      flex: 0 0 auto; border: 0; border-radius: 0; border-inline-end: 1px solid var(--border-hairline); background: var(--bg-elevated);
       inline-size: auto; max-inline-size: 168px; min-block-size: 38px; padding: 0.2rem 0.65rem; font-size: var(--ts-xs); font-weight: 500; text-overflow: ellipsis;
     }
-    #targetInput { border: 0; border-radius: 0; background: transparent; min-block-size: 38px; min-inline-size: 0; box-shadow: none; font-family: var(--font-mono); }
-    #cmdModeSelect:focus-visible, #targetInput:focus-visible, .command-bar-actions > button:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-primary); outline: none; }
+    #cmdSchemeGroup { flex: 0 0 auto; flex-wrap: nowrap; border: 0; border-radius: 0; border-inline-end: 1px solid var(--border-hairline); min-block-size: 38px; padding: 2px; background: var(--bg-elevated); }
+    #targetInput, #discoverFilterInput { flex: 1 1 0; min-inline-size: 0; border: 0; border-radius: 0; background: transparent; min-block-size: 38px; box-shadow: none; }
+    #targetInput { font-family: var(--font-mono); }
+    #cmdModeSelect:focus-visible, #targetInput:focus-visible, #discoverFilterInput:focus-visible, .command-bar-actions > button:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-primary); outline: none; }
     #runCheckBtn:focus-visible { box-shadow: inset 0 0 0 2px var(--text-on-accent), inset 0 0 0 4px var(--accent-primary); outline: none; }
     .command-bar-actions { display: inline-flex; align-items: stretch; gap: 0; flex: 0 0 auto; }
     .command-bar-actions > button { border: 0; border-radius: 0; border-inline-start: 1px solid var(--border-hairline); min-block-size: 38px; }
@@ -231,8 +229,10 @@
   }
   @media (max-width: 699px) {
     .command-bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-inline-size: 0; }
-    #cmdModeSelect { flex: 1 1 100%; inline-size: 100%; max-inline-size: none; font-weight: 500; }
-    #targetInput { flex: 1 1 100%; font-family: var(--font-mono); }
+    #cmdModeSelect { flex: 1 1 8.5rem; inline-size: auto; max-inline-size: none; font-weight: 500; }
+    #cmdSchemeGroup { flex: 0 0 auto; min-block-size: 44px; }
+    #targetInput, #discoverFilterInput { flex: 1 1 100%; }
+    #targetInput { font-family: var(--font-mono); }
     .command-bar-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.35rem; flex: 1 1 100%; }
     .cmd-save-btn { inline-size: 44px; min-inline-size: 44px; padding: 0; }
     #runCheckBtn { flex: 1 1 auto; padding-inline: 14px; }

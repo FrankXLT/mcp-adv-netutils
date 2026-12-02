@@ -142,7 +142,7 @@ func TestStaticAssetsAndDemoSnapshot(t *testing.T) {
 	t.Parallel()
 	deps := newTestStudio(t, "")
 
-	for _, p := range []string{"/", "/index.html", "/tokens.css", "/studio.css", "/studio_rail.css", "/studio_overlays.css", "/charts.js", "/studio_visuals.js", "/studio_rail.js", "/studio_inspector.js", "/studio_home_views.js", "/studio_tool_views.js", "/studio_results.js", "/studio_destinations.js", "/studio_progress.js", "/studio.js", "/demo_snapshots/demo_snapshot.json"} {
+	for _, p := range []string{"/", "/index.html", "/tokens.css", "/studio.css", "/studio_rail.css", "/studio_overlays.css", "/charts.js", "/studio_visuals.js", "/studio_rail.js", "/studio_inspector.js", "/studio_home_views.js", "/studio_tool_views.js", "/studio_results.js", "/studio_destinations.js", "/studio_progress.js", "/studio_target_combobox.js", "/studio.js", "/demo_snapshots/demo_snapshot.json"} {
 		rr := doReq(t, deps.handler, http.MethodGet, p, "")
 		assert.Equal(t, http.StatusOK, rr.Code, "path=%s", p)
 		assert.Equal(t, "nosniff", rr.Header().Get("X-Content-Type-Options"))
@@ -155,6 +155,10 @@ func TestStaticAssetsAndDemoSnapshot(t *testing.T) {
 				`id="demoBadgeBtn"`,
 				`id="demoModePopover"`,
 				`id="exitDemoLink"`,
+				`id="cmdSchemeGroup"`,
+				`id="targetSuggestPopover"`,
+				`id="webEndpointInput"`,
+				`id="runFailureState"`,
 				`id="runProgressCard"`,
 				`id="runCancelBtn"`,
 				`id="drawerProgressCard"`,
@@ -168,11 +172,14 @@ func TestStaticAssetsAndDemoSnapshot(t *testing.T) {
 		switch p {
 		case "/studio_overlays.css":
 			assert.Contains(t, rr.Header().Get("Content-Type"), "text/css")
-		case "/studio_progress.js", "/studio_visuals.js":
+		case "/studio_progress.js", "/studio_visuals.js", "/studio_target_combobox.js":
 			assert.Contains(t, rr.Header().Get("Content-Type"), "javascript")
 			assert.NotEmpty(t, rr.Body.String())
 		case "/demo_snapshots/demo_snapshot.json":
 			snapMap := decodeMap(t, rr)
+			recentTargets, ok := snapMap["recent_targets"].([]any)
+			require.True(t, ok, "demo_snapshot.json missing recent_targets array")
+			assert.GreaterOrEqual(t, len(recentTargets), 3)
 			toolSamples, ok := snapMap["tool_samples"].(map[string]any)
 			require.True(t, ok, "demo_snapshot.json missing tool_samples object")
 			pingSample, ok := toolSamples["ping"].(map[string]any)

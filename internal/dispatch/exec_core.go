@@ -19,6 +19,7 @@ import (
 	"github.com/FrankXLT/mcp-adv-netutils/internal/port_scan"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/probe"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/resolver"
+	"github.com/FrankXLT/mcp-adv-netutils/internal/security"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/tls"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/traceroute"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/whois"
@@ -34,7 +35,7 @@ func (d *Dispatcher) runCoreTool(ctx context.Context, tool string, r *argReader,
 	switch tool {
 	case "local_dns_query", "remote_dns_query":
 		rt := strings.ToUpper(firstNonEmpty(r.str("record_type"), "A"))
-		p := dns.DNSQueryParams{Domain: r.str("domain", "target"), RecordType: rt}
+		p := dns.DNSQueryParams{Domain: security.ExtractHostOrIP(r.str("domain", "target")), RecordType: rt}
 		fn := dns.ExecuteLocal
 		if tool == "remote_dns_query" {
 			fn = dns.ExecuteRemote
@@ -42,10 +43,10 @@ func (d *Dispatcher) runCoreTool(ctx context.Context, tool string, r *argReader,
 		res, err := fn(ctx, p, d.dnsCfg)
 		return wrapExec(tool, err, func() *toolExec { return buildDNSExec(tool, p.Domain, rt, res, msSince(started)) })
 	case "whois_query":
-		res, err := whois.Execute(ctx, whois.WhoisQueryParams{Domain: r.str("domain", "target")}, d.whoisCfg)
+		res, err := whois.Execute(ctx, whois.WhoisQueryParams{Domain: security.ExtractHostOrIP(r.str("domain", "target"))}, d.whoisCfg)
 		return wrapExec(tool, err, func() *toolExec { return buildWhoisExec(res, msSince(started)) })
 	case "resolve_hostname":
-		p := resolver.ResolverParams{Hostname: r.str("hostname", "target"), IPVersion: strings.ToLower(r.str("ip_version"))}
+		p := resolver.ResolverParams{Hostname: security.ExtractHostOrIP(r.str("hostname", "target")), IPVersion: strings.ToLower(r.str("ip_version"))}
 		res, err := resolver.Execute(ctx, p, d.resCfg)
 		return wrapExec(tool, err, func() *toolExec { return buildResolverExec(res, msSince(started)) })
 	case "ping":
@@ -53,10 +54,16 @@ func (d *Dispatcher) runCoreTool(ctx context.Context, tool string, r *argReader,
 		if r.err != nil {
 			return nil, r.err
 		}
-		res, err := ping.Execute(ctx, ping.PingParams{Target: r.str("target"), Count: cnt}, d.pingCfg)
+		res, err := ping.Execute(ctx, ping.PingParams{Target: security.ExtractHostOrIP(r.str("target")), Count: cnt}, d.pingCfg)
 		return wrapExec(tool, err, func() *toolExec { return buildPingExec(res, msSince(started)) })
 	case "tls_certificate_check":
-		p := tls.TLSCheckParams{Domain: r.str("domain", "target"), Port: r.i("port"), IncludeChain: r.optB("include_chain"), CheckExpiry: r.optB("check_expiry"), ServerName: r.str("server_name")}
+		rawDomain := r.str("domain", "target")
+		tlsHost, tlsPort := security.ExtractHostAndPort(rawDomain)
+		port := r.i("port")
+		if port == 0 && tlsPort > 0 {
+			port = tlsPort
+		}
+		p := tls.TLSCheckParams{Domain: tlsHost, Port: port, IncludeChain: r.optB("include_chain"), CheckExpiry: r.optB("check_expiry"), ServerName: r.str("server_name")}
 		minDays := r.i("min_tls_days")
 		if r.err != nil {
 			return nil, r.err
@@ -80,14 +87,14 @@ func (d *Dispatcher) runCoreTool(ctx context.Context, tool string, r *argReader,
 		}
 		return buildMACLookupExec(res, msSince(started)), nil
 	case "traceroute":
-		p := traceroute.TracerouteParams{Target: r.str("target"), Protocol: strings.ToLower(r.str("protocol")), MaxHops: r.optI("max_hops"), Timeout: r.optI("timeout_seconds")}
+		p := traceroute.TracerouteParams{Target: security.ExtractHostOrIP(r.str("target")), Protocol: strings.ToLower(r.str("protocol")), MaxHops: r.optI("max_hops"), Timeout: r.optI("timeout_seconds")}
 		if r.err != nil {
 			return nil, r.err
 		}
 		res, err := traceroute.Execute(ctx, p, d.guard)
 		return wrapExec(tool, err, func() *toolExec { return applyTracerouteResolvedMode(buildTracerouteExec(res, msSince(started)), res) })
 	case "tcp_port_scan":
-		p := port_scan.PortScanParams{Target: r.str("target"), Ports: firstNonEmpty(r.str("ports"), "common"), TimeoutMS: r.optI("timeout_ms")}
+		p := port_scan.PortScanParams{Target: security.ExtractHostOrIP(r.str("target")), Ports: firstNonEmpty(r.str("ports"), "common"), TimeoutMS: r.optI("timeout_ms")}
 		if r.err != nil {
 			return nil, r.err
 		}
@@ -454,7 +461,7 @@ func (r *argReader) snmpParams() (probe.SNMPParams, error) {
 		return probe.SNMPParams{}, fmt.Errorf("%w: port %d out of uint16 range", ErrInvalidArgs, port)
 	}
 	return probe.SNMPParams{
-		Target: r.str("target"), Port: uint16(port), Version: r.str("version"), Community: r.str("community"),
+		Target: security.ExtractHostOrIP(r.str("target")), Port: uint16(port), Version: r.str("version"), Community: r.str("community"),
 		Username: r.str("username"), AuthProto: r.str("auth_proto"), AuthPass: r.str("auth_pass"),
 		PrivProto: r.str("priv_proto"), PrivPass: r.str("priv_pass"), Mode: r.str("mode"), MaxEntries: maxEntries,
 	}, nil

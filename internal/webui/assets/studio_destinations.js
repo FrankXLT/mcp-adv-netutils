@@ -2,7 +2,7 @@
   "use strict";
 
   const MAC_RE = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i;
-  const state = { mode: "locked", items: [], sweepResults: [], deps: null, lastSaveError: "", returnToManager: false };
+  const state = { mode: "locked", items: [], sweepResults: [], deps: null, lastSaveError: "", returnToManager: false, refreshSeq: 0 };
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -11,6 +11,7 @@
     return n;
   };
   const progressApi = () => globalScope.NetUtilsStudioProgress || null;
+  const targetComboApi = () => globalScope.NetUtilsTargetCombobox || globalScope.NetutilsTargetCombobox;
   const isAborted = (err, prog) => {
     const api = progressApi();
     if (api && typeof api.isAbortError === "function" && api.isAbortError(err, prog)) return true;
@@ -164,8 +165,13 @@
 
   async function refresh() {
     if (state.mode !== "live") return renderAll();
+    const seq = state.refreshSeq;
     const r = await state.deps.apiFetch("./api/destinations");
-    if (r.res.ok && Array.isArray(r.data.destinations)) setDestinations(r.data.destinations);
+    if (state.mode !== "live" || seq !== state.refreshSeq) return;
+    if (r.res.ok) {
+      if (Array.isArray(r.data && r.data.destinations)) setDestinations(r.data.destinations);
+      targetComboApi()?.setServerRecents(Array.isArray(r.data && r.data.recent_targets) ? r.data.recent_targets : []);
+    }
   }
 
   async function saveDestinationObj(payload) {
@@ -453,11 +459,13 @@
   function setMode(mode) {
     state.mode = mode;
     if (mode === "locked") {
+      state.refreshSeq += 1;
       const dlg = $("savedDestsDialog");
       if (dlg && (dlg.open || (typeof dlg.hasAttribute === "function" && dlg.hasAttribute("open")))) closeDialog(dlg, "locked");
       state.sweepResults = [];
       if ($("pinnedSweepSummary")) { $("pinnedSweepSummary").replaceChildren(); $("pinnedSweepSummary").hidden = true; }
       setDestinations([]);
+      targetComboApi()?.setMode("locked");
     }
   }
 

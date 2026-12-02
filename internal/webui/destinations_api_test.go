@@ -367,3 +367,54 @@ func TestDestinationsAssertionsValidationAndWatchlistSync(t *testing.T) {
 	require.NoError(t, json.Unmarshal(clearResp.Body.Bytes(), &cleared))
 	assert.Nil(t, cleared.Item.Assertions)
 }
+
+func TestDestinationsIncludesRecentTargetsAndDeadboltGate(t *testing.T) {
+	t.Parallel()
+
+	openDeps := newTestStudio(t, "")
+	emptyResp := doReq(t, openDeps.handler, http.MethodGet, "/api/destinations", "")
+	require.Equal(t, http.StatusOK, emptyResp.Code)
+	emptyMap := decodeMap(t, emptyResp)
+	assert.Equal(t, []any{}, emptyMap["destinations"])
+	assert.Equal(t, []any{}, emptyMap["recent_targets"])
+
+	deps := newTestStudio(t, "alpha bravo charlie")
+	ctx := context.Background()
+	now := time.Now().UTC().Unix()
+	jobs := []store.JobRecord{
+		{JobID: "job-cidr", ToolName: "arp_neighbor_sweep", Target: "198.51.100.0/24", Source: "interactive", Status: "ok", Summary: "ok", CreatedAt: now - 300},
+		{JobID: "job-http", ToolName: "http_ping", Target: "http://oaworkbench.org", Source: "interactive", Status: "ok", Summary: "ok", CreatedAt: now - 200},
+		{JobID: "job-https", ToolName: "tls_certificate_check", Target: "https://oaworkbench.org:8443/docs?x=1", Source: "interactive", Status: "ok", Summary: "ok", CreatedAt: now - 100},
+		{JobID: "job-mdns", ToolName: "mdns_ssdp_discover", Target: "mdns", Source: "interactive", Status: "ok", Summary: "ok", CreatedAt: now - 50},
+	}
+	for i := range jobs {
+		require.NoError(t, deps.store.SaveJob(ctx, &jobs[i]))
+	}
+
+	lockedResp := doReq(t, deps.handler, http.MethodGet, "/api/destinations", "")
+	require.Equal(t, http.StatusUnauthorized, lockedResp.Code)
+	lockedMap := decodeMap(t, lockedResp)
+	assert.Equal(t, true, lockedMap["locked"])
+	assert.NotContains(t, lockedMap, "recent_targets")
+
+	unlock := doReq(t, deps.handler, http.MethodPost, "/api/unlock", `{"passphrase":"alpha bravo charlie"}`)
+	require.Equal(t, http.StatusOK, unlock.Code)
+	cookie := findCookie(t, unlock, "netutils_session")
+	require.NotNil(t, cookie)
+
+	listResp := doReqWithCookies(t, deps.handler, http.MethodGet, "/api/destinations", "", []*http.Cookie{cookie})
+	require.Equal(t, http.StatusOK, listResp.Code)
+	var out struct {
+		Destinations  []store.SavedDestination `json:"destinations"`
+		RecentTargets []store.RecentTarget     `json:"recent_targets"`
+	}
+	require.NoError(t, json.Unmarshal(listResp.Body.Bytes(), &out))
+	assert.Empty(t, out.Destinations)
+	require.Len(t, out.RecentTargets, 2)
+	assert.Equal(t, "oaworkbench.org", out.RecentTargets[0].Target)
+	assert.Equal(t, "tls_certificate_check", out.RecentTargets[0].LastTool)
+	assert.Equal(t, now-100, out.RecentTargets[0].LastUsed)
+	assert.Equal(t, "198.51.100.0/24", out.RecentTargets[1].Target)
+	assert.Equal(t, "arp_neighbor_sweep", out.RecentTargets[1].LastTool)
+	assert.Equal(t, now-300, out.RecentTargets[1].LastUsed)
+}

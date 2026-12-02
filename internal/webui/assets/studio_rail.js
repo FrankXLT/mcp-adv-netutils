@@ -74,7 +74,7 @@
     },
     {
       id: "geo-ping", label: "Geo-Ping", group: "Path & Ping", mcpTool: "geo_ping",
-      defaultTarget: "example.com", placeholder: "example.com or https://...",
+      defaultTarget: "example.com", placeholder: "example.com",
       targetHint: "Measure latency, HTTP, DNS, or routes from global probe vantage points.",
       runButtonLabel: "Run Geo-Ping", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -169,7 +169,7 @@
     },
     {
       id: "http-tls", label: "Website and TLS", group: "Web, DNS & Tools", mcpTool: "recipe_diff_http",
-      defaultTarget: "https://example.com", placeholder: "https://example.com",
+      defaultTarget: "example.com", placeholder: "example.com",
       targetHint: "Time DNS, TCP, TLS, TTFB phases and verify certificate chain health.",
       runButtonLabel: "Check Site & TLS", supportsChart: true, hasCommandBar: true,
       modes: [
