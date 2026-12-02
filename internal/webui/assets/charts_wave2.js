@@ -64,7 +64,8 @@
       const warnColor = u.cssVar("--status-warn", tok.statusWarn, cs), errColor = u.cssVar("--status-danger", tok.statusDanger, cs);
       const jitterColor = u.cssVar("--chart-4", tok.chart4, cs), surface = u.cssVar("--bg-surface", tok.bgSurface, cs), elevated = u.cssVar("--bg-elevated", tok.bgElevated, cs);
       const tpScale = u.computeNiceMax(Math.max.apply(null, rows.map((r) => r.mbps).concat([avgMbps, 1])));
-      const maxSecVal = Math.max.apply(null, rows.map((r) => (isUdp ? Math.max(r.jitter, r.lossPct) : r.retransmits)).concat([1]));
+      const maxRetx = rows.reduce((m, r) => Math.max(m, r.retransmits), 0);
+      const maxSecVal = isUdp ? Math.max.apply(null, rows.map((r) => Math.max(r.jitter, r.lossPct)).concat([1])) : Math.max(5, maxRetx * 3);
       const secScale = u.computeNiceMax(maxSecVal, isUdp ? undefined : { integer: true });
       const leftPad = Math.max(46, String(tpScale.max).length * 7 + 16), rightPad = Math.max(40, String(secScale.max).length * 7 + 16);
       const areaFill = { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: accent }, { offset: 1, color: surface }] };
@@ -85,9 +86,11 @@
         );
       } else {
         series.push({
-          name: "Retransmits", type: "bar", yAxisIndex: 1, z: 2, barMaxWidth: narrow ? 8 : 12,
-          itemStyle: { color: warnColor, borderRadius: [2, 2, 0, 0] },
-          data: rows.map((r) => ({ value: r.retransmits, itemStyle: { color: r.retransmits >= 5 ? errColor : warnColor, opacity: 0.85 } }))
+          name: "Retransmits", type: "scatter", yAxisIndex: 1, z: 4, symbol: "circle",
+          itemStyle: { color: warnColor, borderColor: surface, borderWidth: 1.5 },
+          data: rows.map((r) => r.retransmits > 0
+            ? { value: r.retransmits, symbolSize: narrow ? 7 : 9, itemStyle: { color: r.retransmits >= 5 ? errColor : warnColor, borderColor: surface, borderWidth: 1.5 } }
+            : { value: 0, symbolSize: 0 })
         });
       }
       return {
@@ -137,7 +140,10 @@
       return { sec, phase, mbps, rtt, baseRtt, bloat };
     }).sort((a, b) => a.sec - b.sec);
     const grade = String(d.bufferbloat_grade || "").trim(), spans = computePhaseSpans(rows);
-    const maxBloat = Math.max(u.toNum(d.download_bloat_ms, 0), u.toNum(d.upload_bloat_ms, 0), rows.reduce((m, r) => Math.max(m, r.bloat), 0));
+    const hasFinNum = (v) => v !== null && v !== undefined && v !== "" && typeof v !== "boolean" && Number.isFinite(Number(v));
+    const hasApiBloat = hasFinNum(d.download_bloat_ms) || hasFinNum(d.upload_bloat_ms);
+    const apiBloat = Math.max(0, u.toNum(d.download_bloat_ms, 0), u.toNum(d.upload_bloat_ms, 0));
+    const maxBloat = hasApiBloat ? apiBloat : rows.reduce((m, r) => Math.max(m, r.bloat), 0);
     hostEl.dataset.rows = "many";
     return u.mountChart(hostEl, (tok, el) => {
       if (!rows.length) return null;
@@ -159,8 +165,8 @@
       });
       const grad = (c) => ({ type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: c }, { offset: 1, color: surface }] });
       const titleTxt = compact
-        ? ((grade ? "Grade " + grade + " · " : "") + "+" + u.fmtMs(maxBloat) + " ms bloat")
-        : ((grade ? "Bufferbloat Grade " + grade + " · " : "") + "Idle " + u.fmtMs(baselineMs) + " ms · +" + u.fmtMs(maxBloat) + " ms peak bloat");
+        ? ((grade ? "Grade " + grade + " · " : "") + "+" + u.fmtMs(maxBloat) + " ms loaded bloat")
+        : ((grade ? "Bufferbloat Grade " + grade + " · " : "") + "Idle " + u.fmtMs(baselineMs) + " ms · +" + u.fmtMs(maxBloat) + " ms loaded bloat");
       return {
         animation: false, backgroundColor: "transparent", textStyle: { fontFamily: tok.fontSans, color: tok.textPrimary },
         title: { text: titleTxt, left: leftPad, top: 0, textStyle: { color: gradeTone, fontSize: narrow ? 11 : 12, fontWeight: 700, fontFamily: tok.fontMono } },

@@ -2,6 +2,28 @@
 
 All notable changes to Advanced Network Utilities are recorded here, following the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Release dates come from the git tag history.
 
+## [Unreleased]
+
+## [2.3.0] - 2026-12-01
+
+### Added
+- **20-View Network Studio (`/web`)**: Embedded 4-theme Network Studio with `32x8` `/24` tonal Micro-LED matrix (`Info`), horizontal vector path schematic, WAN Speed dual-band bufferbloat ECharts (`A+`..`F` grading), 30-hop Traceroute inline timing whiskers, Geo-Ping regional bars (`geo_ping`), `iperf3_probe` TCP/UDP throughput charts, Path Autopsy, Multi-Point Ping, and node-grouped Watcher with HTTP/TLS/body/latency assertions and 30-day `cron_incidents`.
+- **38 MCP Tools, 8 Diagnostic Recipes & 5 Bundled Skills (`skills/`)**: Added `geo_ping`, `iperf3_probe`, and `wan_speed_test` alongside 8 coordinated Diagnostic Recipes (`recipe_*`) and 5 ready-to-use `SKILL.md` playbooks in `skills/`.
+- **Two-Doorway Security, Deadbolt & TargetGuard**: Remote doorway (`/{PATH_SECRET}/mcp` + `/web`) and LAN-only doorway (`/lan/{LAN_MCP_TOKEN}/mcp` + `/sse`), Thirty-Minute Passphrase Deadbolt (`PASS_HASH` / `PASSHASH`), anti-CSRF `Origin`/`Host` checks, and centralized `TargetGuard` CIDR/metadata enforcement.
+- **Pure-Go WAL SQLite & Cron Watchlist**: `modernc.org/sqlite` WAL archive (`netutils_jobs.db`, `?mode=ro` readers) retaining 30 days of job reports and `lan_devices` history, plus `watchlist.yaml` cron monitoring with alerts after 2 failed checks and `dest_<id>` Saved Destinations sync.
+- **Unified OAW Docs Portal & Wave 3 Showcase**: Unified 10-chapter grouped OAW `Docs` reader compiled from repository sources, inline SVG architecture diagram, sanitized HiDPI Network Studio screenshots on `Overview` & `Docs`, `38px` sticky mobile chapter subbar + bottom chapter pager, Scoped-First `Ctrl+K` search (`This Space` + `All OAW` via `search-index.json`), and shared GitHub Sponsors footer.
+
+### Changed
+- **Version Bump**: Updated server and CLI version from `2.2.1` to `2.3.0` (`main.go`, `internal/server/server.go`).
+- **Three-Tier ASCII Styles**: Standardized deterministic formatting across `default` (72-col exact), `compact` (30-col) / `quick` (<= 40-col), `summary` / `rich` (76-col), and `json` (< 18.5 KB).
+- **Synchronized 4-Theme Storage**: Unified `Pure White`, `Warm Paper`, `Dark`, and `Dark Paper` theme persistence across `oaw_theme_v99`, `quiet-ui-site-theme`, and `netutils_theme`.
+- **Social Preview Asset**: Updated `1280x640` `social-preview.png` badge copy (`V2.3.0`, `38 MCP Tools`).
+
+### Fixed / Hardened
+- Cross-platform pure-Go probe stability and bounded execution timeouts across active ICMP/TCP/UDP/DNS/HTTP diagnostics.
+- Strict Quiet UI `--strict-drift` zero-raw-hex audit across embedded `/web` and showcase pages.
+- Verified `0px` horizontal overflow across `1440px`, `900px`, and `390px` responsive breakpoints.
+
 ## [2.2.1] - 2026-11-28
 
 ### Fixed
@@ -45,6 +67,8 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 ### Fixed
 - golangci-lint v2.15 gosec findings; traceroute installed on Ubuntu CI runners.
 
+[Unreleased]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.2.1...v2.3.0
 [2.2.1]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.0.1...v2.1.0

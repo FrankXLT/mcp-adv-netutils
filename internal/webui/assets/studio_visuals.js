@@ -49,19 +49,27 @@
     const lo = posNum(o.min), avg = posNum(o.avg), hi = posNum(o.max);
     const scaleMax = posNum(o.scaleMax) || Math.max(lo, avg, hi);
     const svg = svgEl("svg", { class: "inline-timing-svg", viewBox: "0 0 72 14", "aria-hidden": "true" });
-    svg.appendChild(svgEl("line", { class: "inline-timing-track", x1: 2, y1: 7, x2: 70, y2: 7 }));
-    if ((lo > 0 || avg > 0 || hi > 0) && scaleMax > 0) {
-      const xFor = (v) => 2 + Math.min(1, Math.max(0, v / scaleMax)) * 68;
-      const isZeroFill = Boolean(o.fromZero) || (o.min == null && o.max == null && o.avg != null && avg > 0) || (o.fromZero !== false && avg > 0 && lo === avg && hi === avg);
-      if (isZeroFill) {
-        const xEnd = Math.min(70, Math.max(4, xFor(avg || hi)));
-        svg.appendChild(svgEl("line", { class: "inline-timing-bar", x1: 2, y1: 7, x2: xEnd.toFixed(1), y2: 7 }));
-        svg.appendChild(svgEl("circle", { class: "inline-timing-dot", cx: xEnd.toFixed(1), cy: 7, r: 2.6 }));
-      } else {
-        const xMin = lo > 0 ? xFor(lo) : 2;
-        const xMax = Math.min(70, Math.max(xMin + 4, hi > 0 ? xFor(hi) : (avg > 0 ? xFor(avg) : 6)));
-        svg.appendChild(svgEl("line", { class: "inline-timing-bar", x1: xMin.toFixed(1), y1: 7, x2: xMax.toFixed(1), y2: 7 }));
-        if (avg > 0) svg.appendChild(svgEl("circle", { class: "inline-timing-dot", cx: xFor(avg).toFixed(1), cy: 7, r: 2.6 }));
+    if (o.fillBar) {
+      svg.appendChild(svgEl("rect", { class: "inline-fill-track", x: 2, y: 4, width: 68, height: 6, rx: 2 }));
+      if ((avg || hi) > 0 && scaleMax > 0) {
+        const fillW = Math.min(68, Math.max(3, Math.min(1, Math.max(0, (avg || hi) / scaleMax)) * 68));
+        svg.appendChild(svgEl("rect", { class: "inline-fill-bar", x: 2, y: 4, width: fillW.toFixed(1), height: 6, rx: 2 }));
+      }
+    } else {
+      svg.appendChild(svgEl("line", { class: "inline-timing-track", x1: 2, y1: 7, x2: 70, y2: 7 }));
+      if ((lo > 0 || avg > 0 || hi > 0) && scaleMax > 0) {
+        const xFor = (v) => 2 + Math.min(1, Math.max(0, v / scaleMax)) * 68;
+        const isZeroFill = Boolean(o.fromZero) || (o.min == null && o.max == null && o.avg != null && avg > 0) || (o.fromZero !== false && avg > 0 && lo === avg && hi === avg);
+        if (isZeroFill) {
+          const xEnd = Math.min(70, Math.max(4, xFor(avg || hi)));
+          svg.appendChild(svgEl("line", { class: "inline-timing-bar", x1: 2, y1: 7, x2: xEnd.toFixed(1), y2: 7 }));
+          svg.appendChild(svgEl("circle", { class: "inline-timing-dot", cx: xEnd.toFixed(1), cy: 7, r: 2.6 }));
+        } else {
+          const xMin = lo > 0 ? xFor(lo) : 2;
+          const xMax = Math.min(70, Math.max(xMin + 4, hi > 0 ? xFor(hi) : (avg > 0 ? xFor(avg) : 6)));
+          svg.appendChild(svgEl("line", { class: "inline-timing-bar", x1: xMin.toFixed(1), y1: 7, x2: xMax.toFixed(1), y2: 7 }));
+          if (avg > 0) svg.appendChild(svgEl("circle", { class: "inline-timing-dot", cx: xFor(avg).toFixed(1), cy: 7, r: 2.6 }));
+        }
       }
     }
     wrap.appendChild(svg);

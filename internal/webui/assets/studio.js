@@ -2,7 +2,7 @@
   "use strict";
 
   const THEME_KEY = "netutils_theme", DENSITY_KEY = "netutils_density";
-  const THEMES = { white: 1, paper: 1, dark: 1, "dark-paper": 1 };
+  const OAW_THEME_KEYS = ["oaw_theme_v99", "quiet-ui-site-theme", THEME_KEY], THEMES = { white: 1, paper: 1, dark: 1, "dark-paper": 1 };
   const activeMcpTool = (id, optMode) => { const m = optMode !== undefined ? optMode : ($("cmdModeSelect") ? $("cmdModeSelect").value : ""); return (id === "wol" && m === "wol_only") ? "wol_wake" : id === "ping" ? (m === "tcp" ? "tcp_port_scan" : m === "http" ? "http_ping" : "ping") : (getToolMeta(id).mcpTool || id); };
   const TOOL_EXTRA = { "local-network": { lan: 1, optional: 1 }, "subnet-scan": { lan: 1 }, traceroute: { trace: 1 }, "path-autopsy": { trace: 1 }, "geo-ping": { geo: 1 }, iperf3: { iperf: 1 }, "wan-speed": { wan: 1, optional: 1 }, "port-scan": { ports: 1 }, upnp: { optional: 1 }, bonjour: { optional: 1 }, "http-tls": { httpCompare: 1 }, wol: { mac: 1, optional: 1 }, "ip-calc": { ipCalc: 1, optional: 1 } };
   const BACKEND_LABELS = { network_info: "Network Info", ip_subnet_calc: "IP Calculator", recipe_diff_ping: "Multi-Point Ping", ping: "Ping", recipe_path_autopsy: "Path Autopsy", mtr_path_quality: "MTR Path Quality", traceroute: "Traceroute", mtu_path_probe: "Path MTU Probe", geo_ping: "Geo-Ping", iperf3_probe: "iPerf3 Probe", wan_speed_test: "WAN Speed", recipe_diff_http: "Website & TLS", http_ping: "HTTP Timing", tls_certificate_check: "TLS Certificate", recipe_diff_dns: "Split DNS", split_dns_audit: "Split DNS Audit", resolve_hostname: "System DNS", local_dns_query: "DNS Lookup", remote_dns_query: "DoH Lookup", dns_reverse_batch: "Reverse PTR", whois_query: "Whois", tcp_port_scan: "Port Scanner", recipe_host_card: "Host Card", snmp_switch_port: "Switch Port", mac_vendor_lookup: "MAC Vendor", recipe_wake_verify: "Wake & Verify", wol_wake: "Wake on LAN", recipe_lan_radar: "Local Network", recipe_diff_snapshot: "Baseline Diff", arp_neighbor_sweep: "ARP Sweep", mdns_ssdp_discover: "Service Discovery", render_run_digest: "Run Digest" };
@@ -32,7 +32,8 @@
   const getToolMeta = (id) => Object.assign({ id, label: BACKEND_LABELS[id] || id || "Check", placeholder: "1.1.1.1", modes: [], hasCommandBar: id !== "info" && id !== "watcher" }, TOOL_EXTRA[id] || {}, (railApi() && railApi().getToolMeta ? railApi().getToolMeta(id) : null) || {});
   const getCheckLabel = (id) => BACKEND_LABELS[id] || getToolMeta(id).label || id || "Check";
   const announce = (msg) => { const l = $("a11yAnnouncer"); if (l && msg) { l.textContent = ""; globalScope.setTimeout(() => { l.textContent = String(msg); }, 20); } };
-  const storeVal = (s, k, v) => { try { if (v === undefined) return s.getItem(k) || ""; if (v) s.setItem(k, v); else s.removeItem(k); } catch (_) {} return ""; };
+  function getStore() { try { return globalScope.localStorage; } catch (_) { return null; } }
+  function storeVal(k, v) { try { const s = getStore(); if (!s) return ""; if (v === undefined) return s.getItem(k) || ""; if (v) s.setItem(k, v); else s.removeItem(k); } catch (_) {} return ""; }
   const CALM_STATUS = { OK: "Healthy", HEALTHY: "Healthy", FAIL: "Failed", FAILED: "Failed", ERROR: "Error", WARN: "Warning", WARNING: "Warning", RUNNING: "Running", CANCELLED: "Cancelled", IDLE: "Ready" };
   const badgeVariant = (raw) => { const s = String(raw || "").trim().replace(/^\[|\]$/g, ""); return /^(OK|UP|HEALTHY|PASS|MATCH|UNLOCKED|OPEN)$/i.test(s) ? "nominal" : /^(WARN|WARNING|DEGRADED|RUNNING|DEMO)$/i.test(s) ? "warn" : /^(FAIL|FAILED|ERROR|DOWN|ALERT|LOCKED|MISMATCH)$/i.test(s) ? "fault" : /^(CANCELLED)$/i.test(s) ? "muted" : "nominal"; };
   const setStatusPill = (p, txt, st) => { if (!p) return; const raw = String(txt || "Ready").trim().replace(/^\[|\]$/g, ""); p.textContent = p.id === "deadboltPill" ? raw.toUpperCase() : (CALM_STATUS[raw.toUpperCase()] || raw); p.setAttribute("data-variant", "status"); p.setAttribute("data-state", st || badgeVariant(raw)); };
@@ -42,13 +43,14 @@
   const wireRequired = (inp, msg) => { if (!inp) return; inp.addEventListener("input", () => { if (!inp.required || inp.value.trim()) syncValidity(inp, ""); }); inp.addEventListener("blur", () => { if (inp.required && !inp.value.trim()) syncValidity(inp, msg); }); };
   const wireSegmented = (id, attr, fn) => { const g = $(id); if (g) g.addEventListener("click", (ev) => { const b = ev.target.closest("[" + attr + "]"); if (!b) return; g.querySelectorAll("[" + attr + "]").forEach((x) => { const act = x === b; x.setAttribute("aria-pressed", act ? "true" : "false"); x.classList.toggle("is-active", act); }); fn(b.getAttribute(attr)); }); };
 
+  function readSyncedTheme() { for (let i = 0; i < OAW_THEME_KEYS.length; i += 1) { const v = storeVal(OAW_THEME_KEYS[i]); if (THEMES[v] === 1) return v; } return ""; }
   function syncThemeDom(theme) {
-    const next = THEMES[theme] ? theme : "white"; document.documentElement.dataset.theme = next;
+    const next = THEMES[theme] === 1 ? theme : "white"; document.documentElement.dataset.theme = next;
     const meta = document.querySelector('meta[name="color-scheme"]'); if (meta) meta.setAttribute("content", next === "dark" || next === "dark-paper" ? "dark" : "light");
     document.querySelectorAll("[data-theme-opt]").forEach((b) => { const act = b.getAttribute("data-theme-opt") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); }); return next;
   }
-  function applyTheme(theme) { const next = syncThemeDom(theme); storeVal(globalScope.localStorage, THEME_KEY, next); if (typeof globalScope.CustomEvent === "function") globalScope.dispatchEvent(new globalScope.CustomEvent("netutils-theme-changed", { detail: { theme: next } })); }
-  function applyDensity(density) { const next = density === "d3" ? "d3" : "d2"; document.documentElement.dataset.density = next; document.querySelectorAll("#densityToggle [data-density]").forEach((b) => { const act = b.getAttribute("data-density") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); }); storeVal(globalScope.localStorage, DENSITY_KEY, next); }
+  function applyTheme(theme) { const next = syncThemeDom(theme); OAW_THEME_KEYS.forEach((k) => storeVal(k, next)); if (typeof globalScope.CustomEvent === "function") ["netutils-theme-changed", "oaw:theme-change"].forEach((ev) => globalScope.dispatchEvent(new globalScope.CustomEvent(ev, { detail: { theme: next } }))); }
+  function applyDensity(density) { const next = density === "d3" ? "d3" : "d2"; document.documentElement.dataset.density = next; document.querySelectorAll("#densityToggle [data-density]").forEach((b) => { const act = b.getAttribute("data-density") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); }); storeVal(DENSITY_KEY, next); }
   const isNativePopover = () => typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover");
   const clearPopoverPos = (pop) => { if (!pop) return; Object.assign(pop.style, { position: "", margin: "", inset: "", top: "", left: "" }); pop.style.removeProperty("position-anchor"); };
   function clampPopover(btn, pop, alignEnd) {
@@ -425,8 +427,9 @@
   function initAppearanceControls() {
     on("themeOptionGroup", "click", (ev) => { const opt = ev.target.closest("[data-theme-opt]"); if (opt) applyTheme(opt.getAttribute("data-theme-opt")); });
     wireSegmented("densityToggle", "data-density", applyDensity); wirePopoverPair("appearanceBtn", "appearancePopover", true); wirePopoverPair("demoBadgeBtn", "demoModePopover", false);
-    globalScope.addEventListener("storage", (ev) => { if (ev.key === null || ev.key === THEME_KEY) syncThemeDom(storeVal(globalScope.localStorage, THEME_KEY) || "white"); if (ev.key === null || ev.key === DENSITY_KEY) applyDensity(storeVal(globalScope.localStorage, DENSITY_KEY) || "d2"); });
-    globalScope.addEventListener("netutils-theme-changed", (ev) => { const next = ev && ev.detail && ev.detail.theme; if (THEMES[next] && next !== document.documentElement.dataset.theme) syncThemeDom(next); });
+    globalScope.addEventListener("storage", (ev) => { if (ev.key === null || OAW_THEME_KEYS.indexOf(ev.key) >= 0) syncThemeDom((ev.newValue && THEMES[ev.newValue] === 1) ? ev.newValue : (readSyncedTheme() || "white")); if (ev.key === null || ev.key === DENSITY_KEY) applyDensity(storeVal(DENSITY_KEY) || "d2"); });
+    const onThemeEvent = (ev) => { const next = ev && ev.detail && ev.detail.theme; if (THEMES[next] === 1 && next !== document.documentElement.dataset.theme) syncThemeDom(next); };
+    ["netutils-theme-changed", "oaw:theme-change", "v9-theme-changed"].forEach((name) => globalScope.addEventListener(name, onThemeEvent));
   }
   function exitDemoMode(ev) {
     if (ev) ev.preventDefault(); closeAllPopovers();
@@ -460,8 +463,8 @@
   }
   function scrubUrlPassphrase() { const u = new URLSearchParams(globalScope.location.search), p = u.has("passphrase") ? (u.get("passphrase") || "").trim() : ""; if (u.has("passphrase")) { u.delete("passphrase"); const qs = u.toString(), nxt = globalScope.location.pathname + (qs ? "?" + qs : "") + (globalScope.location.hash || ""); if (globalScope.history && typeof globalScope.history.replaceState === "function") { try { globalScope.history.replaceState(null, "", nxt); } catch (_) {} } } return { urlParams: u, urlPassphrase: p }; }
   async function init() {
-    const { urlParams, urlPassphrase } = scrubUrlPassphrase();
-    applyTheme(document.documentElement.dataset.theme || storeVal(globalScope.localStorage, THEME_KEY) || "white"); applyDensity(storeVal(globalScope.localStorage, DENSITY_KEY) || document.documentElement.dataset.density || "d2");
+    const { urlParams, urlPassphrase } = scrubUrlPassphrase(), qTheme = urlParams.get("theme");
+    syncThemeDom((THEMES[qTheme] === 1 ? qTheme : "") || readSyncedTheme() || document.documentElement.dataset.theme || "white"); applyDensity(storeVal(DENSITY_KEY) || document.documentElement.dataset.density || "d2");
     globalScope.NetUtilsStudio = { apiFetch, setCalmCancelled, applyTheme, applyDensity, selectTool, ensureRunSurfaceVisible };
     if (railApi()) railApi().init({ onSelect: selectTool, bindDialogDismiss }); if (inspectorApi()) inspectorApi().init({ bindDialogDismiss, onPivot: handleInspectorPivot });
     if (resultsApi()) resultsApi().init({

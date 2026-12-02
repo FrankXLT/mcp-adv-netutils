@@ -71,7 +71,7 @@ const (
 	modeHTTP
 	modeWatchlistOnce
 
-	defaultVersion        = "2.2.1"
+	defaultVersion        = "2.3.0"
 	defaultHTTPAddr       = ":8000"
 	defaultWatchlistFile  = "watchlist.yaml"
 	defaultAppWatchlist   = "/app/watchlist.yaml"

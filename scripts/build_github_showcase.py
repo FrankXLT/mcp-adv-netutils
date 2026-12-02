@@ -5,7 +5,7 @@ scripts/build_github_showcase.py — Build & Privacy-Audit Public Static GitHub 
 Produces a self-contained, zero-backend Three-Route static bundle (`index.html`,
 `demo/index.html`, `docs/index.html`) in `build/gh-pages/`:
   - `.nojekyll` + relative `./` / `../` asset URLs
-  - Embedded 4-theme Operator Studio (`demo/index.html`) with `window.NETUTILS_STATIC_DEMO = true`,
+  - Embedded 4-theme Network Studio (`demo/index.html`) with `window.NETUTILS_STATIC_DEMO = true`,
     `demo/demo_snapshot.js`, unified 46px `OAW Projects` topbar, and `../assets/site.js`
   - Metadata-stripped PNGs (`tEXt`/`zTXt`/`iTXt`/`eXIf`/`tIME` chunks removed)
   - Fail-closed 0-leak privacy gate (`scan_showcase_privacy`)
@@ -23,38 +23,32 @@ import sys
 import tempfile
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+
+from site_docs_compiler import (  # noqa: E402
+    compile_docs_payload,
+    extract_mcp_tools,
+    extract_studio_views,
+    write_docs_data_js,
+)
+from site_search_index import build_search_index, write_search_index  # noqa: E402
+
+REPO_ROOT = _SCRIPTS_DIR.parent
+SITE_DIR = REPO_ROOT / "site"
 
 _PNG_SIG = b"\x89PNG\r\n\x1a\n"
 _PNG_META_CHUNKS = frozenset({b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME"})
 _TEXT_EXTS = frozenset({".html", ".js", ".css", ".json", ".svg", ".md", ".webmanifest"})
 _REQUIRED_ROUTES = ("index.html", "demo/index.html", "docs/index.html")
 _DEMO_WEBUI_ASSETS = (
-    "tokens.css",
-    "studio.css",
-    "studio_rail.css",
-    "studio_overlays.css",
-    "studio_wave2.css",
-    "charts.js",
-    "charts_wave2.js",
-    "studio_visuals.js",
-    "studio_rail.js",
-    "studio_inspector.js",
-    "studio_home_views.js",
-    "studio_destinations.js",
-    "studio_tool_views.js",
-    "studio_discover_views.js",
-    "studio_wave2_views.js",
-    "studio_watcher.js",
-    "studio_results.js",
-    "studio_progress.js",
-    "studio.js",
+    "tokens.css", "studio.css", "studio_rail.css", "studio_overlays.css", "studio_wave2.css",
+    "theme_boot.js", "charts.js", "charts_wave2.js", "studio_visuals.js", "studio_rail.js", "studio_inspector.js",
+    "studio_home_views.js", "studio_destinations.js", "studio_tool_views.js", "studio_discover_views.js",
+    "studio_wave2_views.js", "studio_watcher.js", "studio_results.js", "studio_progress.js", "studio.js",
 )
-_DEMO_VENDOR_ASSETS = (
-    "echarts.min.js",
-    "quiet-evidence-bundle.js",
-    "quiet-evidence-bundle.css",
-)
+_DEMO_VENDOR_ASSETS = ("echarts.min.js", "quiet-evidence-bundle.js", "quiet-evidence-bundle.css")
 _REQUIRED_DEMO_FILES = tuple(f"demo/{name}" for name in _DEMO_WEBUI_ASSETS) + tuple(
     f"demo/vendor/{name}" for name in _DEMO_VENDOR_ASSETS
 )
@@ -65,11 +59,17 @@ _ALLOWED_PUBLIC_STRINGS = (
     "https://github.com/FrankXLT/mcp-adv-netutils",
     "github.com/FrankXLT/mcp-adv-netutils",
     "raw.githubusercontent.com/FrankXLT/mcp-adv-netutils",
+    "https://raw.githubusercontent.com/FrankXLT/.github/main/",
     "https://FrankXLT.github.io/mcp-adv-netutils",
     "FrankXLT.github.io/mcp-adv-netutils",
     "ghcr.io/frankxlt/mcp-adv-netutils",
+    "io.github.FrankXLT/mcp-adv-netutils",
+    "io.github.frankxlt",
     "FrankXLT/mcp-adv-netutils",
+    "https://github.com/sponsors/FrankXLT",
+    "FrankXLT Supporters Hall of Fame",
     "https://github.com/FrankXLT",
+    "github.com/frankxlt",
     "@FrankXLT",
     "https://projects.oaworkbench.org/mcp-adv-netutils/",
     "https://projects.oaworkbench.org/agy-nexus-mcp/",
@@ -78,8 +78,16 @@ _ALLOWED_PUBLIC_STRINGS = (
     "https://projects.oaworkbench.org",
     "https://learn.oaworkbench.org/",
     "https://learn.oaworkbench.org",
+    "https://research.oaworkbench.org/",
+    "https://research.oaworkbench.org",
     "https://www.oaworkbench.org/",
     "https://www.oaworkbench.org",
+    "https://oaworkbench.org/",
+    "https://oaworkbench.org",
+    "workstation.example",
+    "nas-01.example",
+    "gw-core.example",
+    "api.example.com",
     "@users.noreply.github.com",
     "/home/dev/",
     "/home/dev",
@@ -90,8 +98,11 @@ _RFC1918_RE = re.compile(
     r"\b(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b"
 )
 _MAC_RE = re.compile(r"\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b", re.I)
-_HOME_PATH_RE = re.compile(r"/home/([A-Za-z0-9._-]+)")
+_HOME_PATH_RE = re.compile(r"(?:/home|/Users)/([A-Za-z0-9._-]+)")
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+_SERENITY_RE = re.compile(r"serenitycreek\.net", re.I)
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@(?!example\.(?:com|org|net)\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", re.I)
+_GENERATED_AT_RE = re.compile(rb'"generatedAt":"[^"]+"')
 
 
 def strip_png_metadata(src_path: Path, dst_path: Path) -> None:
@@ -145,10 +156,13 @@ def _extract_demo_oaw_topbar(site_index_path: Path) -> str:
     m = re.search(r'(<header\s+id="oawTopbar"\s+class="oaw-topbar"[^>]*>[\s\S]*?</header>)', raw)
     if not m:
         raise RuntimeError(f"Missing #oawTopbar header in {site_index_path}")
-    bar = m.group(1)
     bar = (
-        bar.replace('href="./demo/"', 'href="__OAW_DEMO__"', 2)
+        m.group(1)
+        .replace('href="./demo/"', 'href="__OAW_DEMO__"', 2)
         .replace('href="./docs/"', 'href="../docs/"')
+        .replace('href="./assets/', 'href="../assets/')
+        .replace('src="./assets/', 'src="../assets/')
+        .replace('data-search-index="./search-index.json"', 'data-search-index="../search-index.json"')
         .replace('href="./"', 'href="../"')
         .replace('href="__OAW_DEMO__"', 'href="./"')
     )
@@ -174,14 +188,19 @@ def _extract_demo_oaw_topbar(site_index_path: Path) -> str:
 
 
 def _rewrite_demo_index_for_static(html_text: str, topbar_html: str) -> str:
-    """Inject OAW topbar, static demo snapshot flag/script, and site.js into `demo/index.html`."""
+    """Inject OAW topbar, static demo snapshot flag/script, site.js, and oaw_search into `demo/index.html`."""
     out = html_text
     css_anchor = '<link rel="stylesheet" href="./studio.css">'
     if css_anchor not in out:
         raise RuntimeError("Missing ./studio.css link in internal/webui/assets/index.html")
     out = out.replace(
         css_anchor,
-        f'<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">\n  {css_anchor}\n  <link rel="stylesheet" href="../assets/oaw_topbar.css">',
+        (
+            f'<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">\n'
+            f'  {css_anchor}\n'
+            f'  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.3.0" />\n'
+            f'  <link rel="stylesheet" href="../assets/oaw_search.css?v=2.3.0" />'
+        ),
         1,
     )
 
@@ -196,7 +215,11 @@ def _rewrite_demo_index_for_static(html_text: str, topbar_html: str) -> str:
     )
     out = out.replace(
         studio_anchor,
-        f'{studio_anchor}\n  <script defer src="../assets/site.js"></script>',
+        (
+            f'{studio_anchor}\n'
+            f'  <script defer src="../assets/site.js?v=2.3.0"></script>\n'
+            f'  <script defer src="../assets/oaw_search.js?v=2.3.0"></script>'
+        ),
         1,
     )
 
@@ -233,7 +256,7 @@ def _load_privacy_inputs() -> tuple[set[str], set[str], set[str]]:
                 if not s or s.startswith("#") or "=" not in s:
                     continue
                 val = s.split("=", 1)[1].strip().strip("\"'")
-                if len(val) >= 8 and "/" not in val:
+                if len(val) >= 8 and not val.startswith(("/", "http://", "https://")) and " " not in val:
                     secrets.add(val.lower())
 
     brain_dir = Path.home() / ".gemini" / "antigravity" / "brain"
@@ -286,10 +309,10 @@ def _scan_text_file_privacy(
     findings: list[str] = []
     txt = fp.read_text(encoding="utf-8", errors="ignore")
 
-    for user_match in _HOME_PATH_RE.findall(txt):
-        u_low = user_match.lower()
+    for hm in _HOME_PATH_RE.finditer(txt):
+        u_low = hm.group(1).lower()
         if u_low != "dev" and (u_low in all_users or u_low not in _GENERIC_OS_USERS):
-            findings.append(f"{rel}: leaked /home/{user_match} path")
+            findings.append(f"{rel}: leaked home path `{hm.group(0)}`")
 
     sanitized = txt
     for allow in sorted(_ALLOWED_PUBLIC_STRINGS, key=len, reverse=True):
@@ -300,6 +323,10 @@ def _scan_text_file_privacy(
         findings.append(f"{rel}: disallowed .lan domain `{m}`")
     for m in _RFC1918_RE.findall(sanitized):
         findings.append(f"{rel}: RFC1918 private IP `{m}`")
+    for m in _SERENITY_RE.findall(sanitized):
+        findings.append(f"{rel}: disallowed personal domain `{m}`")
+    for m in _EMAIL_RE.findall(sanitized):
+        findings.append(f"{rel}: disallowed email address `{m}`")
     for m in _MAC_RE.findall(sanitized):
         norm = m.lower().replace("-", ":")
         if not norm.startswith(_ALLOWED_MAC_PREFIXES):
@@ -317,7 +344,7 @@ def _scan_text_file_privacy(
 
 
 def scan_showcase_privacy(out_dir: Path) -> list[str]:
-    """Fail-closed scanner ensuring 0 leaked .lan domains, RFC1918 IPs, real MACs, usernames, UUIDs, secrets, or PNG metadata."""
+    """Fail-closed scanner ensuring 0 leaked .lan domains, RFC1918 IPs, emails, MACs, usernames, UUIDs, secrets, or PNG metadata."""
     findings: list[str] = []
     all_users, secrets, live_uuids = _load_privacy_inputs()
     standalone_users = {u for u in all_users if len(u) >= 3 and u not in _GENERIC_OS_USERS}
@@ -334,13 +361,11 @@ def scan_showcase_privacy(out_dir: Path) -> list[str]:
     return findings
 
 
-def build_showcase(out_dir: Path) -> dict[str, Any]:
-    """Assemble the static Three-Route Public Showcase in `out_dir`."""
-    site_dir = REPO_ROOT / "site"
+def build_showcase(out_dir: Path, sync_site: bool = True) -> dict[str, Any]:
+    """Assemble the static Three-Route Public Showcase in `out_dir` and compile docs/search artifacts."""
+    site_dir = SITE_DIR
     webui_dir = REPO_ROOT / "internal" / "webui" / "assets"
-    assets_out = out_dir / "assets"
-    docs_out = out_dir / "docs"
-    demo_out = out_dir / "demo"
+    assets_out, docs_out, demo_out = out_dir / "assets", out_dir / "docs", out_dir / "demo"
 
     if out_dir.exists():
         shutil.rmtree(out_dir)
@@ -359,59 +384,89 @@ def build_showcase(out_dir: Path) -> dict[str, Any]:
         raise RuntimeError(f"Missing required vendor directory: {vendor_src}")
     shutil.copytree(vendor_src, demo_out / "vendor", dirs_exist_ok=True)
 
-    _write_demo_snapshot_js(
-        webui_dir / "demo_snapshots" / "demo_snapshot.json",
-        demo_out / "demo_snapshot.js",
-    )
-
+    _write_demo_snapshot_js(webui_dir / "demo_snapshots" / "demo_snapshot.json", demo_out / "demo_snapshot.js")
     topbar_html = _extract_demo_oaw_topbar(site_dir / "index.html")
-    demo_html = _rewrite_demo_index_for_static(
-        (webui_dir / "index.html").read_text(encoding="utf-8"),
-        topbar_html,
-    )
+    demo_html = _rewrite_demo_index_for_static((webui_dir / "index.html").read_text(encoding="utf-8"), topbar_html)
     (demo_out / "index.html").write_text(demo_html, encoding="utf-8")
 
-    missing = [r for r in (*_REQUIRED_ROUTES, *_REQUIRED_DEMO_FILES) if not (out_dir / r).is_file()]
+    studio_views = extract_studio_views(REPO_ROOT)
+    mcp_tools = extract_mcp_tools(REPO_ROOT)
+    docs_payload = compile_docs_payload(REPO_ROOT, studio_views=studio_views, mcp_tools=mcp_tools)
+    search_payload = build_search_index(REPO_ROOT, docs_payload, studio_views, mcp_tools)
+    write_docs_data_js(docs_payload, docs_out / "docs_data.js")
+    write_search_index(search_payload, out_dir / "search-index.json")
+
+    required = (*_REQUIRED_ROUTES, "docs/docs_data.js", "search-index.json", *_REQUIRED_DEMO_FILES)
+    missing = [r for r in required if not (out_dir / r).is_file()]
     if missing:
         raise RuntimeError(f"Missing required showcase files: {', '.join(missing)}")
 
+    findings = scan_showcase_privacy(out_dir)
+    if sync_site:
+        if findings:
+            raise RuntimeError(f"Privacy scan failed ({len(findings)} finding(s)); refusing to sync site/: {'; '.join(findings[:5])}")
+        write_docs_data_js(docs_payload, site_dir / "docs" / "docs_data.js")
+        write_search_index(search_payload, site_dir / "search-index.json")
+
     files = [p for p in out_dir.rglob("*") if p.is_file()]
     return {
-        "ok": True,
+        "ok": not findings,
         "out_dir": str(out_dir),
         "routes": list(_REQUIRED_ROUTES),
         "files": len(files),
         "bytes": sum(p.stat().st_size for p in files),
+        "docs_chapters": len(docs_payload.get("chapters") or []),
+        "search_entries": len(search_payload.get("entries") or []),
+        "privacy_findings": findings,
     }
 
 
+def _verify_site_sync(out_dir: Path) -> list[str]:
+    """Verify checked-in `site/docs/docs_data.js` and `site/search-index.json` exist and match `out_dir`."""
+    errors: list[str] = []
+    for rel in ("docs/docs_data.js", "search-index.json"):
+        site_fp, built_fp = SITE_DIR / rel, out_dir / rel
+        if not site_fp.is_file():
+            errors.append(f"Missing checked-in site/{rel}; run python3 scripts/build_github_showcase.py")
+            continue
+        site_bytes, built_bytes = site_fp.read_bytes(), built_fp.read_bytes()
+        if rel == "docs/docs_data.js":
+            site_norm = _GENERATED_AT_RE.sub(b'"generatedAt":"__TS__"', site_bytes)
+            built_norm = _GENERATED_AT_RE.sub(b'"generatedAt":"__TS__"', built_bytes)
+            if not _GENERATED_AT_RE.search(site_bytes) or site_norm != built_norm:
+                errors.append(f"Stale checked-in site/{rel}; run python3 scripts/build_github_showcase.py")
+        elif site_bytes != built_bytes:
+            errors.append(f"Stale checked-in site/{rel}; run python3 scripts/build_github_showcase.py")
+    return errors
+
+
 def _run_and_report(target: Path, *, check_mode: bool) -> int:
-    res = build_showcase(target)
-    findings = scan_showcase_privacy(target)
+    res = build_showcase(target, sync_site=not check_mode)
+    findings = res.get("privacy_findings") if "privacy_findings" in res else scan_showcase_privacy(target)
     if findings:
         print(f"[!] Privacy scan failed ({len(findings)} finding(s)):", file=sys.stderr)
         for item in findings[:20]:
             print(f"  - {item}", file=sys.stderr)
         return 1
+    if check_mode:
+        sync_errors = _verify_site_sync(target)
+        if sync_errors:
+            print("[!] Checked-in site artifact sync check failed:", file=sys.stderr)
+            for err in sync_errors:
+                print(f"  - {err}", file=sys.stderr)
+            return 1
     action = "Showcase check passed" if check_mode else f"Built showcase in {res['out_dir']}"
-    print(
-        f"[✓] {action} ({len(res['routes'])} routes, "
-        f"{res['files']} files, {res['bytes']} B, 0 leaks)"
-    )
+    print(f"[✓] {action} ({len(res['routes'])} routes, {res['files']} files, {res['bytes']} B, 0 leaks)")
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build & privacy-audit static GitHub Pages showcase.")
-    parser.add_argument(
-        "--out",
-        default=str(REPO_ROOT / "build" / "gh-pages"),
-        help="Output directory (default: build/gh-pages)",
-    )
+    parser.add_argument("--out", default=str(REPO_ROOT / "build" / "gh-pages"), help="Output directory (default: build/gh-pages)")
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Build in a temporary directory, verify routes & 0-leak privacy gate, and exit cleanly.",
+        help="Build in a temporary directory, verify routes, checked-in site artifacts & 0-leak privacy gate.",
     )
     args = parser.parse_args()
 

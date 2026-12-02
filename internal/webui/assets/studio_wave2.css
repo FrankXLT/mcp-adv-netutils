@@ -1,28 +1,44 @@
 @layer reset, tokens, shell, archetypes, evidence, views, utilities;
 
 @layer views {
-  /* Wave 2 Metrology KPI Strip */
+  /* Wave 2 Borderless 1px Hairline KPI Strip */
+  #runToolLedgerHost, #jobDrawerLedgerHost {
+    container-type: inline-size; container-name: wave2-kpi;
+  }
   .wave2-kpi-strip {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
-    gap: var(--density-grid-gap); min-inline-size: 0; max-inline-size: 100%;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0;
+    min-inline-size: 0; max-inline-size: 100%; border-block: 1px solid var(--border-hairline);
+    background: transparent;
   }
   .wave2-kpi-card {
-    display: flex; flex-direction: column; justify-content: space-between; gap: 0.25rem; min-inline-size: 0;
-    padding: var(--density-card-pad); border: 1px solid var(--border-hairline);
-    border-block-start: 2px solid var(--chart-1); border-radius: var(--radius-card);
-    background: var(--bg-surface); color: var(--text-primary);
+    display: flex; flex-direction: column; justify-content: space-between; gap: 0.2rem; min-inline-size: 0;
+    padding: 0.55rem 0.85rem; border: 0; border-radius: 0; background: transparent; color: var(--text-primary);
   }
-  .wave2-kpi-card:nth-child(4n+2) { border-block-start-color: var(--chart-2); }
-  .wave2-kpi-card:nth-child(4n+3) { border-block-start-color: var(--chart-3); }
-  .wave2-kpi-card:nth-child(4n+4) { border-block-start-color: var(--chart-4); }
-  .wave2-kpi-label { font-size: var(--ts-xs); font-weight: 600; color: var(--text-muted); overflow-wrap: anywhere; }
-  .wave2-kpi-value {
-    font-family: var(--font-mono); font-size: var(--ts-xl); font-weight: 700; font-variant-numeric: var(--font-nums);
-    line-height: 1.2; color: var(--text-primary); overflow-wrap: anywhere;
+  .wave2-kpi-card:first-child { padding-inline-start: 0.15rem; }
+  @container wave2-kpi (min-width: 561px) {
+    .wave2-kpi-card + .wave2-kpi-card { border-inline-start: 1px solid var(--border-hairline); }
   }
+  @container wave2-kpi (max-width: 560px) {
+    .wave2-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .wave2-kpi-card { padding: 0.5rem 0.65rem; border-inline-start: 0; }
+    .wave2-kpi-card:nth-child(odd) { padding-inline-start: 0.15rem; }
+    .wave2-kpi-card:nth-child(even) { border-inline-start: 1px solid var(--border-hairline); }
+    .wave2-kpi-card:nth-child(n+3) { border-block-start: 1px solid var(--border-hairline); }
+  }
+  .wave2-kpi-label { font-size: var(--ts-xs); font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wave2-kpi-value, .wave2-kpi-value-nowrap {
+    font-family: var(--font-mono); font-size: clamp(0.95rem, 0.88rem + 0.3vw, 1.25rem); font-weight: 700;
+    font-variant-numeric: var(--font-nums); line-height: 1.25; color: var(--text-primary); white-space: nowrap;
+    max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis;
+  }
+  .wave2-kpi-value-nowrap { display: inline-flex; align-items: center; gap: 0.38rem; }
   .wave2-kpi-meta {
     font-size: var(--ts-xs); font-variant-numeric: var(--font-nums); color: var(--text-secondary); overflow-wrap: anywhere;
   }
+  .inline-fill-track { fill: var(--bg-subtle); stroke: var(--border-hairline); stroke-width: 0.75; }
+  .inline-fill-bar { fill: var(--accent-primary); }
+  [data-tone="warn"] .inline-fill-bar { fill: var(--status-warn); }
+  [data-tone="fault"] .inline-fill-bar { fill: var(--status-err); }
 
   /* Bufferbloat Grade Badge */
   .bloat-grade-badge {
@@ -147,15 +163,8 @@
   @media (max-width: 639px) {
     #watchlistTable tr.node-group-row td::before { display: none; }
     .dest-assertions-grid { grid-template-columns: minmax(0, 1fr); }
-    .wave2-kpi-strip { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
     :is(#geoPingOptsWrap, #iperfOptsWrap, #wanSpeedOptsWrap) .va-field { flex: 1 1 100%; }
     :is(#geoPingOptsWrap, #iperfOptsWrap, #wanSpeedOptsWrap) :is(input, select) { min-block-size: var(--res-touch-min); }
-  }
-  @media (min-width: 900px) and (max-width: 1180px) {
-    .wave2-kpi-strip { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
-  }
-  @media (min-width: 1200px) {
-    .wave2-kpi-strip { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25rem), 1fr)); }
   }
   @media (prefers-reduced-motion: reduce) {
     .dest-assertions-details > summary::after { transition: none; }
@@ -164,7 +173,7 @@
     background: var(--bg-elevated); color: var(--text-primary); border-color: var(--border-strong);
   }
   @media (forced-colors: active) {
-    .wave2-kpi-card, .dest-assertions-details { border-color: CanvasText; }
+    .wave2-kpi-strip, .wave2-kpi-card, .dest-assertions-details { border-color: CanvasText; }
     .bloat-grade-badge, .assertion-pill, .incident-transition-badge {
       border-color: CanvasText; color: CanvasText; background: Canvas;
     }

@@ -2,12 +2,19 @@
   "use strict";
 
   const THEME_KEY = "netutils_theme", DENSITY_KEY = "netutils_density", ALLOWED_THEMES = { white: 1, paper: 1, "dark-paper": 1, dark: 1 };
+  const OAW_THEME_KEYS = ["oaw_theme_v99", "quiet-ui-site-theme", THEME_KEY];
   (function restoreEarlyThemeAndDensity() {
     let theme = "white", density = "d2";
     try {
       const q = new URLSearchParams(globalScope.location.search || "").get("theme");
-      const st = globalScope.localStorage.getItem(THEME_KEY), sd = globalScope.localStorage.getItem(DENSITY_KEY);
-      if (q && ALLOWED_THEMES[q]) theme = q; else if (st && ALLOWED_THEMES[st]) theme = st;
+      if (q && ALLOWED_THEMES[q] === 1) theme = q;
+      else {
+        for (let i = 0; i < OAW_THEME_KEYS.length; i += 1) {
+          const st = globalScope.localStorage.getItem(OAW_THEME_KEYS[i]);
+          if (st && ALLOWED_THEMES[st] === 1) { theme = st; break; }
+        }
+      }
+      const sd = globalScope.localStorage.getItem(DENSITY_KEY);
       if (sd === "d2" || sd === "d3") density = sd;
     } catch (_) {}
     document.documentElement.dataset.theme = theme; document.documentElement.dataset.density = density;
@@ -395,9 +402,10 @@
         legendData.push("Spike (clipped)");
         series.push({ name: "Spike (clipped)", type: "scatter", symbol: "triangle", symbolSize: 10, z: 6, itemStyle: { color: tok.statusDanger, borderColor: tok.bgSurface, borderWidth: 1.5 }, label: { show: true, position: "top", distance: 4, fontFamily: tok.fontMono, fontSize: 10, color: tok.statusDanger, textBorderColor: tok.bgElevated, textBorderWidth: 3, formatter: (p) => (spikePoints[p.dataIndex] ? fmtCompactSpike(spikePoints[p.dataIndex].rawPeak) + " ↑" : "") }, labelLayout: { hideOverlap: true }, data: spikePoints });
       }
+      const xMinInterval = range === "30d" ? (narrow ? 7 : 5) * 86400000 : (range === "7d" ? (narrow ? 2 : 1) * 86400000 : (narrow ? 4 : 3) * 3600000);
       return verticalChartBase(tok, {
         narrow, scale, legendData, series, nameGap: spikePoints.length ? 12 : 10, yNameAlign: "right",
-        xAxis: { type: "time", min: windowStartMs, max: windowEndMs, boundaryGap: false, splitNumber: narrow ? 4 : (range === "7d" ? 7 : 6), axisLine: { lineStyle: { color: tok.borderStrong } }, axisLabel: { color: tok.textSecondary, fontSize: 11, fontFamily: tok.fontMono, hideOverlap: true, formatter: (v) => fmtTimelineTick(v, range) } },
+        xAxis: { type: "time", min: windowStartMs, max: windowEndMs, minInterval: xMinInterval, boundaryGap: false, splitNumber: narrow ? 4 : (range === "7d" ? 5 : 6), axisLine: { lineStyle: { color: tok.borderStrong } }, axisLabel: { color: tok.textSecondary, fontSize: 11, fontFamily: tok.fontMono, hideOverlap: true, margin: 10, formatter: (v) => fmtTimelineTick(v, range) } },
         grid: { left: Math.max(52, String(scale.max).length * 7 + 18), right: spikePoints.length ? 26 : 18, top: spikePoints.length ? 36 : 28, bottom: narrow && spikePoints.length ? 62 : 52, containLabel: false },
         tipFmt: (params) => {
           const first = Array.isArray(params) ? params[0] : params, xVal = first ? (Array.isArray(first.value) ? first.value[0] : (first.data && Array.isArray(first.data.value) ? first.data.value[0] : first.axisValue)) : null;

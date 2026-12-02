@@ -5,27 +5,23 @@
 [![Project Showcase](https://img.shields.io/badge/OAW%20Projects-Overview%20%7C%20Demo%20%7C%20Docs-2563eb)](https://projects.oaworkbench.org/mcp-adv-netutils/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Advanced Network Utilities** (`mcp-adv-netutils`) is a pure-Go (`CGO_ENABLED=0`) [Model Context Protocol (MCP)](https://modelcontextprotocol.io/introduction) server, scheduled cron monitor, and embedded 4-theme **Operator Studio (`/web`)** engineered for Layer 1–Layer 7 diagnostics across home labs, multi-VLAN infrastructure, and container hosts.
+**Advanced Network Utilities** (`mcp-adv-netutils`) is a pure-Go (`CGO_ENABLED=0`) [Model Context Protocol (MCP)](https://modelcontextprotocol.io/introduction) server, scheduled cron monitor, and embedded 4-theme **Network Studio (`/web`)** engineered for Layer 1–Layer 7 diagnostics across home labs, multi-VLAN infrastructure, and container hosts.
 
-> **Interactive Showcase & Guides**: Visit [**projects.oaworkbench.org/mcp-adv-netutils/**](https://projects.oaworkbench.org/mcp-adv-netutils/) for the live zero-backend `?demo=1` Operator Studio (`./demo/`) and searchable plain-language guides (`./docs/`), or read [docs/WORKFLOWS.md](docs/WORKFLOWS.md) for the complete `WF-01..WF-08` behavioral baseline.
+> **Interactive Showcase & Guides**: Visit [**projects.oaworkbench.org/mcp-adv-netutils/**](https://projects.oaworkbench.org/mcp-adv-netutils/) for the live zero-backend `?demo=1` Network Studio (`./demo/`) and searchable plain-language guides (`./docs/`), or read [docs/WORKFLOWS.md](docs/WORKFLOWS.md) for the complete `WF-01..WF-08` behavioral baseline.
 
 ---
 
-## What's New in v2.3.0 (Wave 2)
+## What's New in v2.3.0
 
-- **Distributed Geo-Ping (`geo_ping`)**: Queries Globalping probe vantage points across `world`, `North America`, `Europe`, `Asia-Pacific`, `South America`, and `Oceania` (`ping`, `http`, `dns`, or `traceroute`) against public internet endpoints—separating local ISP glitches from global origin outages, with optional non-secret `GLOBALPING_TOKEN` support for higher limits.
-- **Pure-Go iPerf3 Probe (`iperf3_probe`)**: Built-in ESnet iPerf3 v3.x TCP/UDP control and data plane client (`port: 5201` default, `parallel: 1..8`, `1–15s` capped duration, Deadbolt-protected), capturing per-second throughput, TCP retransmits, UDP jitter, and packet loss.
-- **Opt-In WAN Speed & Loaded Bufferbloat (`wan_speed_test`)**: Explicit manual trigger (Deadbolt-protected) executing an idle RTT baseline alongside simultaneous download/upload + latency probing, grading bufferbloat **`A+`** (`< 5 ms`) through **`F`** (`>= 400 ms`) with dual-band Apache ECharts waveforms.
-- **Node-Grouped Watcher, HTTP/TLS/Body Assertions & Incident Log**: Groups `Scheduled Checks & Destination Uptime` by `node` (server/site), enforces `http_ping` & watchlist assertions (`http_method`, `expected_status`, `min_tls_days`, `body_contains`, `body_regex`), blocks cron scheduling of heavy bandwidth tests unless `allow_cron: true` is explicitly configured, and logs every state transition (`OK -> WARN`, `WARN -> OK (Recovered)`) into bounded 30-day SQLite **`cron_incidents`**.
-- **20-View Network Studio (`/web`)**: Expands the adaptive **N1 Left Tool Rail** to **20 interactive views** (adding **`Geo-Ping`**, **`iPerf3 Probe`**, and **`WAN Speed`** under `Path & Ping`), paired with **Edge-to-Edge `1px` Hairline Master-Detail Split** (`List | Chart | Split`), **Joined `40px` Command Bar**, **Sticky Bottom Telemetry Footer**, **`Info` `32×8` Tonal Micro-LED Strip**, **Inline Timing Whiskers / sparkbars**, **`IP Calculator` visual split bar**, and Apache ECharts (`renderer: 'svg'`) for Ping, iPerf3, WAN Speed, and Watcher timelines.
-- **38 Registered MCP Tools & Three-Tier ASCII Styles**: Combines `15` hardened core & utility tools, `7` active L2–L7 probes, `8` coordinated Diagnostic Recipes (`recipe_*`), `render_run_digest`, `4` Cron/Destinations/Archive tools, and `3` Deadbolt-protected / session controls (`unlock_netutils`, `lock_netutils`, plus Deadbolt-gated `iperf3_probe` / `wan_speed_test`), formatted deterministically in `default` (`72c`), `quick` (`<= 40c`), `rich` (`76c`), or `json` (`< 18.5 KB`).
-- **Zero Node.js / Zero `supergateway` Runtime**: Ships as a single static `CGO_ENABLED=0` Go binary inside a single-layer Alpine container (`USER netutils`, `setcap cap_net_raw+ep` via `RUN --mount=type=bind`), serving native `--stdio`, Streamable HTTP, backward-compatible `/sse`, `/web`, and `/healthz`.
+- **Wave 1 — Pure-Go Foundation, Security & 8 Diagnostic Recipes**: Single static `CGO_ENABLED=0` Go binary inside a single-layer Alpine container (`USER netutils`, `setcap cap_net_raw+ep`, zero Node.js / zero `supergateway`) serving `--stdio`, Streamable HTTP, `/sse`, `/web`, and `/healthz`; Two-Doorway access + Thirty-Minute Passphrase Deadbolt (`PASS_HASH`) + `TargetGuard`; pure-Go WAL SQLite (`netutils_jobs.db`, `?mode=ro` readers) with 30-day job retention and Two-Tick Alert Hysteresis (`watchlist.yaml`); plus **8 Diagnostic Recipes** (`recipe_*`), **5 bundled skills (`skills/`)**, and Three-Tier ASCII formatting (`default` `72c`, `quick` `<= 40c`, `rich` `76c`, `json` `< 18.5 KB`).
+- **Wave 2 — Distributed Geo-Ping, Pure-Go iPerf3, WAN Bufferbloat & 20-View Network Studio**: Adds **`geo_ping`** (Globalping regional probes across 6 regions), Deadbolt-protected **`iperf3_probe`** (`1–15s` cap, `1–8` streams), and opt-in **`wan_speed_test`** with **`A+`** (`< 5 ms`) through **`F`** (`>= 400 ms`) loaded bufferbloat grading and dual-band Apache ECharts waveforms—bringing the suite to **38 registered MCP tools** and expanding `/web` to **20 interactive views** (`32×8` `/24` tonal Micro-LED strip, horizontal path schematic, inline timing whiskers, Master-Detail `List | Chart | Split`, `IP Calculator` visual split bar, and node-grouped Watcher with HTTP/TLS/body assertions and 30-day `cron_incidents`).
+- **Wave 3 — Unified OAW Docs Portal, High-DPI Studio Plates, SVG Architecture & Scoped Search**: Unified **10-chapter grouped OAW `Docs` reader** compiled directly from repository sources, sanitized high-DPI Network Studio plates on **`Overview`** & **`Docs`**, inline **SVG architecture diagram**, **`38px` sticky mobile chapter subbar** + bottom chapter pager, **Scoped-First `Ctrl+K` global search** (`This Space` + `All OAW`), synchronized **`oaw_theme_v99`** 4-theme storage (`Pure White`, `Warm Paper`, `Dark`, `Dark Paper`), and shared Supporters footer.
 
 ---
 
 ## MCP Tool Suite
 
-`mcp-adv-netutils` v2.3.0 provides **`38` registered MCP tools** (`15` hardened core & utility + `7` active L2–L7 probes + `8` Diagnostic Recipes + `1` digest renderer + `4` Cron, Destinations & Archive + `3` Deadbolt session/audit controls, counting `unlock_netutils` and `lock_netutils` alongside the expanded active probe suite).
+`mcp-adv-netutils` v2.3.0 provides **`38` registered MCP tools** (`15` Core & Utility + `8` Active L2–L7 Probes + `8` Diagnostic Recipes + `7` Digest, Cron, Destinations & Deadbolt controls: `1` digest renderer, `4` Cron, Destinations & Archive, and `2` Deadbolt session controls `unlock_netutils` and `lock_netutils`).
 
 ### 1. Hardened Core & Utility Tools (15)
 
@@ -235,6 +231,12 @@ go test -race ./...
 
 ## Attribution & License
 
-Originally forked from [`patrickdappollonio/mcp-netutils`](https://github.com/patrickdappollonio/mcp-netutils) and expanded into **Advanced Network Utilities** (`FrankXLT/mcp-adv-netutils`) with pure-Go single-binary transport, active L2–L7 diagnostics, Diagnostic Recipes, 30-day SQLite cron monitoring, and the embedded 4-theme Operator Studio.
+Originally forked from [`patrickdappollonio/mcp-netutils`](https://github.com/patrickdappollonio/mcp-netutils) and expanded into **Advanced Network Utilities** (`FrankXLT/mcp-adv-netutils`) with pure-Go single-binary transport, active L2–L7 diagnostics, Diagnostic Recipes, 30-day SQLite cron monitoring, and the embedded 4-theme Network Studio.
 
 Licensed under the MIT License — see [LICENSE](LICENSE).
+
+## Support
+
+All tools here are free and open—zero paywalls, zero delivery contracts. If this project saves you time, consider tipping via [GitHub Sponsors](https://github.com/sponsors/FrankXLT).
+
+<p align="center"><a href="https://github.com/sponsors/FrankXLT"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors-dark.svg" /><img src="https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors.svg" alt="FrankXLT Supporters Hall of Fame" width="800" /></picture></a></p>

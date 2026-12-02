@@ -3,26 +3,31 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#FFFFFF" />
-  <title>Advanced Network Utilities — Documentation</title>
-  <meta name="description" content="Complete reference for Advanced Network Utilities (mcp-adv-netutils): Operator Studio (/web) with 20-tool Left Rail, Joined 40px Command Bar, aligned tables with 1:1 inline row timing whiskers, 32×8 tonal Micro-LED strip, horizontal vector path schematic, Ping/iPerf3/WAN Speed ECharts, Topbar DEMO badge popover, node-grouped Watcher with HTTP/TLS/body assertions and Incident Log, and Saved Destinations; 38 registered MCP tools including geo_ping, iperf3_probe, wan_speed_test, network_info, ip_subnet_calc, and manage_saved_destinations; MCP and CLI terminal styles; 30-day cron retention; Docker and Linux deployment; and 5-layer security." />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Advanced Network Utilities v2.3.0 — Documentation Reader</title>
+  <meta name="description" content="10-chapter OAW Documentation Reader for Advanced Network Utilities v2.3.0: Network Studio (/web) 20 Studio views, 38 MCP tools, 8 Diagnostic Recipes, 5 bundled skills, Cron Watchlist retention, and 5-layer Deadbolt security." />
   <link rel="canonical" href="https://projects.oaworkbench.org/mcp-adv-netutils/docs/" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Advanced Network Utilities — Documentation" />
-  <meta property="og:description" content="Reference docs covering Operator Studio (/web), 38 registered MCP tools, global Geo-Ping, pure-Go iPerf3, WAN speed &amp; bufferbloat grading, 30-hop ECMP tracing, DNS AUTO sweeps, fused LAN radar, Saved Destinations, Docker and Linux deployment, 30-day node-grouped retention, and 5-layer Deadbolt security." />
+  <meta property="og:title" content="Advanced Network Utilities v2.3.0 — Documentation Reader" />
+  <meta property="og:description" content="10-chapter OAW Reader covering 20 Studio views, 38 MCP tools, 8 Diagnostic Recipes, 5 bundled skills, Docker &amp; Linux deployment, and 5-layer Deadbolt security." />
   <meta property="og:url" content="https://projects.oaworkbench.org/mcp-adv-netutils/docs/" />
   <meta property="og:image" content="https://projects.oaworkbench.org/mcp-adv-netutils/assets/social-preview.png" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="640" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Advanced Network Utilities v2.3.0 — Documentation Reader" />
+  <meta name="twitter:description" content="10-chapter OAW Reader for mcp-adv-netutils v2.3.0: 38 MCP tools, 20 Studio views, 8 Diagnostic Recipes, and 5 bundled skills." />
+  <meta name="twitter:image" content="https://projects.oaworkbench.org/mcp-adv-netutils/assets/social-preview.png" />
   <link rel="icon" href="../assets/icon.svg" type="image/svg+xml" />
-  <script>(function(){try{var a={white:1,paper:1,"dark-paper":1,dark:1};var p=new URLSearchParams(location.search).get("theme");var s=localStorage.getItem("netutils_theme");var t=(p&&Object.hasOwn(a,p))?p:((s&&Object.hasOwn(a,s))?s:"white");document.documentElement.setAttribute("data-theme",t);var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute("content",(t==="dark"||t==="dark-paper")?"dark":"light");}catch(_e){document.documentElement.setAttribute("data-theme","white");}})();</script>
+  <script>(function(){try{var a={white:1,paper:1,"dark-paper":1,dark:1},p=new URLSearchParams(location.search).get("theme"),ks=["oaw_theme_v99","quiet-ui-site-theme","netutils_theme"],s="",i,v;if(p&&Object.hasOwn(a,p))s=p;for(i=0;!s&&i<ks.length;i++){v=localStorage.getItem(ks[i]);if(v&&Object.hasOwn(a,v))s=v;}var t=s||"white";document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute("content",(t==="dark"||t==="dark-paper")?"dark":"light");}catch(_e){document.documentElement.dataset.theme="white";}})();</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&amp;display=swap" rel="stylesheet" referrerpolicy="no-referrer" />
-  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.3.0" />
   <link rel="stylesheet" href="../assets/site.css?v=2.3.0" />
+  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.3.0" />
+  <link rel="stylesheet" href="../assets/oaw_search.css?v=2.3.0" />
+  <link rel="stylesheet" href="../assets/docs.css?v=2.3.0" />
 </head>
 <body>
   <a class="oaw-skip-link" href="#mainContent">Skip to documentation</a>
@@ -34,7 +39,7 @@
       <div class="oaw-context-switcher">
         <button type="button" id="btnContextSwitcher" class="oaw-pill-trigger" popovertarget="oawContextPopover" aria-controls="oawContextPopover" aria-expanded="false">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.5" /><path d="M8 2.5v3M8 10.5v3M2.5 8h3M10.5 8h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /><circle cx="8" cy="8" r="1.5" fill="currentColor" /></svg>
-          <span class="oaw-pill-label">Advanced Network Utilities</span>
+          <span class="oaw-pill-label oaw-context-project-name">Advanced Network Utilities</span>
           <svg class="oaw-pill-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
         <div id="oawContextPopover" class="oaw-popover oaw-context-popover" popover="auto" aria-label="Project Switcher">
@@ -46,7 +51,7 @@
           <ul class="oaw-pop-list">
             <li><a class="oaw-pop-row is-active" href="../" aria-current="page">
               <span class="oaw-pop-icon-well" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.5" /><path d="M8 2.5v3M8 10.5v3M2.5 8h3M10.5 8h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /><circle cx="8" cy="8" r="1.5" fill="currentColor" /></svg></span>
-              <span class="oaw-pop-row-body"><span class="oaw-pop-row-title">Advanced Network Utilities</span><span class="oaw-pop-row-sub">Network checks, Saved Destinations &amp; 30d monitor</span></span>
+              <span class="oaw-pop-row-body"><span class="oaw-pop-row-title">Advanced Network Utilities</span><span class="oaw-pop-row-sub">38 MCP tools, 20 Studio views &amp; 30d monitor</span></span>
               <svg class="oaw-pop-check" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </a></li>
             <li><a class="oaw-pop-row" href="https://projects.oaworkbench.org/agy-nexus-mcp/" rel="noopener noreferrer">
@@ -55,14 +60,14 @@
             </a></li>
             <li><a class="oaw-pop-row" href="https://projects.oaworkbench.org/quiet-ui-skills/" rel="noopener noreferrer">
               <span class="oaw-pop-icon-well" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.5" /><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.4" /></svg></span>
-              <span class="oaw-pop-row-body"><span class="oaw-pop-row-title">Quiet User Interface Skills</span><span class="oaw-pop-row-sub">4-theme design system, SVG compilers &amp; layout checks</span></span>
+              <span class="oaw-pop-row-body"><span class="oaw-pop-row-title">OAW Design System Skills</span><span class="oaw-pop-row-sub">4-theme OAW Design Tokens, SVG compilers &amp; layout checks</span></span>
             </a></li>
           </ul>
           <div class="oaw-pop-mobile-tabs">
             <div class="oaw-pop-kicker">Pages</div>
             <div class="oaw-pop-tab-grid">
               <a class="oaw-pop-tab" href="../" data-oaw-tab="overview">Overview</a>
-              <a class="oaw-pop-tab" href="../demo/" data-oaw-tab="demo">Live Demo</a>
+              <a class="oaw-pop-tab" href="../demo/" data-oaw-tab="demo">Demo</a>
               <a class="oaw-pop-tab is-active" href="./" aria-current="page" data-oaw-tab="docs">Docs</a>
             </div>
           </div>
@@ -71,12 +76,18 @@
 
       <nav class="oaw-context-tabs" aria-label="Project sections">
         <a class="oaw-context-tab" href="../" data-oaw-tab="overview">Overview</a>
-        <a class="oaw-context-tab" href="../demo/" data-oaw-tab="demo">Live Demo</a>
+        <a class="oaw-context-tab" href="../demo/" data-oaw-tab="demo">Demo</a>
         <a class="oaw-context-tab is-active" href="./" aria-current="page" data-oaw-tab="docs">Docs</a>
       </nav>
     </div>
 
     <div class="oaw-topbar-right">
+      <button type="button" id="btnGlobalSearch" class="oaw-search-trigger" aria-haspopup="dialog" aria-controls="oawSearchDialog" data-search-index="../search-index.json" aria-label="Search documentation, views, and tools (Ctrl+K)">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.6" /><path d="m10.75 10.75 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+        <span class="oaw-search-trigger-label">Search</span>
+        <kbd class="oaw-search-kbd">Ctrl+K</kbd>
+      </button>
+
       <div class="oaw-pillar-launcher">
         <button type="button" id="btnPillarSwitcher" class="oaw-pillar-btn" popovertarget="oawPillarPopover" aria-controls="oawPillarPopover" aria-expanded="false" aria-label="Open Agentic Workbench Ecosystem" title="Open Agentic Workbench">
           <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
@@ -146,351 +157,77 @@
     </div>
   </header>
 
+  <div id="docsMobileSubbar" class="docs-mobile-subbar">
+    <button type="button" id="docsMobileMenuBtn" class="docs-mobile-menu-btn" aria-haspopup="dialog" aria-controls="docsTocDialog" aria-expanded="false">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+      <span>Chapters</span>
+    </button>
+    <span class="docs-mobile-sep" aria-hidden="true">/</span>
+    <span id="docsCurrentChapterTitle" class="docs-mobile-current">01 &middot; Project Overview</span>
+  </div>
+
   <main id="mainContent">
-    <div class="site-container docs-layout">
-      <aside class="docs-rail" aria-label="Documentation chapters and search">
-        <div class="docs-rail-head">
-          <span class="docs-rail-kicker">Reference Docs</span>
-          <button type="button" id="docsTocToggle" class="docs-toc-toggle" aria-expanded="false" aria-controls="docsTocNav">Chapters</button>
+    <div class="docs-shell">
+      <aside class="docs-rail" aria-label="Documentation chapters">
+        <div class="docs-rail-filter-wrap">
+          <label class="sr-only" for="docsSearchInput">Filter chapters and tools</label>
+          <input type="search" id="docsSearchInput" class="docs-rail-filter" placeholder="Filter chapters &amp; tools..." autocomplete="off" />
+          <button type="button" id="docsSearchClearBtn" hidden>Clear</button>
         </div>
-
-        <search class="docs-search" role="search">
-          <label class="sr-only" for="docsSearchInput">Search documentation topics</label>
-          <div class="docs-search-row">
-            <input id="docsSearchInput" type="search" placeholder="Search docs..." autocomplete="off" />
-            <button type="button" id="docsSearchClearBtn" hidden>Clear</button>
-          </div>
-          <div id="docsSearchStatus" role="status" aria-live="polite"></div>
-        </search>
-
-        <nav id="docsTocNav" class="docs-toc-nav" aria-label="Chapter contents">
-          <ul id="docsTocList"></ul>
+        <div id="docsSearchStatus" role="status" aria-live="polite"></div>
+        <nav id="docsTocNav" aria-label="Chapter outline">
+          <div id="docsTocList"></div>
         </nav>
       </aside>
 
       <div class="docs-main">
         <header class="docs-hero">
-          <span class="section-kicker">Advanced Network Utilities &middot; Documentation</span>
-          <h1 class="section-title">Guide &amp; Technical Reference</h1>
-          <p class="section-lead">Complete specification for <code>mcp-adv-netutils</code>: Docker &amp; Linux deployment, 20-view Operator Studio (<code>/web</code>), all 38 registered MCP tools (including <code>geo_ping</code>, <code>iperf3_probe</code>, <code>wan_speed_test</code>, <code>network_info</code>, <code>ip_subnet_calc</code>, and <code>manage_saved_destinations</code>), MCP &amp; CLI terminal formatting, 30-day node-grouped cron retention, security architecture, and bundled agent skills.</p>
-          <div id="docsHeroMeta" class="docs-meta-line"><span>v2.3.0</span><span>38 Registered MCP Tools</span><span>20 Studio Views</span></div>
+          <span class="docs-kicker">Documentation &middot; v<span id="docsVersion">2.3.0</span></span>
+          <h1 class="docs-title">Advanced Network Utilities Docs</h1>
+          <div id="docsHeroMeta" class="docs-meta-line"><span>v2.3.0</span><span>10-Chapter OAW Reader</span><span>38 MCP Tools</span><span>20 Studio Views</span></div>
         </header>
-        <section id="docsEmptyState" class="hidden" aria-live="polite">
+
+        <section id="docsEmptyState" class="hidden" hidden aria-live="polite">
           <h2 class="card-title">No documentation matched &ldquo;<span id="docsEmptyQuery"></span>&rdquo;</h2>
-          <p class="card-body">Try keywords like <code>stdio</code>, <code>geo_ping</code>, <code>iperf3_probe</code>, <code>wan_speed_test</code>, <code>network_info</code>, <code>ip_subnet_calc</code>, <code>manage_saved_destinations</code>, <code>echarts</code>, <code>PASS_HASH</code>, or jump straight to a section below:</p>
-          <div class="docs-empty-actions"><button type="button" id="docsResetSearchBtn" class="site-btn site-btn-primary" data-docs-reset="1">Clear search</button><a class="docs-empty-jump" href="#doc-quickstart">Docker &amp; Deployment</a><a class="docs-empty-jump" href="#doc-studio">Operator Studio (/web)</a><a class="docs-empty-jump" href="#doc-tools">38 MCP Tools</a><a class="docs-empty-jump" href="#doc-security">Security Architecture</a></div>
+          <p class="card-body">Try terms like <code>geo_ping</code>, <code>iperf3_probe</code>, <code>wan_speed_test</code>, <code>PASS_HASH</code>, or jump directly to a chapter below:</p>
+          <div class="docs-empty-actions">
+            <button type="button" id="docsResetSearchBtn" class="site-btn site-btn-primary" data-docs-reset="1">Clear filter</button>
+            <a class="docs-empty-jump" href="#ch-overview">01 &middot; Overview</a>
+            <a class="docs-empty-jump" href="#ch-studio">05 &middot; Network Studio</a>
+            <a class="docs-empty-jump" href="#ch-tools">06 &middot; 38 Tools &amp; Skills</a>
+            <a class="docs-empty-jump" href="#ch-security">08 &middot; Security &amp; Deploy</a>
+          </div>
         </section>
 
-        <article id="docsArticleHost" aria-label="Documentation chapters">
-          <section id="doc-quickstart" class="docs-chapter" data-doc-section="1" data-slug="quickstart" data-doc-group="Getting Started" data-doc-title="Docker &amp; Linux Deployment" data-keywords="docker linux deployment cgo_enabled cap_net_raw stdio http sse compose binary healthz path_secret lan_mcp_token globalping_token" tabindex="-1">
-            <header class="docs-chapter-header">
-              <span class="docs-chapter-kicker">Getting Started</span>
-              <h2 class="docs-chapter-title">Docker &amp; Linux Deployment</h2>
-              <p class="docs-chapter-summary">Single-binary <code>CGO_ENABLED=0</code> deployment over local <code>--stdio</code> or native Go <code>--http</code> with zero Node.js or <code>supergateway</code>.</p>
-            </header>
-            <div class="docs-prose">
-              <p>The multi-stage build compiles a static <code>CGO_ENABLED=0</code> pure-Go binary into a single-layer Alpine runtime image. Using <code>RUN --mount=type=bind</code> and <code>setcap cap_net_raw+ep /usr/local/bin/mcp-adv-netutils</code> avoids duplicating the binary across layers while granting raw ICMP/ARP socket privileges to unprivileged <code>USER netutils</code>.</p>
-              <h3>Container &amp; Native Go Quickstart</h3>
-              <pre><code># Local --stdio mode (zero open ports, zero secrets)
-docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio
-# Static CGO_ENABLED=0 build &amp; HTTP + Cron + /web startup (+ offline tests: go test -race ./...)
-CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -trimpath -tags netgo -o mcp-adv-netutils .
-./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data --watchlist=./watchlist.yaml</code></pre>
-              <h3>Docker Compose Pattern</h3>
-              <p>Grant <code>NET_RAW</code> for ICMP, path MTU, and ARP probes, mount <code>/data</code> for persistent SQLite storage, and optionally pass non-secret <code>GLOBALPING_TOKEN</code> to raise Globalping probe limits. On older container kernels (such as Synology DSM 4.4), omit <code>runc exec</code> container healthchecks and monitor <code>GET /healthz</code> externally.</p>
-              <pre><code>services:
-  mcp-netutils:
-    image: ghcr.io/frankxlt/mcp-adv-netutils:latest
-    restart: unless-stopped
-    init: true
-    cap_add: [NET_RAW]
-    environment: [PASS_HASH=${PASS_HASH}, PATH_SECRET=${PATH_SECRET}, LAN_MCP_TOKEN=${LAN_MCP_TOKEN}, GLOBALPING_TOKEN=${GLOBALPING_TOKEN}]
-    command: ["--http", "--http-addr=:8000", "--data-dir=/data", "--max-store-mb=256", "--watchlist=/app/watchlist.yaml"]
-    volumes: ["mcp_netutils_data:/data"]
-    ports: ["8000:8000"]</code></pre>
-              <h3>Two-Doorway Endpoints &amp; Client Config</h3>
-              <div class="doc-table-wrap va-table-wrap">
-              <table>
-                <thead><tr><th>Endpoint</th><th>Doorway</th><th>Auth &amp; Boundary</th></tr></thead>
-                <tbody>
-                  <tr><td><code>/{PATH_SECRET}/mcp</code></td><td>Remote Streamable HTTP</td><td>High-entropy secret path + 30m Passphrase Deadbolt</td></tr>
-                  <tr><td><code>/lan/{LAN_MCP_TOKEN}/mcp</code></td><td>LAN Streamable HTTP</td><td><code>LAN_MCP_TOKEN</code> + RFC1918 source check + proxy-header reject</td></tr>
-                  <tr><td><code>/sse</code></td><td>LAN Legacy SSE</td><td>Backward-compatible SSE stream, RFC1918-only &amp; no proxy headers</td></tr>
-                  <tr><td><code>/web</code></td><td>Operator Studio</td><td>Embedded 4-theme browser app with anti-CSRF <code>Origin</code>/<code>Host</code> checks</td></tr>
-                  <tr><td><code>/healthz</code></td><td>Liveness Probe</td><td>Unauthenticated JSON readiness check for external monitors</td></tr>
-                </tbody>
-              </table>
-              </div>
-              <pre><code>{
-  "mcpServers": {
-    "netutils-lan": { "url": "http://netutils.example:8000/lan/TOKEN/mcp" },
-    "netutils-stdio": { "command": "docker", "args": ["run", "-i", "--rm", "ghcr.io/frankxlt/mcp-adv-netutils:latest", "--stdio"] }
-  }
-}</code></pre>
-            </div>
-          </section>
-
-          <section id="doc-studio" class="docs-chapter" data-doc-section="1" data-slug="studio" data-doc-group="Operator Console" data-doc-title="Operator Studio (/web &amp; ./demo/)" data-keywords="web studio left rail 20 views geo-ping iperf3 wan speed joined 40px command bar demo badge popover inline row timing whiskers micro-led strip 32x8 horizontal vector path schematic ping packet waveform telemetry footer row detail inspector ip calculator echarts svg saved destinations scan pinned copy summary tsv dialog past run drawer run again compare kpi uptime active problems local network uaa laa watcher node assertions incident log" tabindex="-1">
-            <header class="docs-chapter-header">
-              <span class="docs-chapter-kicker">Operator Console</span>
-              <h2 class="docs-chapter-title">Operator Studio (<code>/web</code> &amp; <code>./demo/</code>)</h2>
-              <p class="docs-chapter-summary">Network Studio workbench with a 20-item Left Tool Rail, Joined <code>40px</code> Command Bar, Topbar <code>DEMO</code> badge popover, aligned tables with <code>1:1</code> inline row timing whiskers, <code>32&times;8</code> tonal Micro-LED strip, horizontal vector path schematic, Ping/iPerf3/WAN Speed/Watcher ECharts, Row Detail Inspector, and IP Calculator.</p>
-            </header>
-            <div class="docs-prose">
-              <p>Open <code>/web</code> from any desktop, tablet, or phone browser—or preview offline sample fixtures in the <a href="../demo/">Live Demo</a> (<code>?demo=1</code>), which shows a compact <strong>Topbar <code>DEMO</code> badge popover</strong> directly in the header—via a consolidated <strong>Appearance &#9662;</strong> dropdown uniting four themes (<code>Pure White</code>, <code>Warm Paper</code>, <code>Dark</code>, <code>Dark Paper</code>) and two spacing modes (<code>Comfortable</code> / <code>Compact</code>).</p>
-              <h3>Workspace Highlights</h3>
-              <ul>
-                <li><strong>20-Item Left Tool Rail, Joined <code>40px</code> Command Bar &amp; Sticky Telemetry Footer:</strong> Navigate <strong>Info</strong>, <strong>Watcher</strong>, <strong>Local Network</strong>, <strong>Subnet Scanner</strong>, <strong>Geo-Ping</strong>, <strong>iPerf3 Probe</strong>, <strong>WAN Speed</strong>, <strong>IP Calculator</strong>, and dedicated single-tool workspaces; launch targets from the unified <strong>Joined <code>40px</code> Command Bar</strong>; and monitor lock state, history size, and active status in the <strong>Sticky Bottom Telemetry Footer</strong>.</li>
-                <li><strong>Aligned Tables with <code>1:1</code> Inline Row Timing Whiskers &amp; Row Detail Inspector:</strong> Inspect Geo-Ping, Ping, Traceroute/MTR, DNS, HTTP/TLS, and Port Scan results in crisp aligned tables with proportional <strong><code>1:1</code> inline row timing whiskers</strong>, and click any check, probe, hop, DNS answer, or LAN device row to open the <strong>Row Detail Inspector</strong> with 1-click diagnostic pivots and Markdown/TSV export.</li>
-                <li><strong>Host <code>Info</code> <code>32&times;8</code> Tonal Micro-LED Strip &amp; <code>IP Calculator</code> Split Bar:</strong> Inspect live local interfaces and a compact <strong><code>32&times;8</code> tonal Micro-LED strip</strong> in <strong>Info</strong>, and slice CIDR blocks interactively with the <strong>IP Calculator</strong> visual split bar.</li>
-                <li><strong>Interactive KPI Triage Cards &amp; Saved Destinations:</strong> Clickable summary cards display <strong>24h Uptime %</strong> (<code>&mdash;</code> when no scheduled checks exist yet), <strong>Active Problems</strong>, <strong>Saved Destinations</strong>, and <strong>Saved History Size</strong>; manage favorites via <strong>+ Add Destination</strong>, <strong>Scan Pinned</strong>, and the unified <code>&lt;dialog&gt;</code> manager.</li>
-                <li><strong>Ping, iPerf3, WAN Speed &amp; Watcher ECharts + Path Schematic:</strong> Renders theme-aware ECharts (<code>renderer: 'svg'</code>) for <strong>Ping packet waveforms</strong>, <strong>iPerf3 throughput &amp; retransmits/jitter</strong>, <strong>WAN Speed dual-band throughput &amp; loaded bufferbloat (<code>A+</code>&ndash;<code>F</code>)</strong>, and <code>24h / 7d / 30d</code> <strong>Watcher</strong> timelines, plus a <strong>horizontal vector path schematic</strong> for 30-hop ECMP paths alongside an abortable <strong>In-Flight Progress Card</strong>.</li>
-                <li><strong>Fused Local Network Inventory:</strong> Search devices by name, IP, MAC, NetBIOS/UPnP label, or vendor, inspect <code>first_seen</code>/<code>last_seen</code> timestamps, choose a baseline, filter <strong>All</strong>, <strong>Physical Hardware</strong>, <strong>Containers &amp; VMs</strong>, and <strong>Changed vs. Baseline</strong>, and trigger 1-click <code>Ping</code>, <code>Check Ports</code>, physical-only <code>Wake</code>, and <code>Save</code> actions.</li>
-                <li><strong>Node-Grouped Watcher, Assertions, Incident Log &amp; Past Run Drawer:</strong> Inspect <code>24h / 7d / 30d</code> timelines, group scheduled checks by <code>node</code> with HTTP/TLS/body assertion pills, review state transitions in the <strong>Incident Log</strong>, or click any row in <strong>Past Check Runs</strong> to open a native modal drawer with <strong>Run Again &amp; Compare</strong>.</li>
-              </ul>
-            </div>
-          </section>
-
-          <section id="doc-tools" class="docs-chapter" data-doc-section="1" data-slug="tools" data-doc-group="Reference" data-doc-title="All 38 Registered MCP Tools" data-keywords="ping traceroute geo_ping iperf3_probe wan_speed_test mac_vendor_lookup tcp_port_scan dns_reverse_batch wol_wake network_info ip_subnet_calc arp_neighbor_sweep mtu_path_probe mtr_path_quality mdns_ssdp_discover split_dns_audit snmp_switch_port recipe_diff_ping recipe_lan_radar manage_saved_destinations render_run_digest unlock_netutils 38" tabindex="-1">
-            <header class="docs-chapter-header">
-              <span class="docs-chapter-kicker">Reference</span>
-              <h2 class="docs-chapter-title">All 38 Registered MCP Tools</h2>
-              <p class="docs-chapter-summary"><code>15</code> hardened core &amp; utility tools (adding <code>geo_ping</code>), <code>8</code> active L2–L7 probes (adding <code>iperf3_probe</code> &amp; opt-in <code>wan_speed_test</code>), <code>8</code> multi-probe recipes, <code>4</code> cron, destination &amp; archive tools (including <code>manage_saved_destinations</code>), <code>1</code> digest renderer, and <code>2</code> Deadbolt session controls (<strong>38 total registered MCP tools</strong>).</p>
-            </header>
-            <div class="docs-prose">
-              <div id="docsToolFilterBar" class="docs-empty-actions" role="group" aria-label="Filter registered MCP tools by category">
-                <button type="button" class="hero-cmd-pill is-selected" data-tool-filter="all" aria-pressed="true">All (38)</button>
-                <button type="button" class="hero-cmd-pill" data-tool-filter="core" aria-pressed="false">Core (15)</button>
-                <button type="button" class="hero-cmd-pill" data-tool-filter="probes" aria-pressed="false">Probes (8)</button>
-                <button type="button" class="hero-cmd-pill" data-tool-filter="recipes" aria-pressed="false">Recipes (8)</button>
-                <button type="button" class="hero-cmd-pill" data-tool-filter="manage" aria-pressed="false">Destinations, Cron &amp; Deadbolt (7)</button>
-              </div>
-              <p id="docsToolFilterStatus" class="quickstart-caption" role="status" aria-live="polite">Showing 38 of 38 registered MCP tools</p>
-
-              <div data-tool-section="core">
-              <h3>1. Hardened Core &amp; Utility Tools (15)</h3>
-              <div class="doc-table-wrap va-table-wrap">
-              <table>
-                <thead><tr><th>Tool</th><th>Layer</th><th>Capabilities &amp; Hardening</th></tr></thead>
-                <tbody>
-                  <tr><td><code>mac_vendor_lookup</code></td><td>L2</td><td>Embedded 39,800+ IEEE OUI table; classifies physical <code>[UAA]</code> vs virtual <code>[LAA]</code></td></tr>
-                  <tr><td><code>ping</code></td><td>L3</td><td>Per-call Echo ID isolation, IPv4/IPv6 TTL control messages, explicit <code>icmp</code> vs <code>tcp_fallback</code></td></tr>
-                  <tr><td><code>traceroute</code></td><td>L3</td><td>30-hop <code>IP_RECVERR</code> + ECMP multi-path probing, <code>protocol: auto|udp|icmp|tcp</code> fallback, bounded hop PTR lookups, and <code>--</code> target safety</td></tr>
-                  <tr><td><code>tcp_port_scan</code></td><td>L4</td><td>Concurrent TCP connect with single-resolution dial and presets (<code>common</code>, expanded <code>homelab</code>, <code>web</code>, <code>iot</code>)</td></tr>
-                  <tr><td><code>dns_reverse_batch</code></td><td>L7</td><td>Concurrent reverse PTR resolution capped at <code>256</code> validated IPs per call</td></tr>
-                  <tr><td><code>wol_wake</code></td><td>L2</td><td>Transmits 102-byte UDP Wake-on-LAN Magic Packet frames (port <code>7</code> or <code>9</code>)</td></tr>
-                  <tr><td><code>local_dns_query</code></td><td>L7</td><td>Queries OS local resolvers with <code>AUTO</code> parallel sweep (<code>A|AAAA|CNAME|MX|NS|TXT|SOA</code>), <code>ParsedSOA</code>, <code>RawText</code>, and <code>RecordTimings</code></td></tr>
-                  <tr><td><code>remote_dns_query</code></td><td>L7</td><td>Queries Cloudflare and Google DoH with <code>AUTO</code> parallel multi-record sweep, <code>ParsedSOA</code>, <code>RawText</code>, and <code>RecordTimings</code></td></tr>
-                  <tr><td><code>resolve_hostname</code></td><td>L7</td><td>Resolves IPv4, IPv6, or dual-stack host addresses</td></tr>
-                  <tr><td><code>whois_query</code></td><td>L7</td><td>Domain registration and registrar metadata lookup via WHOIS</td></tr>
-                  <tr><td><code>http_ping</code></td><td>L7</td><td>HTTP timing waterfall (<code>dns</code>, <code>conn</code>, <code>tls</code>, <code>ttfb</code>, <code>total</code>) with optional assertions (<code>http_method</code>, <code>expected_status</code>, <code>min_tls_days</code>, <code>body_contains</code>, <code>body_regex</code>)</td></tr>
-                  <tr><td><code>tls_certificate_check</code></td><td>L7</td><td>Verifies against <code>x509.SystemCertPool()</code> + wire intermediates; supports <code>Ed25519</code> keys</td></tr>
-                  <tr><td><code>network_info</code></td><td>L2/L3</td><td>Inspects host interfaces, active IPv4/IPv6 CIDRs, MACs, gateways, DNS servers, and adapter status</td></tr>
-                  <tr><td><code>ip_subnet_calc</code></td><td>L3</td><td>Computes CIDR network, broadcast, wildcard, usable host range, capacity, supernet, and subnet splits</td></tr>
-                  <tr><td><code>geo_ping</code></td><td>L3/L7</td><td>Distributed regional <code>ping</code>, <code>http</code>, <code>dns</code>, or <code>traceroute</code> checks via Globalping probes (public internet endpoints only; optional <code>GLOBALPING_TOKEN</code>)</td></tr>
-                </tbody>
-              </table>
-              </div>
-              </div>
-
-              <div data-tool-section="probes">
-              <h3>2. Active L2–L7 Probes (8)</h3>
-              <div class="doc-table-wrap va-table-wrap">
-              <table>
-                <thead><tr><th>Tool</th><th>Layer</th><th>Description</th></tr></thead>
-                <tbody>
-                  <tr><td><code>arp_neighbor_sweep</code></td><td>L2</td><td>OS/ARP neighbor discovery (<code>mdlayher/arp</code>) enriched with OUI vendors and UAA/LAA flags</td></tr>
-                  <tr><td><code>mtu_path_probe</code></td><td>L3</td><td>Sends DF-bit probes across <code>1500</code>, <code>1492</code>, <code>1420</code>, and <code>1280</code> bytes to detect path fragmentation black holes</td></tr>
-                  <tr><td><code>mtr_path_quality</code></td><td>L3</td><td>30-hop parallel per-TTL waves (<code>IP_RECVERR</code>, ECMP responder tracking, <code>protocol: auto|udp|icmp|tcp</code>), unique <code>(ID, Seq)</code> encoding, and silent transit router (<code>CoPP</code>) separation (<code>silent_transit_hops</code>, <code>dest_loss_pct</code>)</td></tr>
-                  <tr><td><code>mdns_ssdp_discover</code></td><td>L7</td><td>Bounded mDNS (<code>hashicorp/mdns</code>), SSDP/UPnP XML metadata fetch, and UDP 137 <code>NetBIOS NBSTAT</code> local discovery</td></tr>
-                  <tr><td><code>split_dns_audit</code></td><td>L7</td><td>Audits record parity (<code>AUTO</code> across <code>A|AAAA|CNAME|MX|NS|TXT|SOA</code>), <code>ParsedSOA</code>, <code>RecordTimings</code>, and TTL drift between internal resolvers and external DoH</td></tr>
-                  <tr><td><code>snmp_switch_port</code></td><td>L2</td><td>Read-only SNMP (<code>gosnmp</code>) switch port, VLAN, LLDP, and MAC FDB correlation</td></tr>
-                  <tr><td><code>iperf3_probe</code></td><td>L4</td><td>Pure-Go ESnet iPerf3 TCP/UDP throughput, retransmits, jitter, and packet loss client (Deadbolt-protected, <code>1–15s</code> cap, <code>1–8</code> parallel streams)</td></tr>
-                  <tr><td><code>wan_speed_test</code></td><td>L4/L7</td><td>Opt-in manual WAN download/upload speed test with simultaneous idle vs. loaded latency bufferbloat grading (<code>A+</code>..<code>F</code>, Deadbolt-protected)</td></tr>
-                </tbody>
-              </table>
-              </div>
-              </div>
-
-              <div data-tool-section="recipes">
-              <h3>3. Multi-Probe Recipes (8)</h3>
-              <div class="doc-table-wrap va-table-wrap">
-              <table>
-                <thead><tr><th>Recipe</th><th>Scope</th><th>What It Coordinates</th></tr></thead>
-                <tbody>
-                  <tr><td><code>recipe_diff_ping</code></td><td>L2–L4</td><td>Parallel 4-stage ladder (Local Adapter &rarr; Gateway &rarr; WireGuard/WAN &rarr; Public DNS) + ARP + TCP RST/SYN-ACK</td></tr>
-                  <tr><td><code>recipe_diff_dns</code></td><td>L7</td><td>Local resolver vs external DoH comparison to isolate split-horizon overrides</td></tr>
-                  <tr><td><code>recipe_diff_http</code></td><td>L7</td><td>Direct backend vs external reverse-proxy latency waterfall and status diff</td></tr>
-                  <tr><td><code>recipe_diff_snapshot</code></td><td>L2/L3</td><td>Compares live LAN inventory to baseline snapshot showing <code>[+]</code>, <code>[-]</code>, and <code>[~]</code> deltas</td></tr>
-                  <tr><td><code>recipe_host_card</code></td><td>L2–L7</td><td>Single-host summary combining DNS, ICMP/TCP reachability, open ports, TLS, and OUI vendor</td></tr>
-                  <tr><td><code>recipe_lan_radar</code></td><td>L2/L3/L7</td><td>Fused ARP sweep + embedded OUI + batch PTR + mDNS/SSDP/UPnP XML + UDP 137 NetBIOS NBSTAT + cross-VLAN TCP open/RST liveness + SNMP + SQLite <code>lan_devices</code> history grouped by UAA vs LAA</td></tr>
-                  <tr><td><code>recipe_path_autopsy</code></td><td>L3</td><td>Consolidated 30-hop <code>IP_RECVERR</code> ECMP hop loss/jitter matrix (<code>protocol: auto|udp|icmp|tcp</code>), route trace, and DF-bit path MTU ceiling</td></tr>
-                  <tr><td><code>recipe_wake_verify</code></td><td>L2–L4</td><td>Sends Magic Packet to a UAA MAC and polls ARP/ICMP/TCP until online</td></tr>
-                </tbody>
-              </table>
-              </div>
-              </div>
-
-              <div data-tool-section="manage">
-              <h3>4. Saved Destinations, Cron, Digest &amp; Deadbolt Controls (7)</h3>
-              <div class="doc-table-wrap va-table-wrap">
-              <table>
-                <thead><tr><th>Tool</th><th>Category</th><th>Behavior</th></tr></thead>
-                <tbody>
-                  <tr><td><code>manage_saved_destinations</code></td><td>Destinations</td><td><code>list</code> | <code>save</code> | <code>delete</code> | <code>run</code> persisted targets with <code>TargetGuard</code> validation, optional <code>assertions</code> (<code>node</code>, HTTP/TLS/body), and automatic <code>dest_&lt;id&gt;</code> cron watchlist synchronization</td></tr>
-                  <tr><td><code>get_cron_status</code></td><td>Cron / Archive</td><td>Sub-5ms <code>24h</code>, <code>7d</code>, and <code>30d</code> node-grouped health strips, <code>recent_incidents</code>, and active consecutive-failure alert counts</td></tr>
-                  <tr><td><code>manage_cron_watchlist</code></td><td>Cron / Archive</td><td>Inspects, adds, updates, pauses, resumes, runs, or removes <code>watchlist.yaml</code> entries (with <code>node</code>, <code>assertions</code>, and <code>allow_cron</code> guard)</td></tr>
-                  <tr><td><code>get_job_report</code></td><td>Cron / Archive</td><td>Re-pulls any persisted <code>job_id</code> diagnostic run within its <code>30d</code> <code>expires_at</code> window</td></tr>
-                  <tr><td><code>render_run_digest</code></td><td>Digest Renderer</td><td>Re-renders <code>job_ids</code> or runs 1-call time-window audits (<code>window</code>: <code>1h</code>/<code>6h</code>/<code>24h</code>/<code>7d</code>/<code>30d</code>, <code>since</code>/<code>until</code>, <code>target</code>, <code>tool_name</code>, <code>status</code>, <code>incidents_only</code>, <code>limit</code>, <code>window_summary</code> pass rate &amp; top problem targets) into <code>default</code>, <code>quick</code>, <code>rich</code>, or <code>json</code></td></tr>
-                  <tr><td><code>unlock_netutils</code></td><td>Deadbolt</td><td>Voice-normalizes passphrase and opens 30-minute Deadbolt window via SHA-256</td></tr>
-                  <tr><td><code>lock_netutils</code></td><td>Deadbolt</td><td>Immediately closes the Deadbolt window before the 30-minute timer expires</td></tr>
-                </tbody>
-              </table>
-              </div>
-              </div>
-            </div>
-          </section>
-
-          <section id="doc-ascii-styles" class="docs-chapter" data-doc-section="1" data-slug="ascii-styles" data-doc-group="Reference" data-doc-title="MCP &amp; CLI Terminal Output" data-keywords="style default quick rich json 72 40 76 18.5kb render_run_digest mobile 390px cli mcp terminal ascii" tabindex="-1">
-            <header class="docs-chapter-header">
-              <span class="docs-chapter-kicker">Reference</span>
-              <h2 class="docs-chapter-title">MCP &amp; CLI Terminal Output</h2>
-              <p class="docs-chapter-summary">Three-Tier ASCII formatting (<code>default</code>, <code>quick</code>, <code>rich</code>) and compact <code>json</code> scoped strictly to MCP clients and CLI terminals—while <code>/web</code> renders Ping, iPerf3, WAN Speed, and Watcher ECharts, horizontal vector path schematics, and aligned tables with <code>1:1</code> inline row timing whiskers.</p>
-            </header>
-            <div class="docs-prose">
-              <p>Browser operators in <strong>Network Studio (Operator Studio <code>/web</code>)</strong> inspect Ping, iPerf3, WAN Speed, and Watcher ECharts, horizontal vector path schematics, aligned tables with <code>1:1</code> inline row timing whiskers, and Markdown/TSV exports. For conversational MCP clients and terminal runs (including <code>--run-watchlist-once</code>), pass the <code>style</code> parameter to match the caller viewport:</p>
-              <div class="doc-table-wrap va-table-wrap">
-              <table>
-                <thead><tr><th><code>style</code></th><th>Width / Cap</th><th>Formatting Contract</th><th>Best Target Client</th></tr></thead>
-                <tbody>
-                  <tr><td><code>default</code></td><td><code>72</code> cols exact</td><td>Single-line header split, severity-sorted rows, and footer <code>job_id</code></td><td>Chat panes, IDE terminals, <code>900px</code> tablets</td></tr>
-                  <tr><td><code>quick</code></td><td><code>&le; 40</code> cols</td><td>Borderless compact lines with zero mid-row wrapping</td><td>Folded <code>390px</code> phones and mobile chat</td></tr>
-                  <tr><td><code>rich</code></td><td><code>76</code> cols boxed</td><td>Double-line TUI frame, sparklines, 30d health bar, and status legend</td><td><code>1440px+</code> desktops and CLI postmortems</td></tr>
-                  <tr><td><code>json</code></td><td><code>&lt; 18.5 KB</code></td><td><code>FAIL &rarr; WARN &rarr; OK</code> sorted rows; compacts <code>OK</code> rows first if capped</td><td>Automated MCP/CI pipelines and <code>/web</code> API</td></tr>
-                </tbody>
-              </table>
-              </div>
-              <div class="docs-callout" data-tone="tip">
-                <strong>Verbatim Display Rule:</strong> When displaying MCP terminal cards in chat, wrap <code>default</code>, <code>quick</code>, and <code>rich</code> output verbatim inside a fenced <code>text</code> code block so markdown engines never reflow fixed columns.
-              </div>
-              <p>To re-render archived runs or audit historical time windows over MCP without re-sending packets, call <code>render_run_digest</code> with <code>job_ids</code> or time-window filters (<code>window</code>: <code>1h</code>/<code>6h</code>/<code>24h</code>/<code>7d</code>/<code>30d</code>, <code>since</code>/<code>until</code>, <code>target</code>, <code>tool_name</code>, <code>status</code>, <code>incidents_only</code>, <code>limit</code>) for a <code>window_summary</code> pass rate and top problem targets in your chosen <code>style</code>.</p>
-            </div>
-          </section>
-
-          <section id="doc-cron-watchlist" class="docs-chapter" data-doc-section="1" data-slug="cron-watchlist" data-doc-group="Operations &amp; Security" data-doc-title="Cron Watchlist, Assertions &amp; 30d Retention" data-keywords="watchlist.yaml robfig cron sqlite wal netutils_jobs.db down-aging max-store-mb vacuum dest_ consecutive failure node assertions allow_cron cron_incidents incident log" tabindex="-1">
-            <header class="docs-chapter-header">
-              <span class="docs-chapter-kicker">Operations &amp; Security</span>
-              <h2 class="docs-chapter-title">Cron Watchlist, Assertions &amp; 30d Retention</h2>
-              <p class="docs-chapter-summary">Node-grouped background checks with HTTP/TLS/body assertions, state-change Incident Log, two-failure alert hysteresis, and bounded 30-day SQLite WAL storage.</p>
-            </header>
-            <div class="docs-prose">
-              <p><code>mcp-adv-netutils</code> embeds <code>robfig/cron/v3</code> (with <code>SkipIfStillRunning</code> overlap protection) to execute <code>watchlist.yaml</code> and synced <code>dest_&lt;id&gt;</code> Saved Destination schedules in <code>--http</code> mode, or once on demand via <code>--run-watchlist-once</code> for external <code>systemd</code> timers.</p>
-              <ul>
-                <li><strong>Node Grouping &amp; HTTP/TLS/Body Assertions:</strong> Group checks by server or site <code>node</code>, and enforce optional <code>assertions</code> (<code>http_method</code>, <code>expected_status</code>, <code>min_tls_days</code>, <code>body_contains</code>, <code>body_regex</code>) on HTTP watchlist entries and Saved Destinations.</li>
-                <li><strong>Opt-In Bandwidth Guard (<code>allow_cron: true</code>):</strong> Heavy bandwidth tools (<code>iperf3_probe</code>, <code>wan_speed_test</code>) are explicit manual triggers and are rejected from cron scheduling unless <code>args.allow_cron: true</code> is explicitly set.</li>
-                <li><strong>Two-Failure Alert Threshold &amp; <code>cron_incidents</code> Log:</strong> A single non-OK check records a soft pending state without firing an alert; status escalates only after <code>&gt;= 2</code> consecutive failed checks, while every state transition (<code>OK &rarr; WARN</code>, <code>WARN &rarr; OK</code>) is written to <code>cron_incidents</code> and displayed in Watcher&apos;s <strong>Incident Log</strong>.</li>
-                <li><strong>30-Day Job Archive (<code>netutils_jobs.db</code>):</strong> Pure-Go SQLite WAL storage (<code>modernc.org/sqlite</code>, read queries via <code>?mode=ro</code>) persists every manual, MCP, Saved Destination, and scheduled check plus <code>cron_incidents</code> with explicit <code>expires_at</code> timestamps.</li>
-                <li><strong>Bounded Storage Retention:</strong> Granular healthy <code>*/5m</code> ticks compact across <code>7d &rarr; 30d</code> while failures keep full diagnostic payloads; an hourly TTL reaper runs <code>PRAGMA incremental_vacuum</code> and enforces <code>--max-store-mb 256</code>.</li>
-              </ul>
-              <h3>Default <code>watchlist.yaml</code> Structure</h3>
-              <pre><code>jobs:
-  - id: wan-public-dns-ping
-    node: "1.1.1.1"
-    schedule: "*/5 * * * *"
-    tool: recipe_diff_ping
-    target: "1.1.1.1"
-    enabled: true
-  - id: wg-mtu-check
-    node: "1.1.1.1"
-    schedule: "*/15 * * * *"
-    tool: mtu_path_probe
-    target: "1.1.1.1"
-    enabled: true
-  - id: split-dns-diff
-    node: "example.com"
-    schedule: "0 */6 * * *"
-    tool: recipe_diff_dns
-    target: "example.com"
-    enabled: true
-  - id: edge-http-diff
-    node: "example.com"
-    schedule: "0 */6 * * *"
-    tool: recipe_diff_http
-    target: "https://example.com"
-    enabled: true
-    assertions:
-      http_method: GET
-      expected_status: "200-299"
-      min_tls_days: 14</code></pre>
-            </div>
-          </section>
-
-          <section id="doc-security" class="docs-chapter" data-doc-section="1" data-slug="security" data-doc-group="Operations &amp; Security" data-doc-title="Security Architecture" data-keywords="pass_hash deadbolt constanttimecompare voice normalization origin host csrf dns rebinding 169.254 allow-cidrs netutils cap_net_raw targetguard globalping_token" tabindex="-1">
-            <header class="docs-chapter-header">
-              <span class="docs-chapter-kicker">Operations &amp; Security</span>
-              <h2 class="docs-chapter-title">Security Architecture</h2>
-              <p class="docs-chapter-summary">Five fail-closed defense layers isolating remote doorways, LAN-only sockets, browser APIs, target CIDRs, and container privileges.</p>
-            </header>
-            <div class="docs-prose">
-              <div class="doc-table-wrap va-table-wrap">
-              <table>
-                <thead><tr><th>Layer</th><th>Control</th><th>Mechanism</th></tr></thead>
-                <tbody>
-                  <tr><td>Layer 1</td><td>30-Minute <code>PASS_HASH</code> Deadbolt</td><td>SHA-256 + voice normalization + <code>crypto/subtle.ConstantTimeCompare</code>; guards <code>iperf3_probe</code>, <code>wan_speed_test</code>, and mutations with <code>30m</code> auto-relock and immediate <code>lock_netutils</code></td></tr>
-                  <tr><td>Layer 2</td><td>Two-Doorway Setup</td><td>Remote <code>/{PATH_SECRET}/mcp</code> + <code>/web</code> vs LAN <code>/lan/{LAN_MCP_TOKEN}/mcp</code> &amp; <code>/sse</code> rejecting forwarding headers and non-RFC1918 peers</td></tr>
-                  <tr><td>Layer 3</td><td><code>/web/api/*</code> Anti-CSRF &amp; Rebinding</td><td>Strict same-origin <code>Origin</code> checks and allowlisted <code>Host</code> header validation</td></tr>
-                  <tr><td>Layer 4</td><td>Central <code>TargetGuard</code> &amp; CLI <code>--</code></td><td>DNS-resolved CIDR checks (<code>--allow-cidrs</code> / <code>--deny-cidrs</code>), mandatory <code>169.254.0.0/16</code> block, public-only <code>geo_ping</code> enforcement, no-shell <code>--</code> separation</td></tr>
-                  <tr><td>Layer 5</td><td>Unprivileged Runtime</td><td><code>USER netutils</code>, minimal <code>cap_net_raw+ep</code> binary capability, runtime-only secret env vars</td></tr>
-                </tbody>
-              </table>
-              </div>
-              <div class="docs-callout" data-tone="warn">
-                <strong>Metadata &amp; Secret Hygiene:</strong> Cloud instance metadata space <code>169.254.0.0/16</code> is unconditionally blocked regardless of allowlist flags, and <code>PASS_HASH</code> stores only a 64-character hex SHA-256 digest—never a plaintext passphrase. Optional <code>GLOBALPING_TOKEN</code> raises Globalping limits without exposing local LAN credentials.
-              </div>
-            </div>
-          </section>
-
-          <section id="doc-skills" class="docs-chapter" data-doc-section="1" data-slug="skills" data-doc-group="Operations &amp; Security" data-doc-title="5 Bundled Agent Skills (skills/)" data-keywords="skills skill.md netutils-ascii-display netutils-differential-ping netutils-lan-radar netutils-split-horizon-web netutils-cron-monitor manage_saved_destinations network_info ip_subnet_calc geo_ping iperf3_probe wan_speed_test" tabindex="-1">
-            <header class="docs-chapter-header">
-              <span class="docs-chapter-kicker">Operations &amp; Security</span>
-              <h2 class="docs-chapter-title">5 Bundled Agent Skills (<code>skills/</code>)</h2>
-              <p class="docs-chapter-summary">Ready-to-load <code>SKILL.md</code> playbooks in <code>skills/</code> aligning AI assistants with all 38 MCP tools.</p>
-            </header>
-            <div class="docs-prose">
-              <div class="doc-table-wrap va-table-wrap">
-              <table>
-                <thead><tr><th>Skill</th><th>Core Tools Covered</th><th>Operational Focus</th></tr></thead>
-                <tbody>
-                  <tr><td><code>netutils-ascii-display</code></td><td><code>style</code>, <code>render_run_digest</code></td><td>Picks <code>quick</code>/<code>default</code>/<code>rich</code>/<code>json</code> widths across 38 tools and enforces verbatim fenced terminal output</td></tr>
-                  <tr><td><code>netutils-differential-ping</code></td><td><code>recipe_diff_ping</code>, <code>mtu_path_probe</code>, <code>traceroute</code>, <code>mtr_path_quality</code>, <code>geo_ping</code>, <code>iperf3_probe</code>, <code>wan_speed_test</code></td><td>4-stage fault isolation, 30-hop <code>IP_RECVERR</code> ECMP, Globalping regional triage, iPerf3 throughput, and loaded bufferbloat grading</td></tr>
-                  <tr><td><code>netutils-lan-radar</code></td><td><code>recipe_lan_radar</code>, <code>network_info</code>, <code>ip_subnet_calc</code>, <code>recipe_diff_snapshot</code>, <code>recipe_wake_verify</code></td><td>Fused ARP/mDNS/UPnP XML/NetBIOS/TCP liveness, <code>lan_devices</code> history, <code>[UAA]</code> vs <code>[LAA]</code> grouping, &amp; WOL</td></tr>
-                  <tr><td><code>netutils-split-horizon-web</code></td><td><code>recipe_diff_dns</code>, <code>split_dns_audit</code>, <code>recipe_diff_http</code>, <code>http_ping</code>, <code>unlock_netutils</code></td><td>DNS <code>AUTO</code> parallel sweep (<code>ParsedSOA</code>, <code>RecordTimings</code>), HTTP/TLS/body assertions, &amp; 20-view Operator Studio</td></tr>
-                  <tr><td><code>netutils-cron-monitor</code></td><td><code>get_cron_status</code>, <code>manage_cron_watchlist</code>, <code>manage_saved_destinations</code>, <code>get_job_report</code></td><td>Node grouping, assertions, <code>allow_cron</code> guard, <code>cron_incidents</code> log, <code>dest_&lt;id&gt;</code> sync, two-failure alerting, &amp; <code>7d &rarr; 30d</code> compaction</td></tr>
-                </tbody>
-              </table>
-              </div>
-            </div>
-          </section>
-        </article>
-
-        <nav id="docsPager" class="docs-pager" aria-label="Previous and next chapters"></nav>
+        <article id="docsArticleHost" class="docs-article docs-prose" aria-label="Documentation reader"></article>
+        <nav id="docsPager" class="docs-pager" aria-label="Chapter pagination"></nav>
       </div>
     </div>
   </main>
 
+  <dialog id="docsTocDialog" class="va-modal-sheet docs-toc-dialog" closedby="any" aria-labelledby="docsTocDialogTitle">
+    <div class="docs-modal-head">
+      <h2 id="docsTocDialogTitle" class="docs-kicker">Chapters &amp; Reference</h2>
+      <button type="button" id="docsTocCloseBtn" class="docs-modal-close" aria-label="Close chapters">Close</button>
+    </div>
+    <div class="docs-modal-body"><nav aria-label="Mobile chapters navigation"><div id="docsTocModalList"></div></nav></div>
+  </dialog>
+
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <span>Advanced Network Utilities Documentation &middot; MIT Open Source</span>
+      <span>Advanced Network Utilities v2.3.0 &middot; MIT Open Source &middot; <a href="https://projects.oaworkbench.org/" rel="noopener noreferrer">Open Agentic Workbench Projects</a></span>
       <nav class="site-footer-links" aria-label="Footer navigation">
-        <a href="../">Overview</a>
-        <a href="../demo/">Live Demo</a>
-        <a href="./">Docs</a>
-        <a href="https://projects.oaworkbench.org/" rel="noopener noreferrer">Projects Hub</a>
+        <a href="../">Overview</a><a href="../demo/">Demo</a><a href="./">Docs</a>
+        <a href="https://www.oaworkbench.org/" rel="noopener noreferrer">Home</a>
+        <a href="https://learn.oaworkbench.org/" rel="noopener noreferrer">Learn</a>
         <a href="https://github.com/FrankXLT/mcp-adv-netutils" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </div>
   </footer>
 
+  <script defer src="./docs_data.js?v=2.3.0"></script>
   <script defer src="../assets/site.js?v=2.3.0"></script>
+  <script defer src="../assets/oaw_search.js?v=2.3.0"></script>
+  <script defer src="../assets/docs_app.js?v=2.3.0"></script>
 </body>
 </html>

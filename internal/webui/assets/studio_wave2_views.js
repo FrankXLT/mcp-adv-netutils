@@ -196,32 +196,34 @@
       { label: "Protocol & Direction", value: proto + " · " + dir, meta: d.resolved_ip || d.target || "" },
       { label: "Streams", value: String(d.parallel ?? (streams.length || 1)), meta: d.duration_seconds ? d.duration_seconds + "s window" : "" },
       isUdp
-        ? { label: "Jitter / Loss", value: fmtMs(d.jitter_ms) + " · " + Number(d.loss_pct || 0).toFixed(2) + "%", meta: d.total_packets > 0 ? (d.lost_packets + " / " + d.total_packets + " pkts") : "" }
-        : { label: "Retransmits", value: String(d.retransmits ?? 0), meta: d.server_version ? "iPerf3 " + d.server_version : "" }
+        ? { label: "Jitter / Loss", value: fmtMs(d.jitter_ms) + " · " + posNum(d.loss_pct).toFixed(2) + "%", meta: posNum(d.total_packets) > 0 ? (posNum(d.lost_packets) + " / " + posNum(d.total_packets) + " pkts") : "" }
+        : { label: "Retransmits", value: String(posNum(d.retransmits)), meta: d.server_version ? "iPerf3 " + d.server_version : "" }
     ]);
     if (!intervals.length) {
       ledgerHost.replaceChildren(strip, el("p", "va-field-hint", "No iPerf3 interval telemetry recorded."));
       return true;
     }
     const scaleMax = maxScale(intervals.map((iv) => posNum(iv && iv.mbps)));
+    const hasFinNum = (v) => v !== null && v !== undefined && v !== "" && typeof v !== "boolean" && Number.isFinite(Number(v));
     const streamRows = streams.map((s, idx) => [
       "Stream #" + (s.id ?? (idx + 1)),
-      [fmtMbps(s.mbps), fmtBytes(s.bytes), isUdp ? (fmtMs(s.jitter_ms) + " jitter · " + Number(s.loss_pct || 0).toFixed(2) + "% loss") : ((s.retransmits ?? 0) + " retx")].join(" · ")
+      [fmtMbps(s.mbps), fmtBytes(s.bytes), isUdp ? (fmtMs(s.jitter_ms) + " jitter · " + posNum(s.loss_pct).toFixed(2) + "% loss") : (posNum(s.retransmits) + " retx")].join(" · ")
     ]);
     const tbody = document.createElement("tbody");
     intervals.forEach((iv, idx) => {
       if (!iv || typeof iv !== "object") return;
-      const lbl = iv.second ? (iv.second + "s") : ((iv.start_sec != null && iv.end_sec != null) ? (Number(iv.start_sec).toFixed(1) + "–" + Number(iv.end_sec).toFixed(1) + "s") : ("#" + (idx + 1)));
-      const mbps = posNum(iv.mbps), retx = Math.max(0, Number(iv.retransmits || 0)), loss = Math.max(0, Number(iv.loss_pct || 0)), jit = posNum(iv.jitter_ms);
+      const hasRange = hasFinNum(iv.start_sec) && hasFinNum(iv.end_sec);
+      const lbl = iv.second ? (iv.second + "s") : (hasRange ? (Number(iv.start_sec).toFixed(1) + "–" + Number(iv.end_sec).toFixed(1) + "s") : ("#" + (idx + 1)));
+      const mbps = posNum(iv.mbps), retx = posNum(iv.retransmits), loss = posNum(iv.loss_pct), jit = posNum(iv.jitter_ms);
       const qTone = isUdp ? (loss >= 5 ? "fault" : (loss > 0 || jit > 20 ? "warn" : "ok")) : (retx >= 5 ? "fault" : (retx > 0 ? "warn" : "ok"));
       const qText = isUdp ? (fmtMs(jit) + " · " + loss.toFixed(1) + "%") : (retx + " retx");
       const tr = makeClickableRow(() => inspectSpec({
         kind: "iperf3-interval", title: "Interval " + lbl, subtitle: proto + " · " + dir + (d.target ? " · " + d.target : ""),
         overviewRows: [
-          ["Interval", lbl], ["Time Window", (iv.start_sec != null && iv.end_sec != null) ? (Number(iv.start_sec).toFixed(1) + "s – " + Number(iv.end_sec).toFixed(1) + "s") : lbl],
+          ["Interval", lbl], ["Time Window", hasRange ? (Number(iv.start_sec).toFixed(1) + "s – " + Number(iv.end_sec).toFixed(1) + "s") : lbl],
           ["Transferred", fmtBytes(iv.bytes)], ["Throughput", fmtMbps(mbps)],
           isUdp ? ["Jitter", fmtMs(jit)] : ["Retransmits", String(retx)],
-          isUdp ? ["Packet Loss", loss.toFixed(2) + "%" + (iv.total_packets > 0 ? " (" + (iv.lost_packets || 0) + "/" + iv.total_packets + ")" : "")] : ["Parallel Streams", String(d.parallel ?? (streams.length || 1))]
+          isUdp ? ["Packet Loss", loss.toFixed(2) + "%" + (posNum(iv.total_packets) > 0 ? " (" + posNum(iv.lost_packets) + "/" + posNum(iv.total_packets) + ")" : "")] : ["Parallel Streams", String(d.parallel ?? (streams.length || 1))]
         ],
         detailRows: streamRows, rawData: iv, pivotTarget: (outcome && outcome.target) || d.target || ""
       }, opts));
@@ -229,7 +231,7 @@
         ["Interval", lbl, "tabular-nums"], ["Transferred", fmtBytes(iv.bytes), "num-cell tabular-nums"],
         ["Throughput", fmtMbps(mbps), "num-cell tabular-nums"], ["Quality", makeQuietStatus(qText, qTone)]
       ]);
-      appendTimingCell(tr, { min: 0, avg: mbps, max: mbps, fromZero: true, scaleMax, tone: qTone === "ok" ? "" : qTone, colLabel: "Timing" });
+      appendTimingCell(tr, { min: 0, avg: mbps, max: mbps, fromZero: true, fillBar: true, scaleMax, tone: qTone === "ok" ? "" : qTone, colLabel: "Timing" });
       tbody.appendChild(tr);
     });
     ledgerHost.replaceChildren(strip, makeTableShell("iPerf3 Intervals", ["Interval", "Transferred", "Throughput", "Quality", "Timing"], tbody, [1, 2, 4]));
@@ -240,11 +242,11 @@
     const d = (outcome && outcome.data && typeof outcome.data === "object") ? outcome.data : {};
     const idle = d.unloaded_rtt || {}, dlRtt = d.download_loaded_rtt || {}, ulRtt = d.upload_loaded_rtt || {};
     const grade = String(d.bufferbloat_grade || "—").trim() || "—";
-    const maxBloat = Math.max(0, Number(d.download_bloat_ms || 0), Number(d.upload_bloat_ms || 0));
-    const gradeWrap = el("span", "");
+    const maxBloat = Math.max(0, posNum(d.download_bloat_ms), posNum(d.upload_bloat_ms));
+    const gradeWrap = el("span", "wave2-kpi-value-nowrap");
     const gradeBadge = el("span", "bloat-grade-badge", grade);
     if (grade !== "—") gradeBadge.setAttribute("data-grade", grade);
-    gradeWrap.append(gradeBadge, document.createTextNode(" +" + fmtMsZero(maxBloat)));
+    gradeWrap.append(gradeBadge, document.createTextNode("+" + fmtMsZero(maxBloat)));
     const strip = makeKpiStrip([
       { label: "Download", value: posNum(d.download_mbps) > 0 ? posNum(d.download_mbps).toFixed(1) + " Mbps" : "—", meta: d.download_bytes ? fmtBytes(d.download_bytes) : "" },
       { label: "Upload", value: posNum(d.upload_mbps) > 0 ? posNum(d.upload_mbps).toFixed(1) + " Mbps" : "—", meta: d.upload_bytes ? fmtBytes(d.upload_bytes) : "" },
@@ -253,8 +255,8 @@
     ]);
     const phases = [
       { name: "Idle Baseline", isIdle: true, mbps: 0, stats: idle, bloat: 0 },
-      { name: "Download Loaded", isIdle: false, mbps: d.download_mbps, stats: dlRtt, bloat: Math.max(0, Number(d.download_bloat_ms || 0)) },
-      { name: "Upload Loaded", isIdle: false, mbps: d.upload_mbps, stats: ulRtt, bloat: Math.max(0, Number(d.upload_bloat_ms || 0)) }
+      { name: "Download Loaded", isIdle: false, mbps: d.download_mbps, stats: dlRtt, bloat: posNum(d.download_bloat_ms) },
+      { name: "Upload Loaded", isIdle: false, mbps: d.upload_mbps, stats: ulRtt, bloat: posNum(d.upload_bloat_ms) }
     ];
     const scaleMax = maxScale(phases.map((ph) => Math.max(posNum(ph.stats.p95_ms), posNum(ph.stats.max_ms), posNum(ph.stats.median_ms), posNum(ph.stats.avg_ms))));
     const tbody = document.createElement("tbody");
