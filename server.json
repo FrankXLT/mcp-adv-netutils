@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.FrankXLT/mcp-adv-netutils",
   "title": "Advanced Network Utilities",
-  "description": "Pure-Go L2-L7 network diagnostics (38 MCP tools), triage recipes, 30-day node-grouped Watcher, and Network Studio (v2.3.0).",
+  "description": "Pure-Go L2-L7 network diagnostics (38 MCP tools), recipes, cron Watcher & Network Studio (v2.3.0).",
   "repository": {
     "url": "https://github.com/FrankXLT/mcp-adv-netutils",
     "source": "github"
