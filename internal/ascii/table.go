@@ -283,16 +283,18 @@ func isNumericSegment(seg string) bool {
 	}
 	i, dots, digits := 0, 0, 0
 	for ; i < len(s); i++ {
-		if s[i] >= '0' && s[i] <= '9' {
+		switch {
+		case s[i] >= '0' && s[i] <= '9':
 			digits++
-		} else if s[i] == '.' && dots == 0 {
+		case s[i] == '.' && dots == 0:
 			dots++
-		} else if s[i] == '.' {
+		case s[i] == '.':
 			return false
-		} else {
-			break
+		default:
+			goto done
 		}
 	}
+done:
 	if digits == 0 {
 		return false
 	}
@@ -413,14 +415,15 @@ func wrapText(s string, width int) []string {
 			}
 			continue
 		}
-		if curLen == 0 {
+		switch {
+		case curLen == 0:
 			cur.WriteString(w)
 			curLen = wLen
-		} else if curLen+1+wLen <= width {
+		case curLen+1+wLen <= width:
 			cur.WriteByte(' ')
 			cur.WriteString(w)
 			curLen += 1 + wLen
-		} else {
+		default:
 			lines = append(lines, cur.String())
 			cur.Reset()
 			cur.WriteString(w)

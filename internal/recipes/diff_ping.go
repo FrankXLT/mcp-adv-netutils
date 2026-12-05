@@ -62,9 +62,12 @@ const (
 
 // ExecuteDiffPing probes loopback, gateway, optional WireGuard peer, WAN reference host, and target concurrently,
 // alongside TCP 80/443 RST/SYN-ACK and ARP neighbor verification to localize path failures.
-func ExecuteDiffPing(ctx context.Context, deps Dependencies, params DiffPingParams) (*RecipeResult, error) {
+func ExecuteDiffPing(ctx context.Context, deps Dependencies, params *DiffPingParams) (*RecipeResult, error) {
 	if err := validateContext(ctx); err != nil {
 		return nil, err
+	}
+	if params == nil {
+		params = &DiffPingParams{}
 	}
 	targetIP, cleanTarget, err := resolveRecipeTarget(ctx, params.Target, deps.Guard)
 	if err != nil {

@@ -380,14 +380,15 @@ func probeDiffHTTPEndpoint(ctx context.Context, rawURL, method string, count int
 		if !cert.NotAfter.IsZero() {
 			ep.NotAfter = cert.NotAfter.UTC().Format(time.RFC3339)
 		}
-		if cert.IsExpired || (minTLSDays > 0 && days < minTLSDays) {
+		switch {
+		case cert.IsExpired || (minTLSDays > 0 && days < minTLSDays):
 			ep.Status = StatusFAIL
 			if minTLSDays > 0 && days < minTLSDays && !strings.Contains(ep.Detail, "TLS certificate expires in") {
 				ep.Detail = joinDetail(ep.Detail, fmt.Sprintf("TLS certificate expires in %d days (minimum %d)", days, minTLSDays))
 			}
-		} else if !valid {
+		case !valid:
 			ep.Status = worstStatus(ep.Status, StatusWARN)
-		} else if days <= defaultTLSWarnDays {
+		case days <= defaultTLSWarnDays:
 			ep.Status = worstStatus(ep.Status, StatusWARN)
 			if !strings.Contains(ep.Detail, "TLS certificate expires in") {
 				ep.Detail = joinDetail(ep.Detail, formatTLSExpiringDetail(days, 0))

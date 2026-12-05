@@ -12,8 +12,13 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 - **Unified Three-Tier Pure-Go ASCII Engine**: Added full-width `72`-column `default` headers with continuous horizontal dividers (removing the col-41 divider seam), series-only `rich` visualizations (`Trend:`/`Health:`/`Peak:`/`Legend:` omitted on 2-row static checks), unified 5-column Website & TLS table (`Endpoint | Verdict | Phases | Total | Cert`), protected numeric columns, non-clipping `<= 40`-col `quick` wrapping, and the **14-day TLS expiry warning floor** (`<= 14d` or `< min_tls_days`).
 
 ### Changed
+- **Path Quality & MTU & Plain Operator Labels**: Renamed **Path Quality & MTU** (`Check Path` in Network Studio, `PATH QUALITY & MTU` in terminal cards) while preserving `recipe_path_autopsy` MCP wire compatibility and `#tool=path-autopsy` routes; removed synthetic inspector narrative blocks; standardized `Physical Hardware` vs. `Container / VM MAC` classifications, `Run Summary` footer, `Jitter`, `MAC Table`, `WAN reference host`, `(ICMP rate-limited)`, and `Healthy` / `1/2 failed` / `Alerting` state labels.
 - **OAW Website (`site/`) & Concise Narrative `README.md`**: Reworked `README.md` into a concise ~115-line front door and aligned `site/index.html` (`Overview`) and `site/docs/` with the calm four-layer OAW editorial layout, inline CSS-token schematics, and `?v=2.5.0` cache-busted assets.
 - **Version Parity**: Bumped server, CLI, `server.json`, `social-preview.svg`/`png`, bundled `skills/`, and `docs/WORKFLOWS.md` from `2.4.0` to `2.5.0`.
+
+### Fixed
+- **Clean Live Target Inputs & `/24` Prefill**: Cleared hardcoded RFC 5737 / `1.1.1.1` pre-fills in unlocked live Network Studio mode; **Local Network**, **Subnet Scanner**, and **IP Calculator** pre-fill solely from the host's detected primary `/24` subnet while all other tools start blank with format placeholders and open the **Saved + Recent Targets** combobox on tap (`?demo=1` retains sanitized RFC 5737 defaults).
+- **Honest Watchlist Provenance, Unified Thresholds & Schedule Preservation**: Unpolled monitored destinations render `Pending` (`Not run yet`) with `8` empty dots, `— / — ms`, and `24h Uptime % = —`; restricted `8`-check history dots and `Avg / Peak Time` strictly to recorded scheduled cron runs without copying average to peak; preserved existing `monitor_schedule` expressions when editing Saved Destinations (`Every 5m`, `Every 15m`, `Every 6h`, `Daily 03:00`); displayed dynamic runtime retention/cap labels (`30d limit`); aligned Studio Website & TLS badges (`14`-day warning floor + `min_tls_days`), WAN Speed rows (`60 ms` / `400 ms`), and `Run Summary` probe/packet counts to backend measurements.
 
 ## [2.4.0] - 2026-12-02
 

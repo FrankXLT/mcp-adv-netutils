@@ -79,7 +79,7 @@ func (d *Dispatcher) runRecipeTool(ctx context.Context, tool string, r *argReade
 		target = security.ExtractHostOrIP(r.str("target"))
 		p := recipes.DiffPingParams{Target: target, Gateway: r.str("gateway"), WireGuardPeer: r.str("wireguard_peer"), ReferenceHost: r.str("reference_host", "canary"), Count: r.i("count")}
 		if r.err == nil {
-			res, err = recipes.ExecuteDiffPing(ctx, deps, p)
+			res, err = recipes.ExecuteDiffPing(ctx, deps, &p)
 		}
 	case "recipe_diff_dns":
 		target = security.ExtractHostOrIP(r.str("domain", "target"))

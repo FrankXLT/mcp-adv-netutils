@@ -150,11 +150,12 @@ func LatencyBar(val, maxVal float64, width int) string {
 	frac := scaled - float64(full)
 	out := make([]rune, width)
 	for i := range width {
-		if i < full {
+		switch {
+		case i < full:
 			out[i] = '█'
-		} else if i == full && (frac >= 0.25 || (val > 0 && full == 0)) {
+		case i == full && (frac >= 0.25 || (val > 0 && full == 0)):
 			out[i] = '▓'
-		} else {
+		default:
 			out[i] = '░'
 		}
 	}

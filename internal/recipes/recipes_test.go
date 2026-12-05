@@ -84,7 +84,7 @@ func TestExecuteDiffPingAndTCPRSTDiagnosis(t *testing.T) {
 	require.Len(t, fullSpecs, 5)
 	assert.Equal(t, []string{"[1] Local Adapter", "[2] Gateway", "[3] WG/WAN Peer", "[4] WAN Reference", "[5] Target"}, []string{fullSpecs[0].stage, fullSpecs[1].stage, fullSpecs[2].stage, fullSpecs[3].stage, fullSpecs[4].stage})
 
-	res, err := ExecuteDiffPing(ctx, Dependencies{}, DiffPingParams{
+	res, err := ExecuteDiffPing(ctx, Dependencies{}, &DiffPingParams{
 		Target: "127.0.0.1", Gateway: "127.0.0.1", Canary: "127.0.0.1",
 	})
 	require.NoError(t, err)
