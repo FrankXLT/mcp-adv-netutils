@@ -178,6 +178,7 @@ func extractTLSHealth(res *tls.CheckResult) *TLSHealthView {
 		view.Subject = leaf.Subject
 		view.Issuer = formatCertIssuer(leaf.Issuer)
 		view.DaysRemaining = leaf.ExpiresInDays
+		view.IsExpired = leaf.IsExpired
 		if !leaf.NotAfter.IsZero() {
 			view.NotAfter = leaf.NotAfter.UTC().Format(time.RFC3339)
 		}
@@ -221,6 +222,7 @@ func extractDiffHTTPTLSHealth(endpoints []recipes.DiffHTTPEndpoint) *TLSHealthVi
 		}
 		return &TLSHealthView{
 			Valid:         valid,
+			IsExpired:     ep.IsExpired || (ep.ExpiresDays != nil && *ep.ExpiresDays < 0),
 			Subject:       firstNonEmpty(extractHostFromURL(ep.URL), formatCertIssuer(ep.Subject)),
 			Issuer:        formatCertIssuer(ep.Issuer),
 			Protocol:      ep.TLSVersion,

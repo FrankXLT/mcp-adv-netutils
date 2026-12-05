@@ -160,6 +160,9 @@ func (d *Dispatcher) runRecipeTool(ctx context.Context, tool string, r *argReade
 	}
 	return wrapExec(tool, err, func() *toolExec {
 		out := buildRecipeExec(tool, res, target, msSince(started), time.Now().UTC())
+		if out != nil && out.Card != nil && shouldSuppressStaticVisuals(tool) {
+			out.Card.SuppressVisuals = true
+		}
 		d.hydrateLANInventory(ctx, out.LANInventory)
 		return out
 	})
@@ -270,7 +273,7 @@ func buildARPSweepExec(res *probe.ARPSweepResult, durMS int64) *toolExec {
 		summary: formatARPSweepSummary(res),
 		metrics: []ascii.MetricKV{{Label: "Physical UAA", Value: strconv.Itoa(res.PhysicalCount)}, {Label: "Virtual LAA", Value: strconv.Itoa(res.VirtualCount)}},
 		headers: []string{"Group", "IP", "MAC", "Vendor"}, rows: rows,
-		lan: &LANInventoryView{CapturedAt: res.Timestamp, Physical: phys, Virtual: virt},
+		lan: &LANInventoryView{CapturedAt: res.Timestamp, Physical: phys, Virtual: virt}, suppressVisuals: true,
 	})
 }
 
@@ -356,7 +359,7 @@ func buildDiscoverExec(res *probe.DiscoverResult, durMS int64) *toolExec {
 		tool: "mdns_ssdp_discover", title: "mDNS / SSDP DISCOVER", subtitle: strings.ToUpper(res.Protocol), target: "", status: status, durMS: durMS, raw: res,
 		summary: formatDiscoverSummary(res),
 		metrics: []ascii.MetricKV{{Label: "Protocol", Value: res.Protocol}, {Label: "Services", Value: strconv.Itoa(res.Count)}},
-		headers: []string{"Proto", "IP", "Port", "Service"}, rows: rows, notes: res.Warnings,
+		headers: []string{"Proto", "IP", "Port", "Service"}, rows: rows, notes: res.Warnings, suppressVisuals: true,
 	})
 }
 
@@ -395,7 +398,7 @@ func buildSplitDNSExec(res *probe.SplitDNSResult, durMS int64) *toolExec {
 		summary: formatSplitDNSSummary(res),
 		metrics: []ascii.MetricKV{{Label: "Overall", Value: res.OverallStatus}, {Label: "Split", Value: splitVal}},
 		headers: []string{"Type", "Status", "Local", "Remote"}, rows: rows, health: health, notes: notes,
-		dnsComparisons: extractSplitDNSComparisons(res.Comparisons),
+		dnsComparisons: extractSplitDNSComparisons(res.Comparisons), suppressVisuals: true,
 	})
 }
 
@@ -416,7 +419,7 @@ func buildSNMPExec(res *probe.SNMPResult, durMS int64) *toolExec {
 		tool: "snmp_switch_port", title: "SNMP SWITCH PORT", subtitle: res.SysName, target: res.Target, status: status, durMS: durMS, raw: res,
 		summary: formatSNMPSummary(res),
 		metrics: []ascii.MetricKV{{Label: "UpTime", Value: res.SysUpTime}, {Label: "Ifaces", Value: strconv.Itoa(len(res.Interfaces))}, {Label: "FDB", Value: strconv.Itoa(len(res.FDB))}},
-		headers: []string{"Idx", "Name", "Oper", "Speed"}, rows: rows, notes: res.Warnings,
+		headers: []string{"Idx", "Name", "Oper", "Speed"}, rows: rows, notes: res.Warnings, suppressVisuals: true,
 	})
 }
 
@@ -432,7 +435,7 @@ func buildManageDestinationsExec(res *DestinationResult, durMS int64) *toolExec 
 			headers:  []string{"Name", "Check", "Target", "Status", "JobID"},
 			rows:     []ascii.TableRow{{Status: out.Status, Cells: []string{res.Item.Name, out.Tool, out.Target, out.Status, firstNonEmpty(out.JobID, "-")}}},
 			whiskers: out.Whiskers, waterfall: out.Waterfall, lan: out.LANInventory, diff: out.SnapshotDiff,
-			tlsHealth: out.TLSHealth, dnsComparisons: out.DNSComparisons,
+			tlsHealth: out.TLSHealth, dnsComparisons: out.DNSComparisons, suppressVisuals: true,
 		})
 	}
 	rows := make([]ascii.TableRow, 0, len(res.Items))
@@ -456,7 +459,7 @@ func buildManageDestinationsExec(res *DestinationResult, durMS int64) *toolExec 
 		tool: "manage_saved_destinations", title: "SAVED DESTINATIONS", subtitle: res.Action,
 		target: target, status: statusOK, durMS: durMS, raw: res, summary: summary,
 		metrics: []ascii.MetricKV{{Label: "Action", Value: res.Action}, {Label: "Items", Value: strconv.Itoa(len(res.Items))}},
-		headers: []string{"ID", "Name", "Target", "Check", "Flags"}, rows: rows,
+		headers: []string{"ID", "Name", "Target", "Check", "Flags"}, rows: rows, suppressVisuals: true,
 	})
 }
 

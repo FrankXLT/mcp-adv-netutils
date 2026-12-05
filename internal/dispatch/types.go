@@ -115,6 +115,7 @@ type LANInventoryView struct {
 // TLSHealthView summarizes leaf certificate health and TLS handshake posture for chart views.
 type TLSHealthView struct {
 	Valid         bool   `json:"valid"`
+	IsExpired     bool   `json:"is_expired,omitempty"`
 	Subject       string `json:"subject,omitempty"`
 	Issuer        string `json:"issuer,omitempty"`
 	DaysRemaining int    `json:"days_remaining"`

@@ -86,7 +86,7 @@ func executeLANRadar(ctx context.Context, deps Dependencies, params LANRadarPara
 	routedCount := countRoutedDevices(devices)
 	summary := fmt.Sprintf("LAN Radar: %d device(s) (%d physical UAA, %d docker/VM LAA, %d routed), %d service(s)", len(devices), len(phys), len(virt), routedCount, len(services))
 
-	return makeRecipeResult(&cardSpec{
+	res := makeRecipeResult(&cardSpec{
 		ToolName: "lan_radar", Title: "LAN RADAR", Subtitle: "UAA Physical vs LAA Virtual", Target: firstNonEmpty(arpRes.CIDR, "local-arp"),
 		Status: status, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
 		Metrics: []ascii.MetricKV{
@@ -98,7 +98,9 @@ func executeLANRadar(ctx context.Context, deps Dependencies, params LANRadarPara
 		},
 		Headers: []string{"Group", "IP", "MAC", "Vendor / Service"}, Rows: rows, HealthStates: health, Notes: notes,
 		RawData: LANRadarData{CIDR: arpRes.CIDR, PhysicalUAA: phys, VirtualLAA: virt, Services: services, SubnetScans: scanRes, Devices: devices, DiscoveryWarning: discWarn},
-	}), nil
+	})
+	res.Card.SuppressVisuals = true
+	return res, nil
 }
 
 func resolveTargetCIDR(paramCIDR string, arpRes *probe.ARPSweepResult) string {

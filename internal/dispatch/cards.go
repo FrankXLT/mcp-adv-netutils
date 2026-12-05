@@ -68,6 +68,7 @@ type cardSpec struct {
 	tlsHealth                                      *TLSHealthView
 	dnsComparisons                                 []DNSComparisonRow
 	deadbolt                                       *security.DeadboltStatus
+	suppressVisuals                                bool
 }
 
 const (
@@ -84,7 +85,7 @@ func makeExecCard(s *cardSpec) *toolExec {
 		Title: s.title, Subtitle: s.subtitle, ToolName: s.tool, Target: s.target,
 		Status: firstNonEmpty(s.status, statusOK), DurationMS: s.durMS, Summary: s.summary,
 		Metrics: s.metrics, Headers: s.headers, Rows: s.rows, SparkValues: s.spark,
-		HealthStates: s.health, Notes: s.notes, RawJSON: s.raw,
+		HealthStates: s.health, Notes: s.notes, SuppressVisuals: s.suppressVisuals, RawJSON: s.raw,
 	}
 	return &toolExec{
 		Target: s.target, Status: card.Status, Summary: s.summary, Data: s.raw, Card: card,
@@ -123,6 +124,9 @@ func finalizeOutcome(tool, normStyle string, execRes *toolExec, now time.Time, d
 	card.ToolName, card.Target = tool, firstNonEmpty(card.Target, execRes.Target)
 	card.Status, card.Summary = firstNonEmpty(card.Status, execRes.Status, statusOK), firstNonEmpty(card.Summary, execRes.Summary)
 	card.DurationMS = durMS
+	if shouldSuppressStaticVisuals(tool) {
+		card.SuppressVisuals = true
+	}
 	if card.RawJSON == nil && execRes.Data != nil {
 		card.RawJSON = execRes.Data
 	}
@@ -289,16 +293,21 @@ func buildLockedCronSummaryExec(summary *store.CronSummary, durMS int64, st *sec
 		Tool: "get_cron_status", Period: period, Status: overall, Locked: true, ChecksTotal: checksTotal,
 		AlertsActive: alertsActive, PendingWarn: pendingWarn, HealthStrip: strip, HealthStates: healthStates,
 	}
+	metrics := make([]ascii.MetricKV, 0, 4)
+	metrics = append(metrics,
+		ascii.MetricKV{Label: "checks_total", Value: strconv.Itoa(checksTotal)},
+		ascii.MetricKV{Label: "alerts_active", Value: strconv.Itoa(alertsActive)},
+		ascii.MetricKV{Label: "pending_warn", Value: strconv.Itoa(pendingWarn)},
+	)
+	if len(healthStates) > 0 && strip != strings.Repeat("·", lockedStripWidth) {
+		metrics = append(metrics, ascii.MetricKV{Label: "HealthStrip", Value: strip})
+	}
 	return makeExecCard(&cardSpec{
 		tool: "get_cron_status", title: "CRON STATUS (LOCKED)", subtitle: period, status: overall, durMS: durMS, summary: msg,
 		raw: payload, health: healthStates, deadbolt: st,
-		metrics: []ascii.MetricKV{
-			{Label: "checks_total", Value: strconv.Itoa(checksTotal)},
-			{Label: "alerts_active", Value: strconv.Itoa(alertsActive)},
-			{Label: "pending_warn", Value: strconv.Itoa(pendingWarn)},
-			{Label: "HealthStrip", Value: strip},
-		},
-		notes: []string{"Deadbolt locked: targets, hostnames, IPs, job keys, and summaries redacted."},
+		metrics:         metrics,
+		notes:           []string{"Deadbolt locked: targets, hostnames, IPs, job keys, and summaries redacted."},
+		suppressVisuals: len(healthStates) == 0,
 	})
 }
 
@@ -402,7 +411,7 @@ func buildManageWatchlistExec(res *cronmon.ManageResult, durMS int64) *toolExec 
 	return makeExecCard(&cardSpec{
 		tool: "manage_cron_watchlist", title: "CRON WATCHLIST MANAGER", subtitle: res.Action, target: target, status: statusOK, durMS: durMS,
 		summary: summary, raw: res, metrics: []ascii.MetricKV{{Label: "Action", Value: res.Action}, {Label: "Items", Value: strconv.Itoa(len(res.Items))}},
-		headers: []string{"Key", "Schedule", "Tool", "Target", "State"}, rows: rows,
+		headers: []string{"Key", "Schedule", "Tool", "Target", "State"}, rows: rows, suppressVisuals: true,
 	})
 }
 
@@ -430,7 +439,31 @@ func buildDeadboltExec(toolName, status, summary string, st *security.DeadboltSt
 			{Status: statusINFO, Cells: []string{"Failed Attempts", strconv.Itoa(st.FailedAttempts)}},
 			{Status: statusINFO, Cells: []string{"Locked Out", strconv.FormatBool(st.LockedOut)}},
 		},
+		suppressVisuals: true,
 	})
+}
+
+func shouldSuppressStaticVisuals(tool string) bool {
+	switch tool {
+	case "ip_subnet_calc",
+		"network_info",
+		"split_dns_audit",
+		"arp_neighbor_sweep",
+		"mdns_ssdp_discover",
+		"snmp_switch_port",
+		"manage_saved_destinations",
+		"manage_cron_watchlist",
+		"unlock_netutils",
+		"lock_netutils",
+		"recipe_lan_radar",
+		"recipe_host_card",
+		"recipe_wake_verify",
+		"recipe_diff_dns",
+		"recipe_diff_snapshot":
+		return true
+	default:
+		return false
+	}
 }
 
 func overallAlertStatus(alertsActive, pendingWarn int) string {

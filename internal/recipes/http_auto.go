@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -16,10 +17,13 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-const autoModeName = "auto_http_https"
+const (
+	autoModeName       = "auto_http_https"
+	defaultTLSWarnDays = 14
+)
 
 func shouldRunAutoScheme(params *DiffHTTPParams) bool {
-	if params == nil || len(params.CompareURLs) > 0 || params.Assertions != nil {
+	if params == nil || len(params.CompareURLs) > 0 || hasNonTLSAssertions(params.Assertions) {
 		return false
 	}
 	if params.AutoScheme {
@@ -34,6 +38,20 @@ func shouldRunAutoScheme(params *DiffHTTPParams) bool {
 		return false
 	}
 	return port == "" || port == "80" || port == "443"
+}
+
+func hasNonTLSAssertions(a *http_ping.HTTPAssertions) bool {
+	if a == nil {
+		return false
+	}
+	return strings.TrimSpace(a.ExpectedStatus) != "" || a.BodyContains != "" || a.BodyRegex != ""
+}
+
+func minTLSDaysFromParams(params *DiffHTTPParams) int {
+	if params != nil && params.Assertions != nil && params.Assertions.MinTLSDays > 0 {
+		return params.Assertions.MinTLSDays
+	}
+	return 0
 }
 
 func parseAutoBaseURL(raw string) (*url.URL, string, error) {
@@ -94,22 +112,28 @@ func executeAutoHTTPPair(
 	ctx context.Context, deps Dependencies, target, customPort, httpURL, httpsURL string,
 	params *DiffHTTPParams, started time.Time,
 ) *RecipeResult {
+	var method string
+	var count int
+	if params != nil {
+		method, count = params.Method, params.Count
+	}
+	minTLSDays := minTLSDaysFromParams(params)
 	var httpEp, httpsEp DiffHTTPEndpoint
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
-		httpEp = probeHTTPNoFollow(gctx, httpURL, params.Method, params.Count, customPort, deps)
+		httpEp = probeHTTPNoFollow(gctx, httpURL, method, count, customPort, deps)
 		return nil
 	})
 	g.Go(func() error {
-		httpsEp = probeHTTPSAutoEndpoint(gctx, httpsURL, params.Method, params.Count, customPort, deps)
+		httpsEp = probeHTTPSAutoEndpoint(gctx, httpsURL, method, count, customPort, minTLSDays, deps)
 		return nil
 	})
 	_ = g.Wait()
 
-	overall, verdict, protoSummary, summary := finalizeAutoHTTPPair(&httpEp, &httpsEp, target, customPort)
+	overall, verdict, protoSummary, summary := finalizeAutoHTTPPair(&httpEp, &httpsEp, target, customPort, minTLSDays)
 	endpoints := []DiffHTTPEndpoint{httpEp, httpsEp}
-	rows, spark, health := buildAutoHTTPRows(endpoints)
-	return makeRecipeResult(&cardSpec{
+	rows, spark, health, _ := buildDiffHTTPRows(endpoints, minTLSDays)
+	return makeStaticRecipeResult(&cardSpec{
 		ToolName: "diff_http", Title: "WEBSITE & TLS", Subtitle: verdict, Target: target,
 		Status: overall, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
 		Metrics: []ascii.MetricKV{
@@ -117,7 +141,7 @@ func executeAutoHTTPPair(
 			{Label: "Verdict", Value: verdict},
 			{Label: "Status", Value: overall},
 		},
-		Headers:     []string{"URL", "Code", "DNS", "TCP", "TLS", "TTFB", "Total", "Cert"},
+		Headers:     diffHTTPHeaders(),
 		Rows:        rows,
 		SparkValues: spark, HealthStates: health,
 		RawData: DiffHTTPData{
@@ -166,7 +190,7 @@ func probeHTTPNoFollow(ctx context.Context, rawURL, method string, count int, cu
 	return ep
 }
 
-func probeHTTPSAutoEndpoint(ctx context.Context, rawURL, method string, count int, customPort string, deps Dependencies) DiffHTTPEndpoint {
+func probeHTTPSAutoEndpoint(ctx context.Context, rawURL, method string, count int, customPort string, minTLSDays int, deps Dependencies) DiffHTTPEndpoint {
 	ep := probeDiffHTTPEndpoint(ctx, rawURL, method, count, nil, deps)
 	hasTLSListener := ep.ChainValid != nil || ep.TLSVersion != ""
 	if ep.StatusCode == 0 && !hasTLSListener {
@@ -183,14 +207,20 @@ func probeHTTPSAutoEndpoint(ctx context.Context, rawURL, method string, count in
 		ep.Status, ep.StatusText = StatusFAIL, classifyProbeFailure(ep.Detail)
 		return ep
 	}
-	ep.StatusText = formatHTTPSStatusText(&ep)
+	if isTLSExpiringSoon(&ep, minTLSDays) {
+		ep.Status = worstStatus(ep.Status, StatusWARN)
+		if !strings.Contains(ep.Detail, "TLS certificate expires in") {
+			ep.Detail = joinDetail(ep.Detail, formatTLSExpiringDetail(*ep.ExpiresDays, minTLSDays))
+		}
+	}
+	ep.StatusText = formatHTTPSStatusText(&ep, minTLSDays)
 	if ep.ChainValid != nil && !*ep.ChainValid && ep.Status == StatusOK {
 		ep.Status = StatusWARN
 	}
 	return ep
 }
 
-func finalizeAutoHTTPPair(httpEp, httpsEp *DiffHTTPEndpoint, target, customPort string) (string, string, string, string) {
+func finalizeAutoHTTPPair(httpEp, httpsEp *DiffHTTPEndpoint, target, customPort string, minTLSDays int) (string, string, string, string) {
 	httpReachable := httpEp.StatusCode > 0 && !httpEp.PortClosed
 	httpsReachable := (httpsEp.StatusCode > 0 || httpsEp.ChainValid != nil) && !httpsEp.PortClosed
 	redirectsToHTTPS := httpEp.StatusCode >= 300 && httpEp.StatusCode < 400 && isHTTPSRedirect(httpEp.StatusCode, httpEp.RedirectURL)
@@ -210,7 +240,7 @@ func finalizeAutoHTTPPair(httpEp, httpsEp *DiffHTTPEndpoint, target, customPort 
 			verdict = "HTTPS Only"
 			summary = fmt.Sprintf("HTTPS %d healthy (%s); port %s closed", httpsEp.StatusCode, firstNonEmpty(httpsEp.TLSVersion, "TLS"), firstNonEmpty(customPort, "80"))
 		} else {
-			verdict = classifyHTTPSErrorVerdict(httpsEp)
+			verdict = classifyHTTPSErrorVerdict(httpsEp, minTLSDays)
 			summary = firstNonEmpty(httpsEp.Detail, fmt.Sprintf("HTTPS check flagged %s; port %s closed", httpsEp.StatusText, firstNonEmpty(customPort, "80")))
 		}
 		return httpsEp.Status, verdict, "HTTPS Only", summary
@@ -218,6 +248,7 @@ func finalizeAutoHTTPPair(httpEp, httpsEp *DiffHTTPEndpoint, target, customPort 
 	if httpsEp.PortClosed && httpReachable {
 		if redirectsToHTTPS {
 			httpEp.Status = StatusWARN
+			httpEp.StatusText = fmt.Sprintf("%d → HTTPS", httpEp.StatusCode)
 			httpsEp.Status = StatusFAIL
 			return StatusFAIL, "Broken HTTPS Redirect", "HTTP + HTTPS", fmt.Sprintf("HTTP %d redirects to HTTPS, but %s", httpEp.StatusCode, httpsEp.StatusText)
 		}
@@ -228,10 +259,10 @@ func finalizeAutoHTTPPair(httpEp, httpsEp *DiffHTTPEndpoint, target, customPort 
 		httpEp.Status = StatusFAIL
 		return StatusFAIL, "HTTP Issue", "HTTP Only", fmt.Sprintf("HTTP returned %s (%s)", httpEp.StatusText, httpsEp.StatusText)
 	}
-	return evaluateDualReachable(httpEp, httpsEp, redirectsToHTTPS, httpReachable, httpsReachable)
+	return evaluateDualReachable(httpEp, httpsEp, redirectsToHTTPS, httpReachable, httpsReachable, minTLSDays)
 }
 
-func evaluateDualReachable(httpEp, httpsEp *DiffHTTPEndpoint, redirectsToHTTPS, httpReachable, httpsReachable bool) (string, string, string, string) {
+func evaluateDualReachable(httpEp, httpsEp *DiffHTTPEndpoint, redirectsToHTTPS, httpReachable, httpsReachable bool, minTLSDays int) (string, string, string, string) {
 	if redirectsToHTTPS {
 		httpEp.Status = StatusOK
 		httpEp.StatusText = fmt.Sprintf("%d → HTTPS", httpEp.StatusCode)
@@ -239,7 +270,7 @@ func evaluateDualReachable(httpEp, httpsEp *DiffHTTPEndpoint, redirectsToHTTPS, 
 			tlsLabel := firstNonEmpty(httpsEp.TLSVersion, "TLS")
 			return StatusOK, "Redirect Verified", "HTTP + HTTPS", fmt.Sprintf("HTTP %d redirects to HTTPS · HTTPS %d (%s)", httpEp.StatusCode, httpsEp.StatusCode, tlsLabel)
 		}
-		return httpsEp.Status, classifyHTTPSErrorVerdict(httpsEp), "HTTP + HTTPS", firstNonEmpty(httpsEp.Detail, fmt.Sprintf("HTTP redirects to HTTPS, but HTTPS check reported %s", httpsEp.StatusText))
+		return httpsEp.Status, classifyHTTPSErrorVerdict(httpsEp, minTLSDays), "HTTP + HTTPS", firstNonEmpty(httpsEp.Detail, fmt.Sprintf("HTTP redirects to HTTPS, but HTTPS check reported %s", httpsEp.StatusText))
 	}
 	if httpsReachable && httpReachable {
 		if httpEp.StatusCode < 500 {
@@ -248,10 +279,10 @@ func evaluateDualReachable(httpEp, httpsEp *DiffHTTPEndpoint, redirectsToHTTPS, 
 		msg := fmt.Sprintf("Unencrypted HTTP (%d) does not redirect to HTTPS", httpEp.StatusCode)
 		httpEp.Detail = joinDetail(httpEp.Detail, msg)
 		if httpsEp.Status == StatusFAIL {
-			return StatusFAIL, classifyHTTPSErrorVerdict(httpsEp), "HTTP + HTTPS", firstNonEmpty(httpsEp.Detail, fmt.Sprintf("HTTPS check reported %s; %s", httpsEp.StatusText, msg))
+			return StatusFAIL, classifyHTTPSErrorVerdict(httpsEp, minTLSDays), "HTTP + HTTPS", firstNonEmpty(httpsEp.Detail, fmt.Sprintf("HTTPS check reported %s; %s", httpsEp.StatusText, msg))
 		}
 		if httpsEp.Status == StatusWARN {
-			return StatusWARN, classifyHTTPSErrorVerdict(httpsEp), "HTTP + HTTPS", firstNonEmpty(joinDetail(httpsEp.Detail, msg), fmt.Sprintf("HTTPS check reported %s; %s", httpsEp.StatusText, msg))
+			return StatusWARN, classifyHTTPSErrorVerdict(httpsEp, minTLSDays), "HTTP + HTTPS", firstNonEmpty(joinDetail(httpsEp.Detail, msg), fmt.Sprintf("HTTPS check reported %s; %s", httpsEp.StatusText, msg))
 		}
 		return StatusWARN, "No HTTPS Redirect", "HTTP + HTTPS", fmt.Sprintf("HTTPS %d healthy, but HTTP %d does not redirect to HTTPS", httpsEp.StatusCode, httpEp.StatusCode)
 	}
@@ -259,31 +290,101 @@ func evaluateDualReachable(httpEp, httpsEp *DiffHTTPEndpoint, redirectsToHTTPS, 
 	return overall, "Partial Connectivity", "HTTP + HTTPS", firstNonEmpty(joinDetail(httpEp.Detail, httpsEp.Detail), "One protocol probe failed")
 }
 
-func buildAutoHTTPRows(endpoints []DiffHTTPEndpoint) ([]ascii.TableRow, []float64, []string) {
+func diffHTTPHeaders() []string {
+	return []string{"Endpoint", "Verdict", "Phases", "Total", "Cert"}
+}
+
+func buildDiffHTTPRows(endpoints []DiffHTTPEndpoint, minTLSDays int) ([]ascii.TableRow, []float64, []string, []string) {
 	rows := make([]ascii.TableRow, 0, len(endpoints))
 	spark := make([]float64, 0, len(endpoints))
 	health := make([]string, 0, len(endpoints))
+	statuses := make([]string, 0, len(endpoints))
 	for i := range endpoints {
 		ep := &endpoints[i]
-		codeText := firstNonEmpty(ep.StatusText, strconv.Itoa(ep.StatusCode))
-		certText := "n/a"
-		if ep.ChainValid != nil {
-			days := 0
-			if ep.ExpiresDays != nil {
-				days = *ep.ExpiresDays
-			}
-			certText = fmt.Sprintf("valid=%v(%dd)", *ep.ChainValid, days)
-		}
+		verdict := firstNonEmpty(ep.StatusText, formatHTTPSStatusText(ep, minTLSDays), strconv.Itoa(ep.StatusCode))
 		rows = append(rows, ascii.TableRow{
 			Status: ep.Status,
 			Cells: []string{
-				ep.URL, codeText, fmt.Sprintf("%.1f", ep.DNSMs), fmt.Sprintf("%.1f", ep.TCPMs),
-				fmt.Sprintf("%.1f", ep.TLSMs), fmt.Sprintf("%.1f", ep.TTFBMs), fmt.Sprintf("%.1f", ep.TotalMs), certText,
+				ep.URL,
+				verdict,
+				formatHTTPPhases(ep),
+				formatHTTPTotal(ep),
+				formatCertCell(ep, minTLSDays),
 			},
 		})
-		spark, health = append(spark, ep.TotalMs), append(health, ep.Status)
+		spark = append(spark, ep.TotalMs)
+		health = append(health, ep.Status)
+		statuses = append(statuses, ep.Status)
 	}
-	return rows, spark, health
+	return rows, spark, health, statuses
+}
+
+func formatHTTPPhases(ep *DiffHTTPEndpoint) string {
+	if ep == nil || ep.PortClosed {
+		return "-/-/-/-"
+	}
+	if ep.StatusCode == 0 && ep.DNSMs == 0 && ep.TCPMs == 0 && ep.TLSMs == 0 && ep.TTFBMs == 0 {
+		return "-/-/-/-"
+	}
+	dns := strconv.Itoa(int(math.Round(ep.DNSMs)))
+	tcp := strconv.Itoa(int(math.Round(ep.TCPMs)))
+	tlsPhase := "-"
+	if ep.TLSMs > 0 || (ep.TLSVersion != "" && ep.StatusCode > 0) {
+		tlsPhase = strconv.Itoa(int(math.Round(ep.TLSMs)))
+	}
+	ttfb := strconv.Itoa(int(math.Round(ep.TTFBMs)))
+	return dns + "/" + tcp + "/" + tlsPhase + "/" + ttfb
+}
+
+func formatHTTPTotal(ep *DiffHTTPEndpoint) string {
+	if ep == nil || ep.PortClosed || (ep.StatusCode == 0 && ep.TotalMs <= 0) {
+		return "-"
+	}
+	return strconv.Itoa(int(math.Round(ep.TotalMs))) + "ms"
+}
+
+func isCertExpired(ep *DiffHTTPEndpoint) bool {
+	if ep == nil {
+		return false
+	}
+	return ep.IsExpired || (ep.ExpiresDays != nil && *ep.ExpiresDays < 0)
+}
+
+func formatCertCell(ep *DiffHTTPEndpoint, minTLSDays int) string {
+	if ep == nil || ep.ChainValid == nil {
+		return "n/a"
+	}
+	if isCertExpired(ep) {
+		return "expired"
+	}
+	if !*ep.ChainValid {
+		if ep.ExpiresDays != nil {
+			return fmt.Sprintf("invalid (%dd)", *ep.ExpiresDays)
+		}
+		return "invalid"
+	}
+	if isTLSExpiringSoon(ep, minTLSDays) {
+		return fmt.Sprintf("expiring (%dd)", *ep.ExpiresDays)
+	}
+	if ep.ExpiresDays != nil {
+		return fmt.Sprintf("valid (%dd)", *ep.ExpiresDays)
+	}
+	return "valid"
+}
+
+func isTLSExpiringSoon(ep *DiffHTTPEndpoint, minTLSDays int) bool {
+	if ep == nil || isCertExpired(ep) || ep.ExpiresDays == nil {
+		return false
+	}
+	days := *ep.ExpiresDays
+	return days <= defaultTLSWarnDays || (minTLSDays > 0 && days < minTLSDays)
+}
+
+func formatTLSExpiringDetail(days, minTLSDays int) string {
+	if minTLSDays > 0 && days < minTLSDays {
+		return fmt.Sprintf("TLS certificate expires in %dd (minimum %dd)", days, minTLSDays)
+	}
+	return fmt.Sprintf("TLS certificate expires in %dd", days)
 }
 
 func isHTTPSRedirect(code int, redirectURL string) bool {
@@ -332,32 +433,38 @@ func formatHTTPStatusCode(code int, fullStatus string) string {
 	return firstNonEmpty(strings.TrimSpace(fullStatus), strconv.Itoa(code))
 }
 
-func formatHTTPSStatusText(ep *DiffHTTPEndpoint) string {
-	if ep.StatusCode == 0 {
-		if ep.ChainValid != nil && !*ep.ChainValid {
-			return "TLS Cert Invalid"
-		}
-		return classifyProbeFailure(ep.Detail)
+func formatHTTPSStatusText(ep *DiffHTTPEndpoint, minTLSDays int) string {
+	if ep == nil {
+		return ""
 	}
-	base := formatHTTPStatusCode(ep.StatusCode, "")
-	if ep.ExpiresDays != nil && *ep.ExpiresDays < 0 {
-		return fmt.Sprintf("%s · Cert Expired", base)
+	if isCertExpired(ep) {
+		return "Certificate Expired"
 	}
 	if ep.ChainValid != nil && !*ep.ChainValid {
-		return fmt.Sprintf("%s · Untrusted Cert", base)
+		return "TLS Untrusted"
 	}
+	if ep.StatusCode == 0 {
+		return classifyProbeFailure(ep.Detail)
+	}
+	if isTLSExpiringSoon(ep, minTLSDays) {
+		return "Cert Expiring Soon"
+	}
+	base := formatHTTPStatusCode(ep.StatusCode, "")
 	if ep.TLSVersion != "" {
 		return base + " · " + ep.TLSVersion
 	}
 	return base
 }
 
-func classifyHTTPSErrorVerdict(ep *DiffHTTPEndpoint) string {
-	if ep.ExpiresDays != nil && *ep.ExpiresDays < 0 {
+func classifyHTTPSErrorVerdict(ep *DiffHTTPEndpoint, minTLSDays int) string {
+	if isCertExpired(ep) {
 		return "Certificate Expired"
 	}
-	if ep.ChainValid != nil && !*ep.ChainValid {
+	if ep != nil && ep.ChainValid != nil && !*ep.ChainValid {
 		return "TLS Untrusted"
+	}
+	if isTLSExpiringSoon(ep, minTLSDays) {
+		return "Cert Expiring Soon"
 	}
 	return "HTTPS Issue"
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/FrankXLT/mcp-adv-netutils/internal/ascii"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/dns"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/http_ping"
+	"github.com/FrankXLT/mcp-adv-netutils/internal/ping"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/probe"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/security"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/store"
@@ -177,10 +178,12 @@ func TestExecuteDiffDNS(t *testing.T) {
 	matchRes, err := ExecuteDiffDNS(ctx, deps, DiffDNSParams{Domain: "match.example.com", RecordTypes: []string{"A"}})
 	require.NoError(t, err)
 	assert.Equal(t, StatusOK, matchRes.Status)
+	assertSuppressVisualsRich(t, matchRes.Card)
 
 	splitRes, err := ExecuteDiffDNS(ctx, deps, DiffDNSParams{Domain: "split.example.com", RecordTypes: []string{"A", "TXT", "MX"}})
 	require.NoError(t, err)
 	assert.Equal(t, StatusWARN, splitRes.Status)
+	assertSuppressVisualsRich(t, splitRes.Card)
 	data, ok := splitRes.Data.(DiffDNSData)
 	require.True(t, ok)
 	assert.True(t, data.SplitDetected)
@@ -249,11 +252,13 @@ func TestExecuteDiffHTTP(t *testing.T) {
 	assert.Equal(t, StatusFAIL, data.Endpoints[1].Status)
 	assert.Len(t, res.Card.Rows, 2)
 	assert.Len(t, res.SparkValues, 2)
+	assertSuppressVisualsRich(t, res.Card)
 
 	singleRes, err := ExecuteDiffHTTP(context.Background(), deps, &DiffHTTPParams{URL: srvOK.URL, Count: 1})
 	require.NoError(t, err)
 	assert.Equal(t, StatusOK, singleRes.Status)
 	assert.Equal(t, "Checked 1 HTTPS endpoint — healthy", singleRes.Summary)
+	assertSuppressVisualsRich(t, singleRes.Card)
 
 	assert.Equal(t, "Checked 1 HTTPS endpoint — healthy", formatDiffHTTPSummary([]DiffHTTPEndpoint{{URL: "https://example.com"}}, StatusOK))
 	assert.Equal(t, "Compared 2 HTTPS endpoints — failed", formatDiffHTTPSummary([]DiffHTTPEndpoint{{URL: "https://a.example"}, {URL: "https://b.example"}}, StatusFAIL))
@@ -271,6 +276,7 @@ func TestExecuteDiffSnapshot(t *testing.T) {
 	firstRes, err := ExecuteDiffSnapshot(ctx, deps, DiffSnapshotParams{Baseline: "base1"})
 	require.NoError(t, err)
 	assert.Equal(t, StatusOK, firstRes.Status)
+	assertSuppressVisualsRich(t, firstRes.Card)
 	firstData, ok := firstRes.Data.(DiffSnapshotData)
 	require.True(t, ok)
 	assert.True(t, firstData.IsFirstRun)
@@ -307,6 +313,7 @@ func TestExecuteDiffSnapshot(t *testing.T) {
 	diffRes, err := ExecuteDiffSnapshot(ctx, deps, DiffSnapshotParams{Baseline: "base1"})
 	require.NoError(t, err)
 	assert.Equal(t, StatusWARN, diffRes.Status)
+	assertSuppressVisualsRich(t, diffRes.Card)
 	diffData := diffRes.Data.(DiffSnapshotData)
 	assert.Len(t, diffRes.Card.Rows, len(diffData.Diffs))
 	assert.NotEmpty(t, diffRes.Card.Rows)
@@ -324,12 +331,58 @@ func TestExecuteHostCard(t *testing.T) {
 	res, err := ExecuteHostCard(context.Background(), Dependencies{}, HostCardParams{Target: "127.0.0.1", PortPreset: portStr})
 	require.NoError(t, err)
 	assert.Contains(t, []string{StatusOK, StatusWARN}, res.Status)
+	assertSuppressVisualsRich(t, res.Card)
 	data, ok := res.Data.(HostCardData)
 	require.True(t, ok)
 	assert.Equal(t, "127.0.0.1", data.ResolvedIP)
 	require.NotNil(t, data.Ports)
 	assert.Equal(t, 1, data.Ports.OpenCount)
 	require.GreaterOrEqual(t, len(res.Card.Rows), 3)
+}
+
+func TestBuildHostCardSummary_TLSExpiryThreshold(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name       string
+		days       int
+		expired    bool
+		wantStatus string
+		wantDetail string
+	}{
+		{name: "30d valid stays OK", days: 30, wantStatus: StatusOK, wantDetail: "valid=true exp=30d"},
+		{name: "15d valid stays OK", days: 15, wantStatus: StatusOK, wantDetail: "valid=true exp=15d"},
+		{name: "14d boundary warns", days: 14, wantStatus: StatusWARN, wantDetail: "TLS certificate expires in 14d"},
+		{name: "7d warns", days: 7, wantStatus: StatusWARN, wantDetail: "TLS certificate expires in 7d"},
+		{name: "expired fails", days: -1, expired: true, wantStatus: StatusFAIL, wantDetail: "valid=true exp=-1d"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			data := HostCardData{
+				Target:     "host.example",
+				ResolvedIP: "192.0.2.10",
+				Ping:       &ping.PingResponse{PacketsReceived: 2, PacketLoss: 0, AvgRTT: 1.5, ProbeMode: "icmp"},
+				TLS: &tls.CheckResult{
+					ChainValid:       true,
+					TLSVersion:       "TLSv1.3",
+					CipherSuite:      "TLS_AES_128_GCM_SHA256",
+					PeerCertificates: []tls.CertificateInfo{{ExpiresInDays: tc.days, IsExpired: tc.expired}},
+				},
+			}
+			rows, _, _, overall, _ := buildHostCardSummary(&data)
+			assert.Equal(t, tc.wantStatus, overall)
+			var tlsRow *ascii.TableRow
+			for i := range rows {
+				if len(rows[i].Cells) > 0 && rows[i].Cells[0] == "L6 TLS" {
+					tlsRow = &rows[i]
+					break
+				}
+			}
+			require.NotNil(t, tlsRow)
+			assert.Equal(t, tc.wantStatus, tlsRow.Status)
+			assert.Contains(t, tlsRow.Cells[3], tc.wantDetail)
+		})
+	}
 }
 
 func TestExecuteLANRadarAndGrouping(t *testing.T) {
@@ -555,6 +608,7 @@ func TestExecuteWakeVerify(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, StatusOK, res.Status)
+	assertSuppressVisualsRich(t, res.Card)
 	data, ok := res.Data.(WakeVerifyData)
 	require.True(t, ok)
 	assert.True(t, data.Ready)

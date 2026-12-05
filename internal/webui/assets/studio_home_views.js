@@ -416,11 +416,12 @@
     if (t === "tls_certificate_check") {
       const certs = toArr(d.peer_certificates), list = certs.length ? certs : (outcome.tls_health ? [outcome.tls_health] : []);
       if (!list.length) return false;
-      const scaleMax = maxScale(list.map((c) => c.expires_in_days ?? c.days_remaining ?? 90));
+      const scaleMax = maxScale(list.map((c) => Math.max(0, Number(c.expires_in_days ?? c.days_remaining ?? 90))));
       mountLedgerTable(ledgerHost, "TLS Certificate Chain", ["Role", "Subject", "Issuer", "Status", "Days", "Validity"], [4, 5], list, opts, (c, idx) => {
-        const days = Math.max(0, Number(c.expires_in_days ?? c.days_remaining ?? 0)), tone = (c.is_expired || c.valid === false || days <= 7) ? "fault" : days < 30 ? "warn" : "ok";
-        const stTxt = c.is_expired ? "Expired" : (c.valid === false ? "Attention" : "Valid"), role = certs.length ? (idx === 0 ? "Leaf" : "Chain") : (c.protocol || "TLS"), subj = c.subject || outcome.target || "—";
-        return { inspect: { kind: "tls-cert", title: subj, subtitle: c.issuer || "TLS Certificate", overviewRows: [["Role", role], ["Subject", subj], ["Issuer", c.issuer || "—"], ["Status", stTxt], ["Days Left", String(days)], ["Expires", c.not_after || "—"]], rawData: c, pivotTarget: outcome.target }, cells: [["Role", role], ["Subject", makeEllipsisSpan("", subj, subj)], ["Issuer", makeEllipsisSpan("", c.issuer || "—", c.issuer || "")], ["Status", makeQuietStatus(stTxt, tone)], ["Days", String(days) + " d", "num-cell tabular-nums"]], timing: { min: 0, avg: days, max: days, scaleMax, showText: false, tone: tone === "ok" ? "" : tone, colLabel: "Validity" } };
+        const days = Number(c.expires_in_days ?? c.days_remaining ?? 0), expired = Boolean(c.is_expired || days < 0), untrusted = (idx === 0 && d.chain_valid === false) || c.valid === false;
+        const tone = expired || untrusted ? "fault" : days <= 14 ? "warn" : "ok", stTxt = expired ? "Expired" : untrusted ? "Attention" : days <= 14 ? "Expiring Soon" : "Valid";
+        const role = certs.length ? (idx === 0 ? "Leaf" : "Chain") : (c.protocol || "TLS"), subj = c.subject || outcome.target || "—", barDays = Math.max(0, days);
+        return { inspect: { kind: "tls-cert", title: subj, subtitle: c.issuer || "TLS Certificate", overviewRows: [["Role", role], ["Subject", subj], ["Issuer", c.issuer || "—"], ["Status", stTxt], ["Days Left", String(days)], ["Expires", c.not_after || "—"]], rawData: c, pivotTarget: outcome.target }, cells: [["Role", role], ["Subject", makeEllipsisSpan("", subj, subj)], ["Issuer", makeEllipsisSpan("", c.issuer || "—", c.issuer || "")], ["Status", makeQuietStatus(stTxt, tone)], ["Days", String(days) + " d", "num-cell tabular-nums"]], timing: { min: 0, avg: barDays, max: barDays, scaleMax, showText: false, tone: tone === "ok" ? "" : tone, colLabel: "Validity" } };
       });
       return true;
     }

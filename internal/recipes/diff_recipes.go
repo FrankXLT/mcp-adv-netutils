@@ -63,6 +63,7 @@ type DiffHTTPEndpoint struct {
 	TotalMs     float64 `json:"total_ms"`
 	ChainValid  *bool   `json:"chain_valid,omitempty"`
 	ExpiresDays *int    `json:"expires_in_days,omitempty"`
+	IsExpired   bool    `json:"is_expired,omitempty"`
 	Subject     string  `json:"subject,omitempty"`
 	Issuer      string  `json:"issuer,omitempty"`
 	TLSVersion  string  `json:"tls_version,omitempty"`
@@ -142,7 +143,7 @@ func ExecuteDiffDNS(ctx context.Context, deps Dependencies, params DiffDNSParams
 		splitDNSVal = "unknown"
 	}
 	summary := fmt.Sprintf("%s: %s (%d record types checked)", splitRes.Domain, splitRes.OverallStatus, len(splitRes.Comparisons))
-	return makeRecipeResult(&cardSpec{
+	return makeStaticRecipeResult(&cardSpec{
 		ToolName: "diff_dns", Title: "DIFF DNS AUDIT", Subtitle: "Local vs Public DoH", Target: splitRes.Domain,
 		Status: status, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
 		Metrics: []ascii.MetricKV{{Label: "Audit Status", Value: splitRes.OverallStatus}, {Label: "Split DNS", Value: splitDNSVal}},
@@ -193,27 +194,15 @@ func ExecuteDiffHTTP(ctx context.Context, deps Dependencies, params *DiffHTTPPar
 	}
 	_ = g.Wait()
 
-	rows, spark, health, statuses := make([]ascii.TableRow, 0, len(endpoints)), make([]float64, 0, len(endpoints)), make([]string, 0, len(endpoints)), make([]string, 0, len(endpoints))
-	for i := range endpoints {
-		ep := &endpoints[i]
-		certText := "n/a"
-		if ep.ChainValid != nil {
-			days := 0
-			if ep.ExpiresDays != nil {
-				days = *ep.ExpiresDays
-			}
-			certText = fmt.Sprintf("valid=%v(%dd)", *ep.ChainValid, days)
-		}
-		rows = append(rows, ascii.TableRow{Status: ep.Status, Cells: []string{ep.URL, strconv.Itoa(ep.StatusCode), fmt.Sprintf("%.1f", ep.DNSMs), fmt.Sprintf("%.1f", ep.TCPMs), fmt.Sprintf("%.1f", ep.TLSMs), fmt.Sprintf("%.1f", ep.TTFBMs), fmt.Sprintf("%.1f", ep.TotalMs), certText}})
-		spark, health, statuses = append(spark, ep.TotalMs), append(health, ep.Status), append(statuses, ep.Status)
-	}
+	minTLSDays := minTLSDaysFromParams(params)
+	rows, spark, health, statuses := buildDiffHTTPRows(endpoints, minTLSDays)
 	overall := worstStatus(statuses...)
 	summary := formatDiffHTTPSummary(endpoints, overall)
-	return makeRecipeResult(&cardSpec{
+	return makeStaticRecipeResult(&cardSpec{
 		ToolName: "diff_http", Title: "DIFF HTTP / TLS", Subtitle: "Phase Timing & Certs", Target: urls[0],
 		Status: overall, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
 		Metrics: []ascii.MetricKV{{Label: "Endpoints", Value: strconv.Itoa(len(endpoints))}, {Label: "Status", Value: overall}},
-		Headers: []string{"URL", "Code", "DNS", "TCP", "TLS", "TTFB", "Total", "Cert"}, Rows: rows,
+		Headers: diffHTTPHeaders(), Rows: rows,
 		SparkValues: spark, HealthStates: health, RawData: DiffHTTPData{Endpoints: endpoints},
 	}), nil
 }
@@ -267,7 +256,7 @@ func ExecuteDiffSnapshot(ctx context.Context, deps Dependencies, params DiffSnap
 			return nil, err
 		}
 		summary := fmt.Sprintf("Saved initial baseline %q (%d neighbors)", saveName, len(currSweep.Neighbors))
-		return makeRecipeResult(&cardSpec{
+		return makeStaticRecipeResult(&cardSpec{
 			ToolName: "diff_snapshot", Title: "DIFF SNAPSHOT", Subtitle: "Baseline Initialized", Target: baselineName,
 			Status: StatusOK, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
 			Metrics: []ascii.MetricKV{{Label: "Baseline", Value: saveName}, {Label: "Neighbors", Value: strconv.Itoa(len(currSweep.Neighbors))}},
@@ -295,7 +284,7 @@ func ExecuteDiffSnapshot(ctx context.Context, deps Dependencies, params DiffSnap
 		status = StatusWARN
 		summary = fmt.Sprintf("Baseline %q diff: +%d added, -%d removed, ~%d changed", baselineName, added, removed, changed)
 	}
-	return makeRecipeResult(&cardSpec{
+	return makeStaticRecipeResult(&cardSpec{
 		ToolName: "diff_snapshot", Title: "DIFF SNAPSHOT", Subtitle: "ARP Neighbor Delta", Target: baselineName,
 		Status: status, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
 		Metrics: []ascii.MetricKV{{Label: "Baseline", Value: baselineName}, {Label: "+/-/~", Value: fmt.Sprintf("+%d / -%d / ~%d", added, removed, changed)}},
@@ -335,9 +324,13 @@ func probeDiffHTTPEndpoint(ctx context.Context, rawURL, method string, count int
 		c := count
 		cntPtr = &c
 	}
+	var minTLSDays int
+	if assertions != nil && assertions.MinTLSDays > 0 {
+		minTLSDays = assertions.MinTLSDays
+	}
 	httpRes, httpErr := http_ping.Execute(ctx, http_ping.HTTPPingParams{URL: rawURL, Method: method, Count: cntPtr, Assertions: assertions}, deps.httpCfg())
 	if httpErr != nil {
-		ep.Status, ep.Detail = StatusFAIL, httpErr.Error()
+		ep.Status, ep.Detail, ep.StatusText = StatusFAIL, httpErr.Error(), "Invalid Request"
 		return ep
 	}
 	ep.DNSMs, ep.TCPMs, ep.TLSMs, ep.TTFBMs, ep.TotalMs = httpRes.AvgDNSTime, httpRes.AvgConnTime, httpRes.AvgTLSTime, httpRes.AvgTTFBTime, httpRes.AvgTotalTime
@@ -364,6 +357,7 @@ func probeDiffHTTPEndpoint(ctx context.Context, rawURL, method string, count int
 	}
 	parsed, err := url.Parse(trimmedURL)
 	if err != nil || !strings.EqualFold(parsed.Scheme, "https") || parsed.Hostname() == "" {
+		ep.StatusText = formatProbeEndpointVerdict(&ep, httpRes.AssertionPassed, minTLSDays)
 		return ep
 	}
 	port := 443
@@ -373,6 +367,7 @@ func probeDiffHTTPEndpoint(ctx context.Context, rawURL, method string, count int
 	tlsRes, tlsErr := tls.Execute(ctx, tls.TLSCheckParams{Domain: parsed.Hostname(), Port: port}, deps.tlsCfg())
 	if tlsErr != nil {
 		ep.Status, ep.Detail = worstStatus(ep.Status, StatusWARN), joinDetail(ep.Detail, tlsErr.Error())
+		ep.StatusText = formatProbeEndpointVerdict(&ep, httpRes.AssertionPassed, minTLSDays)
 		return ep
 	}
 	valid := tlsRes.ChainValid
@@ -380,22 +375,52 @@ func probeDiffHTTPEndpoint(ctx context.Context, rawURL, method string, count int
 	if len(tlsRes.PeerCertificates) > 0 {
 		cert := tlsRes.PeerCertificates[0]
 		days := cert.ExpiresInDays
-		ep.ExpiresDays, ep.Subject, ep.Issuer = &days, cert.Subject, cert.Issuer
+		ep.ExpiresDays, ep.IsExpired, ep.Subject, ep.Issuer = &days, cert.IsExpired, cert.Subject, cert.Issuer
 		if !cert.NotAfter.IsZero() {
 			ep.NotAfter = cert.NotAfter.UTC().Format(time.RFC3339)
 		}
-		if cert.IsExpired || (assertions != nil && assertions.MinTLSDays > 0 && days < assertions.MinTLSDays) {
+		if cert.IsExpired || (minTLSDays > 0 && days < minTLSDays) {
 			ep.Status = StatusFAIL
-			if assertions != nil && assertions.MinTLSDays > 0 && days < assertions.MinTLSDays && !strings.Contains(ep.Detail, "TLS certificate expires in") {
-				ep.Detail = joinDetail(ep.Detail, fmt.Sprintf("TLS certificate expires in %d days (minimum %d)", days, assertions.MinTLSDays))
+			if minTLSDays > 0 && days < minTLSDays && !strings.Contains(ep.Detail, "TLS certificate expires in") {
+				ep.Detail = joinDetail(ep.Detail, fmt.Sprintf("TLS certificate expires in %d days (minimum %d)", days, minTLSDays))
 			}
-		} else if !valid || days <= 30 {
+		} else if !valid {
 			ep.Status = worstStatus(ep.Status, StatusWARN)
+		} else if days <= defaultTLSWarnDays {
+			ep.Status = worstStatus(ep.Status, StatusWARN)
+			if !strings.Contains(ep.Detail, "TLS certificate expires in") {
+				ep.Detail = joinDetail(ep.Detail, formatTLSExpiringDetail(days, 0))
+			}
 		}
 	} else if !valid {
 		ep.Status = worstStatus(ep.Status, StatusWARN)
 	}
+	ep.StatusText = formatProbeEndpointVerdict(&ep, httpRes.AssertionPassed, minTLSDays)
 	return ep
+}
+
+func formatProbeEndpointVerdict(ep *DiffHTTPEndpoint, assertionPassed *bool, minTLSDays int) string {
+	if assertionPassed != nil && !*assertionPassed {
+		if isCertExpired(ep) {
+			return "Certificate Expired"
+		}
+		if ep != nil && ep.ChainValid != nil && !*ep.ChainValid {
+			return "TLS Untrusted"
+		}
+		if isTLSExpiringSoon(ep, minTLSDays) {
+			return "Cert Expiring Soon"
+		}
+		return "Assertion Failed"
+	}
+	return formatHTTPSStatusText(ep, minTLSDays)
+}
+
+func makeStaticRecipeResult(spec *cardSpec) *RecipeResult {
+	res := makeRecipeResult(spec)
+	if res != nil && res.Card != nil {
+		res.Card.SuppressVisuals = true
+	}
+	return res
 }
 
 func joinDetail(existing, extra string) string {

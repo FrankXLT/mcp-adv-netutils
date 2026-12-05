@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/FrankXLT/mcp-adv-netutils/internal/ascii"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/security"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/store"
 	"github.com/stretchr/testify/assert"
@@ -397,4 +399,43 @@ func TestMergeAssertionArgsAndDeriveNodeGroup(t *testing.T) {
 	assert.Equal(t, 0, item.Args["min_tls_days"])
 	assert.NotContains(t, item.Args, "expected_status")
 	assert.NotContains(t, item.Args, "body_regex")
+}
+
+func TestBuildCronStatusCardSuppressesEmptyStrip(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := openTestJobStore(t)
+
+	sched := newTestScheduler(t, s, "", &WatchlistFile{Version: 1}, func(_ context.Context, _ WatchItem) (*RunResult, error) {
+		return &RunResult{Status: "OK", Summary: "ok"}, nil
+	}, nil)
+
+	_, emptyCard, err := sched.BuildCronStatusCard(ctx, "24h")
+	require.NoError(t, err)
+	assert.True(t, emptyCard.SuppressVisuals)
+	for _, m := range emptyCard.Metrics {
+		assert.NotEqual(t, "Strip", m.Label)
+	}
+	for _, style := range []string{ascii.StyleDefault, ascii.StyleQuick, ascii.StyleRich} {
+		rendered, rErr := ascii.Render(emptyCard, style)
+		require.NoError(t, rErr)
+		assert.NotContains(t, rendered, "Strip:")
+		assert.NotContains(t, rendered, "···")
+	}
+
+	_, _, err = s.RecordCronTick(ctx, "gw-ping", "ping", "1.1.1.1", "OK", "j-1", "ok", 5, time.Now().UTC())
+	require.NoError(t, err)
+	_, populatedCard, err := sched.BuildCronStatusCard(ctx, "24h")
+	require.NoError(t, err)
+	assert.False(t, populatedCard.SuppressVisuals)
+
+	var stripVal string
+	for _, m := range populatedCard.Metrics {
+		if m.Label == "Strip" {
+			stripVal = m.Value
+			break
+		}
+	}
+	require.NotEmpty(t, stripVal)
+	assert.NotEqual(t, strings.Repeat("·", defaultHealthStripWidth), stripVal)
 }

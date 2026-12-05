@@ -3,10 +3,12 @@ package dispatch
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/FrankXLT/mcp-adv-netutils/internal/ascii"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/ipcalc"
@@ -14,6 +16,74 @@ import (
 	"github.com/FrankXLT/mcp-adv-netutils/internal/recipes"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/store"
 )
+
+const maxQuickRangeValueRunes = 31
+
+func compactIPRange(first, last netip.Addr, hostCount string) string {
+	if !first.IsValid() && !last.IsValid() {
+		return ""
+	}
+	if !first.IsValid() {
+		return last.String()
+	}
+	if !last.IsValid() {
+		return first.String()
+	}
+	first = first.Unmap()
+	last = last.Unmap()
+
+	var base string
+	switch {
+	case first == last:
+		base = first.String()
+	case first.Is4() && last.Is4():
+		a, b := first.As4(), last.As4()
+		if a[0] == b[0] && a[1] == b[1] && a[2] == b[2] {
+			base = fmt.Sprintf("%s–.%d", first.String(), b[3])
+		} else {
+			base = first.String() + "–" + last.String()
+		}
+	case first.Is6() && last.Is6():
+		base = first.String() + "–" + last.String()
+		if utf8.RuneCountInString(base) > maxQuickRangeValueRunes {
+			b := last.As16()
+			lastHextet := fmt.Sprintf("%x", uint16(b[14])<<8|uint16(b[15]))
+			compacted := first.String() + "–…" + lastHextet
+			if utf8.RuneCountInString(compacted) <= maxQuickRangeValueRunes {
+				base = compacted
+			}
+		}
+	default:
+		base = first.String() + "–" + last.String()
+	}
+
+	if hostCount != "" {
+		withCount := base + " (" + hostCount + ")"
+		if utf8.RuneCountInString(withCount) <= maxQuickRangeValueRunes {
+			return withCount
+		}
+	}
+	return base
+}
+
+func formatSubnetRange(firstStr, lastStr, hostCount string) string {
+	first, firstErr := netip.ParseAddr(strings.TrimSpace(firstStr))
+	last, lastErr := netip.ParseAddr(strings.TrimSpace(lastStr))
+	if firstErr == nil && lastErr == nil {
+		return compactIPRange(first, last, hostCount)
+	}
+	fallback := firstStr + " - " + lastStr
+	if firstStr == "" || lastStr == "" {
+		fallback = firstNonEmpty(firstStr, lastStr)
+	}
+	if hostCount != "" && fallback != "" {
+		withCount := fallback + " (" + hostCount + ")"
+		if utf8.RuneCountInString(withCount) <= maxQuickRangeValueRunes {
+			return withCount
+		}
+	}
+	return fallback
+}
 
 func (d *Dispatcher) runV220Tool(ctx context.Context, tool string, r *argReader, started time.Time) (*toolExec, error) {
 	if tool == "ip_subnet_calc" {
@@ -39,10 +109,12 @@ func (d *Dispatcher) execIPSubnetCalc(r *argReader, started time.Time) (*toolExe
 	}
 	res, err := ipcalc.Execute(p)
 	return wrapExec("ip_subnet_calc", err, func() *toolExec {
+		rangeRow := formatSubnetRange(res.FirstUsable, res.LastUsable, "")
+		rangeMetric := formatSubnetRange(res.FirstUsable, res.LastUsable, res.UsableHosts)
 		rows := []ascii.TableRow{
 			{Status: statusOK, Cells: []string{"Network", res.NetworkAddress, res.CanonicalCIDR}},
 			{Status: statusOK, Cells: []string{"Mask / Wildcard", res.Netmask, res.WildcardMask}},
-			{Status: statusOK, Cells: []string{"Usable Range", res.FirstUsable + " - " + res.LastUsable, res.UsableHosts + " / " + res.TotalAddresses}},
+			{Status: statusOK, Cells: []string{"Usable Range", rangeRow, res.UsableHosts + " / " + res.TotalAddresses}},
 			{Status: statusINFO, Cells: []string{"Reverse DNS", res.ReverseDNSZone, res.IPClass}},
 			{Status: statusINFO, Cells: []string{"Hex / Int", res.HexIP, res.IntegerIP}},
 		}
@@ -53,7 +125,7 @@ func (d *Dispatcher) execIPSubnetCalc(r *argReader, started time.Time) (*toolExe
 			c := &res.Subnets[i]
 			rows = append(rows, ascii.TableRow{
 				Status: statusINFO,
-				Cells:  []string{fmt.Sprintf("Child #%d", c.Index), c.CIDR, fmt.Sprintf("%s - %s (%s)", c.FirstUsable, c.LastUsable, c.UsableHosts)},
+				Cells:  []string{fmt.Sprintf("Child #%d", c.Index), c.CIDR, formatSubnetRange(c.FirstUsable, c.LastUsable, c.UsableHosts)},
 			})
 		}
 		if res.Supernet != nil {
@@ -66,11 +138,15 @@ func (d *Dispatcher) execIPSubnetCalc(r *argReader, started time.Time) (*toolExe
 		if len(res.Subnets) > 0 {
 			summary = fmt.Sprintf("%s -> %d child subnets", summary, len(res.Subnets))
 		}
+		metrics := []ascii.MetricKV{{Label: "Canonical", Value: res.CanonicalCIDR}}
+		if rangeMetric != "" {
+			metrics = append(metrics, ascii.MetricKV{Label: "Range", Value: rangeMetric})
+		}
+		metrics = append(metrics, ascii.MetricKV{Label: "Scope", Value: res.Scope}, ascii.MetricKV{Label: "Usable", Value: res.UsableHosts})
 		return makeExecCard(&cardSpec{
 			tool: "ip_subnet_calc", title: "IP / SUBNET CALCULATOR", subtitle: fmt.Sprintf("%s /%d", res.Version, res.PrefixLen),
 			target: res.CanonicalCIDR, status: statusOK, durMS: msSince(started), raw: res, summary: summary,
-			metrics: []ascii.MetricKV{{Label: "Canonical", Value: res.CanonicalCIDR}, {Label: "Scope", Value: res.Scope}, {Label: "Usable", Value: res.UsableHosts}},
-			headers: []string{"Property", "Value", "Detail"}, rows: rows,
+			metrics: metrics, headers: []string{"Property", "Value", "Detail"}, rows: rows, suppressVisuals: true,
 		})
 	})
 }
@@ -121,7 +197,7 @@ func (d *Dispatcher) execNetworkInfo(ctx context.Context, r *argReader, started 
 			tool: "network_info", title: "HOST & NETWORK INFO", subtitle: res.Host.OS + "/" + res.Host.Arch,
 			target: target, status: statusOK, durMS: msSince(started), raw: res, summary: summary,
 			metrics: []ascii.MetricKV{{Label: "Gateway", Value: gwVal}, {Label: "WAN IP", Value: wanVal}, {Label: "/24 Active", Value: strconv.Itoa(res.Subnet24.ActiveCount)}, {Label: "DNS", Value: dnsVal}},
-			headers: []string{"Kind", "Name", "Address", "Detail"}, rows: rows,
+			headers: []string{"Kind", "Name", "Address", "Detail"}, rows: rows, suppressVisuals: true,
 		})
 	})
 }

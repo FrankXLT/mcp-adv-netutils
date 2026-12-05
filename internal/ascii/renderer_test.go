@@ -175,8 +175,11 @@ func TestRenderDefaultExact72Cols(t *testing.T) {
 		assert.Equal(t, 72, RuneLen(line), "line %d (%q) must be 72 runes", i+1, line)
 	}
 
-	assert.True(t, strings.HasSuffix(lines[0], "│"+strings.Repeat(" ", 19)+"[WARN] 142ms"), "header right side must be flush right: %q", lines[0])
-	assert.Equal(t, strings.Repeat("═", 40)+"╤"+strings.Repeat("═", 31), lines[1])
+	assert.True(t, strings.HasPrefix(lines[0], "TCP Port Scan — prod-edge-01"), "header left side must show title and subtitle: %q", lines[0])
+	assert.True(t, strings.HasSuffix(lines[0], strings.Repeat(" ", 32)+"[WARN] 142ms"), "header right side must be flush right: %q", lines[0])
+	assert.NotContains(t, lines[0], "│")
+	assert.Equal(t, strings.Repeat("═", 72), lines[1])
+	assert.NotContains(t, lines[1], "╤")
 	assert.Contains(t, out, "job_id: job-9921")
 	assert.Contains(t, out, "expires_in: 14m30s")
 
@@ -381,7 +384,11 @@ func TestRenderLongMetaAndJobIDWrapped(t *testing.T) {
 	for i, line := range defLines {
 		assert.Equal(t, 72, RuneLen(line), "default line %d (%q) must be 72 runes", i+1, line)
 	}
-	assert.True(t, strings.HasSuffix(defLines[0], "│"+strings.Repeat(" ", 21)+"[OK] 206ms"), "header right side must be flush right: %q", defLines[0])
+	assert.True(t, strings.HasPrefix(defLines[0], "Bulk Reachability Check"), "header left side must show title: %q", defLines[0])
+	assert.True(t, strings.HasSuffix(defLines[0], strings.Repeat(" ", 39)+"[OK] 206ms"), "header right side must be flush right: %q", defLines[0])
+	assert.NotContains(t, defLines[0], "│")
+	assert.Equal(t, strings.Repeat("═", 72), defLines[1])
+	assert.NotContains(t, defLines[1], "╤")
 	assert.Contains(t, defOut, longTarget)
 	assert.Contains(t, defOut, "job_id: "+longJobID)
 	assert.Contains(t, defOut, "expires_in: 14m30s")

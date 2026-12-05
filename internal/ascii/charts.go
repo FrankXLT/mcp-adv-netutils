@@ -3,6 +3,7 @@ package ascii
 
 import (
 	"math"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -17,29 +18,23 @@ const (
 var sparkBlocks = []rune("▁▂▃▄▅▆▇█")
 
 // RuneLen returns the number of Unicode runes in s.
-func RuneLen(s string) int {
-	return utf8.RuneCountInString(s)
-}
+func RuneLen(s string) int { return utf8.RuneCountInString(s) }
+
+// VisibleWidth returns the visible rune width of s after control-character sanitization.
+func VisibleWidth(s string) int { return utf8.RuneCountInString(sanitizeLine(s)) }
 
 // PadRight pads s on the right with spaces until its rune count reaches width.
 // If s already meets or exceeds width, or width is non-positive, s is returned sanitized.
-func PadRight(s string, width int) string {
-	return padSpaces(s, width, false)
-}
+func PadRight(s string, width int) string { return padSpaces(s, width, false) }
 
 // PadLeft pads s on the left with spaces until its rune count reaches width.
 // If s already meets or exceeds width, or width is non-positive, s is returned sanitized.
-func PadLeft(s string, width int) string {
-	return padSpaces(s, width, true)
-}
+func PadLeft(s string, width int) string { return padSpaces(s, width, true) }
 
 func padSpaces(s string, width int, left bool) string {
 	clean := sanitizeLine(s)
-	if width <= 0 {
-		return clean
-	}
 	n := utf8.RuneCountInString(clean)
-	if n >= width {
+	if width <= 0 || n >= width {
 		return clean
 	}
 	pad := strings.Repeat(" ", width-n)
@@ -90,11 +85,8 @@ func Sparkline(values []float64, width int) string {
 	if len(values) == 0 {
 		return strings.Repeat("─", width)
 	}
-
 	sampled := resampleSparkValues(values, width)
-	minPos := math.MaxFloat64
-	maxVal := 0.0
-	hasPos := false
+	minPos, maxVal, hasPos := math.MaxFloat64, 0.0, false
 	for _, v := range sampled {
 		if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
 			continue
@@ -102,20 +94,12 @@ func Sparkline(values []float64, width int) string {
 		if !hasPos || v < minPos {
 			minPos = v
 		}
-		if v > maxVal {
-			maxVal = v
-		}
+		maxVal = max(maxVal, v)
 		hasPos = true
 	}
-
 	out := make([]rune, width)
 	for i := range width {
-		if i >= len(sampled) {
-			out[i] = '─'
-			continue
-		}
-		v := sampled[i]
-		if !hasPos || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+		if i >= len(sampled) || !hasPos || math.IsNaN(sampled[i]) || math.IsInf(sampled[i], 0) || sampled[i] <= 0 {
 			out[i] = '─'
 			continue
 		}
@@ -123,7 +107,7 @@ func Sparkline(values []float64, width int) string {
 			out[i] = sparkBlocks[3]
 			continue
 		}
-		norm := (v - minPos) / (maxVal - minPos)
+		norm := (sampled[i] - minPos) / (maxVal - minPos)
 		idx := min(max(int(math.Round(norm*float64(len(sparkBlocks)-1))), 0), len(sparkBlocks)-1)
 		out[i] = sparkBlocks[idx]
 	}
@@ -139,25 +123,15 @@ func HealthStrip(statuses []string, width int) string {
 	if len(statuses) == 0 {
 		return strings.Repeat("·", width)
 	}
-
 	sampled := resampleHealthStatuses(statuses, width)
+	glyphs := map[string]rune{statusOK: '█', statusWARN: '▒', statusFAIL: '!', statusINFO: '▓'}
 	out := make([]rune, width)
 	for i := range width {
-		if i >= len(sampled) {
-			out[i] = '·'
-			continue
-		}
-		switch normalizeStatus(sampled[i]) {
-		case statusOK:
-			out[i] = '█'
-		case statusWARN:
-			out[i] = '▒'
-		case statusFAIL:
-			out[i] = '!'
-		case statusINFO:
-			out[i] = '▓'
-		default:
-			out[i] = '·'
+		out[i] = '·'
+		if i < len(sampled) {
+			if g, ok := glyphs[normalizeStatus(sampled[i])]; ok {
+				out[i] = g
+			}
 		}
 	}
 	return string(out)
@@ -171,23 +145,16 @@ func LatencyBar(val, maxVal float64, width int) string {
 	if math.IsNaN(val) || math.IsInf(val, 0) || math.IsNaN(maxVal) || math.IsInf(maxVal, 0) || maxVal <= 0 || val <= 0 {
 		return strings.Repeat("░", width)
 	}
-
-	ratio := val / maxVal
-	if ratio > 1 {
-		ratio = 1
-	}
-	scaled := ratio * float64(width)
+	scaled := min(val/maxVal, 1) * float64(width)
 	full := int(math.Floor(scaled))
 	frac := scaled - float64(full)
-
 	out := make([]rune, width)
 	for i := range width {
-		switch {
-		case i < full:
+		if i < full {
 			out[i] = '█'
-		case i == full && (frac >= 0.25 || (val > 0 && full == 0)):
+		} else if i == full && (frac >= 0.25 || (val > 0 && full == 0)) {
 			out[i] = '▓'
-		default:
+		} else {
 			out[i] = '░'
 		}
 	}
@@ -215,12 +182,9 @@ func sanitizeLine(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	for _, r := range s {
-		switch {
-		case r == '\n' || r == '\r' || r == '\t':
+		if r == '\n' || r == '\r' || r == '\t' {
 			b.WriteByte(' ')
-		case r < 0x20 || r == 0x7f:
-			continue
-		default:
+		} else if r >= 0x20 && r != 0x7f {
 			b.WriteRune(r)
 		}
 	}
@@ -260,16 +224,13 @@ func resampleSparkValues(values []float64, width int) []float64 {
 	out := make([]float64, width)
 	n := len(values)
 	for i := range width {
-		start := i * n / width
-		end := min(max((i+1)*n/width, start+1), n)
+		start, end := i*n/width, min(max((i+1)*n/width, i*n/width+1), n)
 		sum, count := 0.0, 0
 		for j := start; j < end; j++ {
-			v := values[j]
-			if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
-				continue
+			if v := values[j]; !math.IsNaN(v) && !math.IsInf(v, 0) && v > 0 {
+				sum += v
+				count++
 			}
-			sum += v
-			count++
 		}
 		if count > 0 {
 			out[i] = sum / float64(count)
@@ -285,19 +246,15 @@ func resampleHealthStatuses(statuses []string, width int) []string {
 	out := make([]string, width)
 	n := len(statuses)
 	for i := range width {
-		start := i * n / width
-		end := min(max((i+1)*n/width, start+1), n)
-		best := ""
-		bestRank := 3
+		start, end := i*n/width, min(max((i+1)*n/width, i*n/width+1), n)
+		best, bestRank := "", 3
 		for j := start; j < end; j++ {
 			st := normalizeStatus(statuses[j])
 			if st == "" {
 				continue
 			}
-			r := severityRank(st)
-			if r < bestRank {
-				bestRank = r
-				best = st
+			if r := severityRank(st); r < bestRank {
+				bestRank, best = r, st
 			}
 		}
 		out[i] = best
@@ -305,197 +262,115 @@ func resampleHealthStatuses(statuses []string, width int) []string {
 	return out
 }
 
-func wrapText(s string, width int) []string {
-	if width <= 0 {
-		return nil
+func hasSeriesSpark(values []float64) bool {
+	if len(values) < 3 {
+		return false
 	}
-	clean := strings.TrimSpace(sanitizeLine(s))
-	if clean == "" {
-		return nil
-	}
-	words := strings.Fields(clean)
-	if len(words) == 0 {
-		return nil
-	}
-
-	var lines []string
-	var cur strings.Builder
-	curLen := 0
-
-	for _, w := range words {
-		wLen := RuneLen(w)
-		if wLen > width {
-			if curLen > 0 {
-				lines = append(lines, cur.String())
-				cur.Reset()
-				curLen = 0
-			}
-			runes := []rune(w)
-			for len(runes) > width {
-				lines = append(lines, string(runes[:width]))
-				runes = runes[width:]
-			}
-			if len(runes) > 0 {
-				cur.WriteString(string(runes))
-				curLen = len(runes)
-			}
-			continue
+	for _, v := range values {
+		if v > 0 && !math.IsNaN(v) && !math.IsInf(v, 0) {
+			return true
 		}
-
-		if curLen == 0 {
-			cur.WriteString(w)
-			curLen = wLen
-			continue
-		}
-		if curLen+1+wLen <= width {
-			cur.WriteByte(' ')
-			cur.WriteString(w)
-			curLen += 1 + wLen
-			continue
-		}
-		lines = append(lines, cur.String())
-		cur.Reset()
-		cur.WriteString(w)
-		curLen = wLen
 	}
-	if curLen > 0 {
-		lines = append(lines, cur.String())
-	}
-	return lines
+	return false
 }
 
-func wrapNotes(notes []string, width int) []string {
-	var out []string
-	for _, note := range notes {
-		for idx, wLine := range wrapText(note, width-2) {
-			prefix := "  "
-			if idx == 0 {
-				prefix = "• "
+func hasSeriesHealth(states []string) bool {
+	count := 0
+	for _, s := range states {
+		if strings.TrimSpace(s) != "" {
+			count++
+			if count >= 3 {
+				return true
 			}
-			out = append(out, prefix+wLine)
 		}
 	}
-	return out
-}
-
-func renderTableLines(headers []string, rows []TableRow, width int) []string {
-	const statusColWidth = 6 // "[FAIL]"
-	numCols := len(headers)
-	for _, r := range rows {
-		numCols = max(numCols, len(r.Cells))
-	}
-	if numCols == 0 {
-		out := make([]string, 0, len(rows))
-		for _, r := range rows {
-			out = append(out, FitExact(FormatStatusTag(r.Status), width))
-		}
-		return out
-	}
-
-	availCells := max(width-statusColWidth-1, numCols)
-	colWidths := computeColWidths(headers, rows, numCols, availCells)
-
-	var out []string
-	if len(headers) > 0 {
-		out = append(out,
-			FitExact(formatTableRecord("STAT", headers, colWidths, statusColWidth), width),
-			strings.Repeat("─", width),
-		)
-	}
-	for _, r := range rows {
-		out = append(out, FitExact(formatTableRecord(FormatStatusTag(r.Status), r.Cells, colWidths, statusColWidth), width))
-	}
-	return out
-}
-
-func computeColWidths(headers []string, rows []TableRow, numCols, avail int) []int {
-	usable := max(avail-(numCols-1), numCols)
-	desired := make([]int, numCols)
-	for i := 0; i < numCols && i < len(headers); i++ {
-		desired[i] = max(desired[i], RuneLen(headers[i]))
-	}
-	for _, r := range rows {
-		for i := 0; i < numCols && i < len(r.Cells); i++ {
-			desired[i] = max(desired[i], RuneLen(r.Cells[i]))
-		}
-	}
-
-	totalDesired := 0
-	for i := range numCols {
-		desired[i] = max(desired[i], 4)
-		totalDesired += desired[i]
-	}
-
-	widths := make([]int, numCols)
-	if totalDesired <= usable {
-		copy(widths, desired)
-		widths[numCols-1] += usable - totalDesired
-		return widths
-	}
-
-	allocated := 0
-	for i := range numCols {
-		widths[i] = max(desired[i]*usable/totalDesired, 1)
-		allocated += widths[i]
-	}
-	for allocated < usable {
-		for i := range numCols {
-			if allocated >= usable {
-				break
-			}
-			widths[i]++
-			allocated++
-		}
-	}
-	for i := numCols - 1; i >= 0 && allocated > usable; i-- {
-		if widths[i] > 1 {
-			shrink := min(widths[i]-1, allocated-usable)
-			widths[i] -= shrink
-			allocated -= shrink
-		}
-	}
-	return widths
-}
-
-func formatTableRecord(tag string, cells []string, colWidths []int, statusW int) string {
-	var b strings.Builder
-	b.WriteString(FitExact(tag, statusW))
-	for i, w := range colWidths {
-		b.WriteByte(' ')
-		cell := ""
-		if i < len(cells) {
-			cell = cells[i]
-		}
-		b.WriteString(FitExact(cell, w))
-	}
-	return b.String()
-}
-
-func formatMetricsTwoCol(metrics []MetricKV, width int) []string {
-	if len(metrics) == 0 {
-		return nil
-	}
-	colW := (width - 2) / 2
-	out := make([]string, 0, (len(metrics)+1)/2)
-	for i := 0; i < len(metrics); i += 2 {
-		left := metrics[i].Label + ": " + metrics[i].Value
-		if i+1 < len(metrics) {
-			right := metrics[i+1].Label + ": " + metrics[i+1].Value
-			out = append(out, FitExact(left, colW)+"  "+FitExact(right, width-colW-2))
-			continue
-		}
-		out = append(out, FitExact(left, width))
-	}
-	return out
+	return false
 }
 
 func formatVisualRow(card *ReportCard, barWidth int) string {
+	if card == nil || card.SuppressVisuals || barWidth <= 0 {
+		return ""
+	}
+	showSpark, showHealth := hasSeriesSpark(card.SparkValues), hasSeriesHealth(card.HealthStates)
+	if !showSpark && !showHealth {
+		return ""
+	}
 	var parts []string
-	if len(card.SparkValues) > 0 {
+	if showSpark {
 		parts = append(parts, "Trend: "+Sparkline(card.SparkValues, barWidth))
 	}
-	if len(card.HealthStates) > 0 {
+	if showHealth {
 		parts = append(parts, "Health: "+HealthStrip(card.HealthStates, barWidth))
 	}
 	return strings.Join(parts, "  ")
+}
+
+func formatPeakSpreadSummary(values []float64, width int) string {
+	const prefix = "Peak:   "
+	if width <= RuneLen(prefix) || !hasSeriesSpark(values) {
+		return ""
+	}
+	minPos, maxVal, sumPos, posCount := math.MaxFloat64, 0.0, 0.0, 0
+	for _, v := range values {
+		if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+			continue
+		}
+		minPos, maxVal = min(minPos, v), max(maxVal, v)
+		sumPos += v
+		posCount++
+	}
+	if posCount == 0 {
+		return ""
+	}
+	avgVal := sumPos / float64(posCount)
+	rangeText := formatCompactFloat(minPos) + ".." + formatCompactFloat(maxVal)
+	avail := width - RuneLen(prefix)
+	if barW := avail - 1 - RuneLen(rangeText); barW >= 4 {
+		return prefix + LatencyBar(avgVal, maxVal, barW) + " " + rangeText
+	}
+	if avail >= RuneLen(rangeText) {
+		return prefix + rangeText
+	}
+	return ClipWidth(prefix+rangeText, width)
+}
+
+func formatCompactFloat(v float64) string {
+	if v == 0 {
+		return "0"
+	}
+	if v > 0 && v < 0.1 {
+		return strconv.FormatFloat(v, 'f', 2, 64)
+	}
+	if v >= 100 || math.Abs(v-math.Round(v)) < 0.05 {
+		return strconv.FormatInt(int64(math.Round(v)), 10)
+	}
+	return strconv.FormatFloat(v, 'f', 1, 64)
+}
+
+func buildRichLegend(card *ReportCard) string {
+	var tokens []string
+	if hasSeriesHealth(card.HealthStates) {
+		hs := HealthStrip(card.HealthStates, 23)
+		for _, g := range []struct {
+			r rune
+			s string
+		}{{'█', "█ OK"}, {'▒', "▒ WARN"}, {'!', "! FAIL"}, {'▓', "▓ INFO"}, {'·', "· empty"}} {
+			if strings.ContainsRune(hs, g.r) {
+				tokens = append(tokens, g.s)
+			}
+		}
+	}
+	if hasSeriesSpark(card.SparkValues) {
+		sp := Sparkline(card.SparkValues, 23)
+		if strings.ContainsAny(sp, "▁▂▃▄▅▆▇█") {
+			tokens = append(tokens, "▁..█ trend")
+		}
+		if strings.ContainsRune(sp, '─') {
+			tokens = append(tokens, "─ none")
+		}
+	}
+	if len(tokens) == 0 {
+		return ""
+	}
+	return "Legend: " + strings.Join(tokens, "  ")
 }

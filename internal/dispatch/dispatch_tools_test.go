@@ -23,6 +23,7 @@ import (
 	"github.com/FrankXLT/mcp-adv-netutils/internal/ascii"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/dns"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/http_ping"
+	"github.com/FrankXLT/mcp-adv-netutils/internal/mac_lookup"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/ping"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/port_scan"
 	"github.com/FrankXLT/mcp-adv-netutils/internal/probe"
@@ -546,4 +547,216 @@ func TestSyntheticExtractorsBuildersAndArgReader(t *testing.T) {
 	recOut, err := outcomeFromJobRecord(&store.JobRecord{JobID: "j2", ToolName: "ping", Target: "1.1.1.1", Status: "OK", PayloadJSON: `{"legacy":true}`}, ascii.StyleDefault)
 	require.NoError(t, err)
 	assert.Equal(t, "j2", recOut.JobID)
+}
+
+func TestBuildTLSExecExpiryBoundary(t *testing.T) {
+	t.Parallel()
+
+	makeCheck := func(days int) *tls.CheckResult {
+		return &tls.CheckResult{
+			Domain:           "api.example.com",
+			Port:             443,
+			TLSVersion:       "TLSv1.3",
+			CipherSuite:      "TLS_AES_256_GCM_SHA384",
+			ChainValid:       true,
+			PeerCertificates: []tls.CertificateInfo{{Subject: "api.example.com", Issuer: "CN=R11", ExpiresInDays: days}},
+		}
+	}
+
+	exec14 := buildTLSExec(makeCheck(14), 5)
+	assert.Equal(t, statusWARN, exec14.Status)
+	require.Len(t, exec14.Card.Rows, 1)
+	assert.Equal(t, statusWARN, exec14.Card.Rows[0].Status)
+	assert.Equal(t, "TLS certificate expires in 14 days on api.example.com (TLSv1.3)", exec14.Summary)
+
+	for _, days := range []int{15, 30} {
+		execOK := buildTLSExec(makeCheck(days), 5)
+		assert.Equal(t, statusOK, execOK.Status, "days=%d", days)
+		require.Len(t, execOK.Card.Rows, 1)
+		assert.Equal(t, statusOK, execOK.Card.Rows[0].Status, "days=%d", days)
+		assert.NotContains(t, execOK.Summary, "TLS certificate expires in")
+		assert.Contains(t, execOK.Summary, "Valid TLSv1.3 certificate")
+	}
+}
+
+func TestBuildMACLookupAndWhoisEmptyHeader(t *testing.T) {
+	t.Parallel()
+
+	macExec := buildMACLookupExec(&mac_lookup.MACLookupResult{
+		NormalizedMAC: "00:00:5E:00:53:10",
+		OUI:           "00:00:5E",
+		AddressType:   "UAA (Globally Unique)",
+		Vendor:        "IANA",
+	}, 2)
+	assert.Equal(t, statusOK, macExec.Status)
+	assert.Equal(t, []ascii.MetricKV{
+		{Label: "MAC", Value: "00:00:5E:00:53:10"},
+		{Label: "OUI", Value: "00:00:5E"},
+		{Label: "Type", Value: "UAA (Globally Unique)"},
+		{Label: "Vendor", Value: "IANA"},
+	}, macExec.Card.Metrics)
+	assert.Empty(t, macExec.Card.Rows)
+	assert.Empty(t, macExec.Card.Headers)
+
+	seenLabels := make(map[string]bool, len(macExec.Card.Metrics))
+	for _, m := range macExec.Card.Metrics {
+		assert.False(t, seenLabels[m.Label], "duplicate MAC metric label %q", m.Label)
+		seenLabels[m.Label] = true
+	}
+
+	for _, tc := range []struct {
+		name, raw, wantStatus string
+	}{
+		{name: "empty", raw: "", wantStatus: statusWARN},
+		{name: "unparsed comment", raw: "% No entries found for the selected source(s).\n", wantStatus: statusOK},
+	} {
+		wExec := buildWhoisExec(&whois.WhoisResponse{Domain: "example.invalid", Result: tc.raw}, 4)
+		assert.Equal(t, tc.wantStatus, wExec.Status, tc.name)
+		assert.Empty(t, wExec.Card.Rows, tc.name)
+		assert.Nil(t, wExec.Card.Headers, tc.name)
+		for _, style := range []string{ascii.StyleDefault, ascii.StyleQuick, ascii.StyleRich} {
+			rendered, err := ascii.Render(wExec.Card, style)
+			require.NoError(t, err, tc.name)
+			assert.NotRegexp(t, `\bField\b`, rendered, tc.name)
+			assert.NotContains(t, rendered, "Value", tc.name)
+		}
+	}
+}
+
+func TestIPSubnetCalcCompactRangeAndStaticVisualSuppression(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	env := newMockEnv(t)
+
+	subExec, err := env.disp.execIPSubnetCalc(&argReader{m: map[string]any{"cidr": "198.51.100.0/24"}}, time.Now())
+	require.NoError(t, err)
+	assert.True(t, subExec.Card.SuppressVisuals)
+	assert.Contains(t, subExec.Card.Metrics, ascii.MetricKV{Label: "Range", Value: "198.51.100.1–.254 (254)"})
+
+	subOut, err := env.disp.Dispatch(ctx, Request{Tool: "ip_subnet_calc", Args: map[string]any{"cidr": "198.51.100.0/24"}})
+	require.NoError(t, err)
+	assertASCIIWidths(t, subOut)
+	assert.Contains(t, subOut.ASCII[ascii.StyleQuick], "198.51.100.1–.254 (254)")
+
+	splitOut, err := env.disp.Dispatch(ctx, Request{Tool: "split_dns_audit", Args: map[string]any{"domain": "split.example.com", "record_types": []any{"A"}}})
+	require.NoError(t, err)
+	assertASCIIWidths(t, splitOut)
+	assert.NotContains(t, splitOut.ASCII[ascii.StyleRich], "Trend:")
+	assert.NotContains(t, splitOut.ASCII[ascii.StyleRich], "Health:")
+	assert.NotContains(t, splitOut.ASCII[ascii.StyleRich], "Legend:")
+
+	for _, tool := range []string{"split_dns_audit", "arp_neighbor_sweep", "snmp_switch_port", "ip_subnet_calc", "recipe_lan_radar", "recipe_host_card", "recipe_diff_dns", "recipe_diff_snapshot"} {
+		assert.True(t, shouldSuppressStaticVisuals(tool), tool)
+		card := &ascii.ReportCard{
+			Title: "STATIC", ToolName: tool, Target: "198.51.100.1", Status: statusOK, Summary: "snapshot",
+			Metrics:      []ascii.MetricKV{{Label: "Key", Value: "Val"}},
+			SparkValues:  []float64{1, 2, 3},
+			HealthStates: []string{"OK", "WARN", "OK"},
+		}
+		out, fErr := finalizeOutcome(tool, ascii.StyleRich, &toolExec{Target: "198.51.100.1", Status: statusOK, Summary: "snapshot", Card: card}, time.Now().UTC(), 5, 5, "", time.Time{})
+		require.NoError(t, fErr, tool)
+		assert.True(t, card.SuppressVisuals, tool)
+		assert.NotContains(t, out.ASCII[ascii.StyleRich], "Trend:", tool)
+		assert.NotContains(t, out.ASCII[ascii.StyleRich], "Health:", tool)
+		assert.NotContains(t, out.ASCII[ascii.StyleRich], "Legend:", tool)
+	}
+}
+
+func TestTLSHealthViewIsExpiredPropagation(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+
+	expiredLeaf := extractTLSHealth(&tls.CheckResult{
+		ChainValid:  true,
+		TLSVersion:  "TLSv1.3",
+		CipherSuite: "TLS_AES_256_GCM_SHA384",
+		PeerCertificates: []tls.CertificateInfo{{
+			Subject:       "expired.example.com",
+			Issuer:        "CN=R11,O=Let's Encrypt,C=US",
+			ExpiresInDays: 0,
+			IsExpired:     true,
+			NotAfter:      now.Add(-2 * time.Hour),
+		}},
+	})
+	require.NotNil(t, expiredLeaf)
+	assert.True(t, expiredLeaf.IsExpired)
+	assert.False(t, expiredLeaf.Valid)
+	assert.Equal(t, 0, expiredLeaf.DaysRemaining)
+
+	validLeaf := extractTLSHealth(&tls.CheckResult{
+		ChainValid:       true,
+		TLSVersion:       "TLSv1.3",
+		PeerCertificates: []tls.CertificateInfo{{Subject: "ok.example.com", ExpiresInDays: 30}},
+	})
+	require.NotNil(t, validLeaf)
+	assert.False(t, validLeaf.IsExpired)
+	assert.True(t, validLeaf.Valid)
+
+	validTrue, validFalse := true, false
+	zeroDays, negDays, posDays := 0, -1, 30
+
+	diffExpiredSubDay := extractDiffHTTPTLSHealth([]recipes.DiffHTTPEndpoint{{
+		URL:         "https://expired.example.com",
+		ChainValid:  &validFalse,
+		ExpiresDays: &zeroDays,
+		IsExpired:   true,
+		NotAfter:    now.Add(-2 * time.Hour).Format(time.RFC3339),
+	}})
+	require.NotNil(t, diffExpiredSubDay)
+	assert.True(t, diffExpiredSubDay.IsExpired)
+	assert.Equal(t, 0, diffExpiredSubDay.DaysRemaining)
+
+	diffExpiredNegDays := extractDiffHTTPTLSHealth([]recipes.DiffHTTPEndpoint{{
+		URL:         "https://negdays.example.com",
+		ChainValid:  &validFalse,
+		ExpiresDays: &negDays,
+	}})
+	require.NotNil(t, diffExpiredNegDays)
+	assert.True(t, diffExpiredNegDays.IsExpired)
+	assert.Equal(t, -1, diffExpiredNegDays.DaysRemaining)
+
+	diffValid := extractDiffHTTPTLSHealth([]recipes.DiffHTTPEndpoint{{
+		URL:         "https://ok.example.com",
+		ChainValid:  &validTrue,
+		ExpiresDays: &posDays,
+	}})
+	require.NotNil(t, diffValid)
+	assert.False(t, diffValid.IsExpired)
+	assert.True(t, diffValid.Valid)
+}
+
+func TestBuildLockedCronSummaryExecEmptyHealthStrip(t *testing.T) {
+	t.Parallel()
+	st := &security.DeadboltStatus{Enabled: true, Unlocked: false}
+
+	for _, summary := range []*store.CronSummary{nil, {Period: "24h"}} {
+		exec := buildLockedCronSummaryExec(summary, 5, st)
+		require.NotNil(t, exec.Card)
+		assert.True(t, exec.Card.SuppressVisuals)
+		for _, m := range exec.Card.Metrics {
+			assert.NotEqual(t, "HealthStrip", m.Label)
+		}
+	}
+
+	nonEmpty := buildLockedCronSummaryExec(&store.CronSummary{
+		Period: "24h",
+		States: []store.CronStateRecord{
+			{LastStatus: statusOK},
+			{ActiveAlert: true, LastStatus: statusFAIL},
+		},
+	}, 5, st)
+	require.NotNil(t, nonEmpty.Card)
+	assert.False(t, nonEmpty.Card.SuppressVisuals)
+	var stripVal string
+	var hasStrip bool
+	for _, m := range nonEmpty.Card.Metrics {
+		if m.Label == "HealthStrip" {
+			hasStrip = true
+			stripVal = m.Value
+		}
+	}
+	assert.True(t, hasStrip)
+	assert.NotEmpty(t, stripVal)
+	assert.NotEqual(t, strings.Repeat("·", lockedStripWidth), stripVal)
 }

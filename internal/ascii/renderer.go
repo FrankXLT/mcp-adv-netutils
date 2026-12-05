@@ -24,22 +24,23 @@ type TableRow struct {
 
 // ReportCard is the unified view model rendered across default, quick, rich, and json styles.
 type ReportCard struct {
-	Title        string     `json:"title,omitempty"`
-	Subtitle     string     `json:"subtitle,omitempty"`
-	ToolName     string     `json:"tool_name,omitempty"`
-	Target       string     `json:"target,omitempty"`
-	Status       string     `json:"status,omitempty"`
-	JobID        string     `json:"job_id,omitempty"`
-	ExpiresIn    string     `json:"expires_in,omitempty"`
-	DurationMS   int64      `json:"duration_ms,omitempty"`
-	Summary      string     `json:"summary,omitempty"`
-	Metrics      []MetricKV `json:"metrics,omitempty"`
-	Headers      []string   `json:"headers,omitempty"`
-	Rows         []TableRow `json:"rows,omitempty"`
-	SparkValues  []float64  `json:"spark_values,omitempty"`
-	HealthStates []string   `json:"health_states,omitempty"`
-	Notes        []string   `json:"notes,omitempty"`
-	RawJSON      any        `json:"-"`
+	Title           string     `json:"title,omitempty"`
+	Subtitle        string     `json:"subtitle,omitempty"`
+	ToolName        string     `json:"tool_name,omitempty"`
+	Target          string     `json:"target,omitempty"`
+	Status          string     `json:"status,omitempty"`
+	JobID           string     `json:"job_id,omitempty"`
+	ExpiresIn       string     `json:"expires_in,omitempty"`
+	DurationMS      int64      `json:"duration_ms,omitempty"`
+	Summary         string     `json:"summary,omitempty"`
+	Metrics         []MetricKV `json:"metrics,omitempty"`
+	Headers         []string   `json:"headers,omitempty"`
+	Rows            []TableRow `json:"rows,omitempty"`
+	SparkValues     []float64  `json:"spark_values,omitempty"`
+	HealthStates    []string   `json:"health_states,omitempty"`
+	Notes           []string   `json:"notes,omitempty"`
+	SuppressVisuals bool       `json:"-"`
+	RawJSON         any        `json:"-"`
 }
 
 type jsonReportPayload struct {
@@ -149,7 +150,6 @@ func renderRawJSON(card *ReportCard) (string, error) {
 		sorted := SortRowsBySeverity(card.Rows)
 		return trimJSONPayload(cardToPayload(card, sorted), sorted)
 	}
-
 	enriched := make(map[string]any, len(m)+4)
 	maps.Copy(enriched, m)
 	if card.JobID != "" {
@@ -179,9 +179,7 @@ func tryTrimRawRows(enriched map[string]any) (string, bool) {
 	}
 	sorted := make([]any, len(rawRows))
 	copy(sorted, rawRows)
-	sort.SliceStable(sorted, func(i, j int) bool {
-		return rawRowRank(sorted[i]) < rawRowRank(sorted[j])
-	})
+	sort.SliceStable(sorted, func(i, j int) bool { return rawRowRank(sorted[i]) < rawRowRank(sorted[j]) })
 	nonCritStart := len(sorted)
 	for i, item := range sorted {
 		if rawRowRank(item) >= 2 {
@@ -189,12 +187,9 @@ func tryTrimRawRows(enriched map[string]any) (string, bool) {
 			break
 		}
 	}
-
 	data, keep := binarySearchMaxJSON(len(sorted)-nonCritStart, func(k int) any {
 		kept := nonCritStart + k
-		enriched["rows"] = sorted[:kept]
-		enriched["truncated"] = true
-		enriched["omitted_rows"] = len(sorted) - kept
+		enriched["rows"], enriched["truncated"], enriched["omitted_rows"] = sorted[:kept], true, len(sorted)-kept
 		return enriched
 	})
 	if keep < 0 {
@@ -204,16 +199,12 @@ func tryTrimRawRows(enriched map[string]any) (string, bool) {
 }
 
 func binarySearchMaxJSON(maxCount int, build func(keep int) any) ([]byte, int) {
-	lo, hi := 0, maxCount
+	lo, hi, bestKeep := 0, maxCount, -1
 	var bestBytes []byte
-	bestKeep := -1
 	for lo <= hi {
 		mid := lo + (hi-lo)/2
-		data, err := json.Marshal(build(mid))
-		if err == nil && len(data) < MaxJSONBytes {
-			bestBytes = data
-			bestKeep = mid
-			lo = mid + 1
+		if data, err := json.Marshal(build(mid)); err == nil && len(data) < MaxJSONBytes {
+			bestBytes, bestKeep, lo = data, mid, mid+1
 		} else {
 			hi = mid - 1
 		}
@@ -237,51 +228,36 @@ func cardToPayload(card *ReportCard, sorted []TableRow) *jsonReportPayload {
 }
 
 func trimJSONPayload(payload *jsonReportPayload, sorted []TableRow) (string, error) {
-	total := len(sorted)
-	nonCritStart := total
+	total, nonCritStart := len(sorted), len(sorted)
 	for i, r := range sorted {
 		if severityRank(r.Status) >= 2 {
 			nonCritStart = i
 			break
 		}
 	}
-
 	data, bestKeep := binarySearchMaxJSON(total-nonCritStart, func(k int) any {
 		kept := nonCritStart + k
-		candidate := *payload
-		candidate.Rows = sorted[:kept]
-		candidate.Truncated = true
-		candidate.OmittedRows = total - kept
-		return candidate
+		c := *payload
+		c.Rows, c.Truncated, c.OmittedRows = sorted[:kept], true, total-kept
+		return c
 	})
 	if bestKeep >= 0 {
 		return string(data), nil
 	}
-
-	payload.SparkValues = nil
-	payload.HealthStates = nil
-	payload.Notes = nil
-	payload.Truncated = true
-	emBytes, emKeep := binarySearchMaxJSON(total, func(k int) any {
-		candidate := *payload
-		candidate.Rows = sorted[:k]
-		candidate.OmittedRows = total - k
-		return candidate
-	})
-	if emKeep >= 0 {
+	payload.SparkValues, payload.HealthStates, payload.Notes, payload.Truncated = nil, nil, nil, true
+	if emBytes, emKeep := binarySearchMaxJSON(total, func(k int) any {
+		c := *payload
+		c.Rows, c.OmittedRows = sorted[:k], total-k
+		return c
+	}); emKeep >= 0 {
 		return string(emBytes), nil
 	}
-
 	minimal := jsonReportPayload{
 		ReportCard: ReportCard{
-			Title:     ClipWidth(payload.Title, 64),
-			ToolName:  payload.ToolName,
-			Status:    payload.Status,
-			JobID:     payload.JobID,
-			ExpiresIn: payload.ExpiresIn,
+			Title: ClipWidth(payload.Title, 64), ToolName: payload.ToolName,
+			Status: payload.Status, JobID: payload.JobID, ExpiresIn: payload.ExpiresIn,
 		},
-		Truncated:   true,
-		OmittedRows: total,
+		Truncated: true, OmittedRows: total,
 	}
 	minBytes, err := json.Marshal(minimal)
 	if err != nil {
@@ -291,141 +267,110 @@ func trimJSONPayload(payload *jsonReportPayload, sorted []TableRow) (string, err
 }
 
 func renderDefault(card *ReportCard) string {
-	var lines []string
-
-	leftTitle := resolveTitle(card)
-	if card.Subtitle != "" {
-		leftTitle = leftTitle + " — " + card.Subtitle
+	lines := []string{
+		renderBannerTitle(card, defaultWidth),
+		strings.Repeat("═", defaultWidth),
 	}
-	rightMeta := strings.TrimSpace(FormatStatusTag(card.Status) + " " + formatDuration(card.DurationMS))
-	lines = append(lines,
-		FitExact(leftTitle, 40)+"│"+FitRight(rightMeta, 31),
-		strings.Repeat("═", 40)+"╤"+strings.Repeat("═", 31),
-	)
-
-	for _, mLine := range wrapText(buildMetaLine(card), defaultWidth) {
-		lines = append(lines, FitExact(mLine, defaultWidth))
+	wrapFit := func(s string) string { return FitExact(s, defaultWidth) }
+	lines = appendMapped(lines, wrapText(buildMetaLine(card), defaultWidth), wrapFit)
+	lines = appendMapped(lines, wrapText(card.Summary, defaultWidth), wrapFit)
+	lines = appendMapped(lines, formatMetricsTwoCol(card.Metrics, defaultWidth), wrapFit)
+	if vis := formatVisualRow(card, 24); vis != "" {
+		lines = append(lines, FitExact(vis, defaultWidth))
 	}
-	for _, sLine := range wrapText(card.Summary, defaultWidth) {
-		lines = append(lines, FitExact(sLine, defaultWidth))
-	}
-	for _, mLine := range formatMetricsTwoCol(card.Metrics, defaultWidth) {
-		lines = append(lines, FitExact(mLine, defaultWidth))
-	}
-	if len(card.SparkValues) > 0 || len(card.HealthStates) > 0 {
-		lines = append(lines, FitExact(formatVisualRow(card, 24), defaultWidth))
-	}
-
-	sortedRows := SortRowsBySeverity(card.Rows)
-	if len(card.Headers) > 0 || len(sortedRows) > 0 {
+	if sortedRows := SortRowsBySeverity(card.Rows); len(sortedRows) > 0 {
 		lines = append(lines, strings.Repeat("─", defaultWidth))
 		lines = append(lines, renderTableLines(card.Headers, sortedRows, defaultWidth)...)
 	}
-	for _, nLine := range wrapNotes(card.Notes, defaultWidth) {
-		lines = append(lines, FitExact(nLine, defaultWidth))
-	}
-	if footer := buildFooterLine(card); footer != "" {
+	lines = appendMapped(lines, wrapNotes(card.Notes, defaultWidth), wrapFit)
+	if footer := buildFooterLine(card, false); footer != "" {
 		lines = append(lines, strings.Repeat("─", defaultWidth))
-		for _, fLine := range wrapText(footer, defaultWidth) {
-			lines = append(lines, FitExact(fLine, defaultWidth))
-		}
+		lines = appendMapped(lines, wrapText(footer, defaultWidth), wrapFit)
 	}
 	return strings.Join(lines, "\n")
 }
 
 func renderQuick(card *ReportCard) string {
-	var lines []string
-
 	header := strings.TrimSpace(FormatStatusTag(card.Status) + " " + resolveTitle(card))
 	if dur := formatDuration(card.DurationMS); dur != "" {
 		header += " " + dur
 	}
-	lines = append(lines, ClipWidth(header, quickWidth))
+	lines := wrapText(header, quickWidth)
 	if meta := buildMetaLine(card); meta != "" {
-		lines = append(lines, ClipWidth(meta, quickWidth))
+		lines = append(lines, wrapText(meta, quickWidth)...)
 	}
 	lines = append(lines, strings.Repeat("─", quickWidth))
-
-	for _, sLine := range wrapText(card.Summary, quickWidth) {
-		lines = append(lines, ClipWidth(sLine, quickWidth))
-	}
+	lines = append(lines, wrapText(card.Summary, quickWidth)...)
 	for _, m := range card.Metrics {
-		lines = append(lines, ClipWidth(m.Label+": "+m.Value, quickWidth))
+		lines = append(lines, wrapHanging(m.Label+": "+m.Value, quickWidth, "  ")...)
 	}
-	if len(card.SparkValues) > 0 {
-		lines = append(lines, ClipWidth("Trend: "+Sparkline(card.SparkValues, 20), quickWidth))
-	}
-	if len(card.HealthStates) > 0 {
-		lines = append(lines, ClipWidth("State: "+HealthStrip(card.HealthStates, 20), quickWidth))
-	}
-
-	sortedRows := SortRowsBySeverity(card.Rows)
-	if len(sortedRows) > 0 {
-		lines = append(lines, strings.Repeat("─", quickWidth))
-		for _, r := range sortedRows {
-			rowText := FormatStatusTag(r.Status)
-			if len(r.Cells) > 0 {
-				rowText += " " + strings.Join(r.Cells, " ")
-			}
-			lines = append(lines, ClipWidth(rowText, quickWidth))
+	if !card.SuppressVisuals {
+		if hasSeriesSpark(card.SparkValues) {
+			lines = append(lines, "Trend: "+Sparkline(card.SparkValues, 20))
+		}
+		if hasSeriesHealth(card.HealthStates) {
+			lines = append(lines, "State: "+HealthStrip(card.HealthStates, 20))
 		}
 	}
-	for _, note := range card.Notes {
-		lines = append(lines, ClipWidth("• "+note, quickWidth))
+	if len(card.Rows) > 0 {
+		lines = append(lines, strings.Repeat("─", quickWidth))
+		lines = append(lines, formatQuickRows(card.Rows, quickWidth)...)
 	}
-	if footer := buildFooterLine(card); footer != "" {
-		lines = append(lines,
-			strings.Repeat("─", quickWidth),
-			ClipWidth(footer, quickWidth),
-		)
+	lines = append(lines, wrapNotes(card.Notes, quickWidth)...)
+	if footer := buildFooterLine(card, true); footer != "" {
+		lines = append(lines, strings.Repeat("─", quickWidth))
+		lines = append(lines, wrapHanging(footer, quickWidth, "  ")...)
 	}
 	return strings.Join(lines, "\n")
 }
 
 func renderRich(card *ReportCard) string {
 	lines := make([]string, 0, 16+len(card.Rows))
-	lines = append(lines, "╔"+strings.Repeat("═", richWidth-2)+"╗")
-
-	title := resolveTitle(card)
-	if card.Subtitle != "" {
-		title += " — " + card.Subtitle
-	}
-	rightStatus := strings.TrimSpace(FormatStatusTag(card.Status) + " " + formatDuration(card.DurationMS))
-	lines = append(lines, richBoxLine(FitExact(title, 48)+" "+FitRight(rightStatus, 23)))
-	for _, mLine := range wrapText(buildMetaLine(card), richInnerWidth) {
-		lines = append(lines, richBoxLine(mLine))
-	}
+	lines = append(lines, "╔"+strings.Repeat("═", richWidth-2)+"╗", renderBannerTitle(card, richInnerWidth))
+	lines[1] = richBoxLine(lines[1])
+	lines = appendMapped(lines, wrapText(buildMetaLine(card), richInnerWidth), richBoxLine)
 	lines = append(lines, "╠"+strings.Repeat("═", richWidth-2)+"╣")
 
-	if card.Summary != "" {
-		for _, sLine := range wrapText(card.Summary, richInnerWidth) {
-			lines = append(lines, richBoxLine(sLine))
+	div := "╟" + strings.Repeat("─", richWidth-2) + "╢"
+	hasBody := false
+	addDiv := func() {
+		if hasBody {
+			lines = append(lines, div)
 		}
-		lines = append(lines, "╟"+strings.Repeat("─", richWidth-2)+"╢")
+		hasBody = true
 	}
-
-	lines = append(lines, renderRichSideBySide(card)...)
-
-	sortedRows := SortRowsBySeverity(card.Rows)
-	if len(card.Headers) > 0 || len(sortedRows) > 0 {
-		lines = append(lines, "╟"+strings.Repeat("─", richWidth-2)+"╢")
-		for _, tLine := range renderTableLines(card.Headers, sortedRows, richInnerWidth) {
-			lines = append(lines, richBoxLine(tLine))
-		}
+	if card.Summary != "" {
+		addDiv()
+		lines = appendMapped(lines, wrapText(card.Summary, richInnerWidth), richBoxLine)
+	}
+	showSeries := !card.SuppressVisuals && (hasSeriesSpark(card.SparkValues) || hasSeriesHealth(card.HealthStates))
+	if showSeries {
+		addDiv()
+		lines = append(lines, renderRichSideBySide(card)...)
+	} else if len(card.Metrics) > 0 {
+		addDiv()
+		lines = appendMapped(lines, formatMetricsTwoCol(card.Metrics, richWidth-4), richBoxLine)
+	}
+	if sortedRows := SortRowsBySeverity(card.Rows); len(sortedRows) > 0 {
+		addDiv()
+		lines = appendMapped(lines, renderTableLines(card.Headers, sortedRows, richInnerWidth), richBoxLine)
 	}
 	if len(card.Notes) > 0 {
-		lines = append(lines, "╟"+strings.Repeat("─", richWidth-2)+"╢")
-		for _, nLine := range wrapNotes(card.Notes, richInnerWidth) {
-			lines = append(lines, richBoxLine(nLine))
+		addDiv()
+		lines = appendMapped(lines, wrapNotes(card.Notes, richInnerWidth), richBoxLine)
+	}
+	emittedLegend := false
+	if showSeries {
+		if legend := buildRichLegend(card); legend != "" {
+			lines = append(lines, div, richBoxLine(legend))
+			emittedLegend, hasBody = true, true
 		}
 	}
-
-	lines = append(lines,
-		"╟"+strings.Repeat("─", richWidth-2)+"╢",
-		richBoxLine("Legend: █ OK  ▒ WARN  ! FAIL  · empty  ▁..█ trend"),
-	)
-	for _, fLine := range wrapText(buildFooterLine(card), richInnerWidth) {
-		lines = append(lines, richBoxLine(fLine))
+	if footer := buildFooterLine(card, false); footer != "" {
+		if hasBody && !emittedLegend {
+			lines = append(lines, div)
+		}
+		lines = appendMapped(lines, wrapText(footer, richInnerWidth), richBoxLine)
 	}
 	lines = append(lines, "╚"+strings.Repeat("═", richWidth-2)+"╝")
 	return strings.Join(lines, "\n")
@@ -433,19 +378,18 @@ func renderRich(card *ReportCard) string {
 
 func renderRichSideBySide(card *ReportCard) []string {
 	const leftW, rightW = 38, 31
-	rightPanel := []string{
-		"Trend:  " + Sparkline(card.SparkValues, 23),
-		"Health: " + HealthStrip(card.HealthStates, 23),
+	var rightPanel []string
+	if hasSeriesSpark(card.SparkValues) {
+		rightPanel = append(rightPanel, "Trend:  "+Sparkline(card.SparkValues, 23))
 	}
-	if len(card.SparkValues) > 0 {
-		last := card.SparkValues[len(card.SparkValues)-1]
-		maxVal := last
-		for _, v := range card.SparkValues {
-			maxVal = max(maxVal, v)
+	if hasSeriesHealth(card.HealthStates) {
+		rightPanel = append(rightPanel, "Health: "+HealthStrip(card.HealthStates, 23))
+	}
+	if hasSeriesSpark(card.SparkValues) {
+		if peak := formatPeakSpreadSummary(card.SparkValues, rightW); peak != "" {
+			rightPanel = append(rightPanel, peak)
 		}
-		rightPanel = append(rightPanel, "Load:   "+LatencyBar(last, maxVal, 23))
 	}
-
 	rowCount := max(len(card.Metrics), len(rightPanel))
 	out := make([]string, 0, rowCount)
 	for i := range rowCount {
@@ -459,6 +403,22 @@ func renderRichSideBySide(card *ReportCard) []string {
 		out = append(out, richBoxLine(FitExact(leftText, leftW)+" │ "+FitExact(rightText, rightW)))
 	}
 	return out
+}
+
+func renderBannerTitle(card *ReportCard, width int) string {
+	title := resolveTitle(card)
+	if card.Subtitle != "" {
+		title += " — " + card.Subtitle
+	}
+	right := strings.TrimSpace(FormatStatusTag(card.Status) + " " + formatDuration(card.DurationMS))
+	return formatFullBanner(title, right, width)
+}
+
+func appendMapped(dst, src []string, fn func(string) string) []string {
+	for _, s := range src {
+		dst = append(dst, fn(s))
+	}
+	return dst
 }
 
 func richBoxLine(content string) string { return "║ " + FitExact(content, richInnerWidth) + " ║" }
@@ -491,15 +451,25 @@ func buildMetaLine(card *ReportCard) string {
 	return strings.Join(parts, "  |  ")
 }
 
-func buildFooterLine(card *ReportCard) string {
-	switch {
-	case card.JobID != "" && card.ExpiresIn != "":
-		return "job_id: " + card.JobID + "  |  expires_in: " + card.ExpiresIn
-	case card.JobID != "":
-		return "job_id: " + card.JobID
-	case card.ExpiresIn != "":
-		return "expires_in: " + card.ExpiresIn
-	default:
+func buildFooterLine(card *ReportCard, compact bool) string {
+	if compact {
+		if card.JobID != "" && card.ExpiresIn != "" {
+			return "job: " + card.JobID + " (" + card.ExpiresIn + ")"
+		}
+		if card.JobID != "" {
+			return "job: " + card.JobID
+		}
+		if card.ExpiresIn != "" {
+			return "expires: " + card.ExpiresIn
+		}
 		return ""
 	}
+	var parts []string
+	if card.JobID != "" {
+		parts = append(parts, "job_id: "+card.JobID)
+	}
+	if card.ExpiresIn != "" {
+		parts = append(parts, "expires_in: "+card.ExpiresIn)
+	}
+	return strings.Join(parts, "  |  ")
 }

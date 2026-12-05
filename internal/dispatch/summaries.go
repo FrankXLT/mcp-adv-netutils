@@ -98,8 +98,8 @@ func formatTLSSummary(res *tls.CheckResult) string {
 	if !res.ChainValid {
 		return fmt.Sprintf("Certificate trust issue on %s (%s, %d %s remaining)", res.Domain, ver, leaf.ExpiresInDays, dayWord)
 	}
-	if leaf.ExpiresInDays <= 30 {
-		return fmt.Sprintf("Certificate expiring soon on %s — valid for %d more %s (%s)", res.Domain, leaf.ExpiresInDays, dayWord, ver)
+	if leaf.ExpiresInDays <= 14 {
+		return fmt.Sprintf("TLS certificate expires in %d %s on %s (%s)", leaf.ExpiresInDays, dayWord, res.Domain, ver)
 	}
 	return fmt.Sprintf("Valid %s certificate for %s — expires in %d %s", ver, res.Domain, leaf.ExpiresInDays, dayWord)
 }

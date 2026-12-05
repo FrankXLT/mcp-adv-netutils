@@ -117,6 +117,7 @@ const (
 	maxWakeWaitSec            = 60
 	jitterWarnThresholdMs     = 20.0
 	jitterSpreadWarnMs        = 50.0
+	hostCardTLSExpiryWarnDays = 14
 )
 
 // ExecuteHostCard assembles an L2-L7 host diagnostic card via resolver, ARP, ping, port scan, TLS, HTTP, and optional SNMP.
@@ -152,11 +153,13 @@ func ExecuteHostCard(ctx context.Context, deps Dependencies, params HostCardPara
 	}
 	runHostCardUpperLayers(ctx, deps, &params, cleanTarget, &data)
 	rows, health, spark, status, summary := buildHostCardSummary(&data)
-	return makeRecipeResult(&cardSpec{
+	res := makeRecipeResult(&cardSpec{
 		ToolName: "host_card", Title: "HOST CARD (L2-L7)", Subtitle: "Full-Stack Inspection", Target: cleanTarget, Status: status, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
 		Metrics: []ascii.MetricKV{{Label: "IP", Value: data.ResolvedIP}, {Label: "Status", Value: status}}, Headers: []string{"Layer", "Check", "Result", "Detail"},
 		Rows: rows, SparkValues: spark, HealthStates: health, RawData: data,
-	}), nil
+	})
+	res.Card.SuppressVisuals = true
+	return res, nil
 }
 
 // ExecuteLANRadar runs ARP sweep with optional cross-VLAN TCP liveness, NetBIOS, and mDNS/SSDP discovery.
@@ -244,7 +247,7 @@ func ExecuteWakeVerify(ctx context.Context, deps Dependencies, params WakeVerify
 	if ready {
 		status, summary = StatusOK, fmt.Sprintf("Host %s ready via %s in %dms (%d attempt(s))", params.Target, readyVia, elapsedMS, attempts)
 	}
-	return makeRecipeResult(&cardSpec{
+	res := makeRecipeResult(&cardSpec{
 		ToolName: "wake_verify", Title: "WAKE & VERIFY", Subtitle: "WoL + Readiness Poll", Target: params.Target, Status: status, Summary: summary, DurationMS: elapsedMS,
 		Metrics: []ascii.MetricKV{{Label: "MAC", Value: wolRes.Normalized}, {Label: "Wake-to-Ready", Value: strconv.FormatInt(elapsedMS, 10) + "ms"}},
 		Headers: []string{"Phase", "Target", "Channel", "Outcome"}, HealthStates: []string{StatusOK, status},
@@ -253,7 +256,9 @@ func ExecuteWakeVerify(ctx context.Context, deps Dependencies, params WakeVerify
 			{Status: status, Cells: []string{"Readiness", params.Target, firstNonEmpty(readyVia, "timeout"), fmt.Sprintf("%dms (%d tries)", elapsedMS, attempts)}},
 		},
 		RawData: WakeVerifyData{MAC: wolRes.Normalized, Target: params.Target, Ready: ready, ReadyVia: readyVia, WakeToReadyM: elapsedMS, Attempts: attempts, WOL: wolRes, LastPing: lastPing, LastPortScan: lastScan},
-	}), nil
+	})
+	res.Card.SuppressVisuals = true
+	return res, nil
 }
 
 func runHostCardUpperLayers(ctx context.Context, deps Dependencies, params *HostCardParams, target string, data *HostCardData) {
@@ -315,16 +320,24 @@ func buildHostCardSummary(data *HostCardData) ([]ascii.TableRow, []string, []flo
 	add(map[bool]string{false: StatusINFO, true: StatusOK}[len(openPorts) > 0], "L4 TCP", strconv.Itoa(len(openPorts))+" open", strings.Join(openPorts, ","), "-")
 	tlsSt := StatusOK
 	if data.TLS != nil {
+		hasCert := len(data.TLS.PeerCertificates) > 0
 		exp, expired := 0, false
-		if len(data.TLS.PeerCertificates) > 0 {
+		if hasCert {
 			exp, expired = data.TLS.PeerCertificates[0].ExpiresInDays, data.TLS.PeerCertificates[0].IsExpired
 		}
-		if expired {
+		detail := fmt.Sprintf("valid=%v exp=%dd", data.TLS.ChainValid, exp)
+		if expired || (hasCert && exp < 0) {
 			tlsSt = StatusFAIL
-		} else if !data.TLS.ChainValid {
-			tlsSt = StatusWARN
+		} else {
+			if !data.TLS.ChainValid {
+				tlsSt = StatusWARN
+			}
+			if hasCert && exp <= hostCardTLSExpiryWarnDays {
+				tlsSt = StatusWARN
+				detail = fmt.Sprintf("valid=%v; TLS certificate expires in %dd", data.TLS.ChainValid, exp)
+			}
 		}
-		add(tlsSt, "L6 TLS", data.TLS.TLSVersion, data.TLS.CipherSuite, fmt.Sprintf("valid=%v exp=%dd", data.TLS.ChainValid, exp))
+		add(tlsSt, "L6 TLS", data.TLS.TLSVersion, data.TLS.CipherSuite, detail)
 	}
 	if data.HTTP != nil {
 		spark = append(spark, data.HTTP.AvgTotalTime)

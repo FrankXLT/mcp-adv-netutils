@@ -46,8 +46,8 @@
       const rate = Number(d.throughput_mbps || d.received_mbps || d.sent_mbps || 0), ipfProto = String(d.protocol || "TCP").toUpperCase();
       return { proto: d.direction ? String(d.direction).toUpperCase() : "", count: (rate > 0 ? rate.toFixed(1) + " Mbps" : "—") + " · " + ipfProto };
     }
-    if (r.tool === "recipe_diff_http" && d.protocol_summary) {
-      return { proto: String(d.protocol_summary), count: String(d.verdict || plural(Array.isArray(d.endpoints) ? d.endpoints.length : 0, "endpoint")) };
+    if (r.tool === "recipe_diff_http" && (d.protocol_summary || d.verdict)) {
+      return { proto: String(d.protocol_summary || (r.tls_health && r.tls_health.protocol) || ""), count: String(d.verdict || plural(Array.isArray(d.endpoints) ? d.endpoints.length : 0, "endpoint")) };
     }
     if (r.tool === "wan_speed_test") {
       const dl = Number(d.download_mbps || 0), ul = Number(d.upload_mbps || 0);
@@ -103,9 +103,9 @@
   function renderTlsStrip(stripEl, tls) {
     if (!stripEl) return;
     if (!tls || typeof tls !== "object") { stripEl.hidden = true; stripEl.replaceChildren(); return; }
-    const days = Number(tls.days_remaining ?? 0), valid = Boolean(tls.valid) && Boolean(tls.hostname_match);
-    const pill = el("span", "va-pill", (valid ? "TLS Valid" : "TLS Attention") + " · " + days + "d left");
-    pill.setAttribute("data-variant", "status"); pill.setAttribute("data-state", !valid || days <= 7 ? "fault" : days < 30 ? "warn" : "nominal");
+    const days = Number(tls.days_remaining ?? 0), expired = Boolean(tls.is_expired || days < 0), valid = Boolean(tls.valid) && Boolean(tls.hostname_match);
+    const pillState = expired || !valid ? "fault" : days <= 14 ? "warn" : "nominal", pillLabel = expired ? "TLS Expired" : !valid ? "TLS Attention" : days <= 14 ? "TLS Expiring Soon" : "TLS Valid";
+    const pill = el("span", "va-pill", pillLabel + (expired ? "" : " · " + days + "d left")); pill.setAttribute("data-variant", "status"); pill.setAttribute("data-state", pillState);
     const addMeta = (k, v) => { const w = el("span", "tls-meta-item"); w.append(el("strong", "", k + ": "), document.createTextNode(String(v || "—"))); return w; };
     const kids = [pill, addMeta("Host", tls.subject), addMeta("Issuer", tls.issuer)];
     if (tls.protocol || tls.cipher) kids.push(addMeta("Protocol", [tls.protocol, tls.cipher].filter(Boolean).join(" ")));

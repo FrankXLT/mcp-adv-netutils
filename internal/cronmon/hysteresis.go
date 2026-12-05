@@ -131,22 +131,22 @@ func (s *Scheduler) BuildCronStatusCard(ctx context.Context, period string) (*st
 			healthStates = append(healthStates, rows[i].Status)
 		}
 	}
+	hasHealth := slices.ContainsFunc(healthStates, func(st string) bool { return strings.TrimSpace(st) != "" && strings.TrimSpace(st) != "·" })
 	overall, notes := cronStatusAndNotes(activeAlerts, pendingWarn, summary)
+	metrics := []ascii.MetricKV{{Label: "Checks", Value: strconv.Itoa(len(summary.States))}, {Label: "Alerts", Value: strconv.Itoa(activeAlerts)}, {Label: "Pending", Value: strconv.Itoa(pendingWarn)}}
+	if hasHealth {
+		if strip := ascii.HealthStrip(healthStates, defaultHealthStripWidth); strip != strings.Repeat("·", defaultHealthStripWidth) {
+			metrics = append(metrics, ascii.MetricKV{Label: "Strip", Value: strip})
+		}
+	}
 	card := &ascii.ReportCard{
 		Title: "CRON WATCHLIST", Subtitle: summary.Period, ToolName: "get_cron_status",
 		Status: overall, DurationMS: time.Since(start).Milliseconds(),
 		Summary: fmt.Sprintf("%d checks tracked (%s): %d active alert(s), %d pending (1/2), %d ticks.",
 			len(summary.States), summary.Period, activeAlerts, pendingWarn, totalTicks),
-		HealthStates: healthStates, SparkValues: sparkValues,
-		Metrics: []ascii.MetricKV{
-			{Label: "Checks", Value: strconv.Itoa(len(summary.States))},
-			{Label: "Alerts", Value: strconv.Itoa(activeAlerts)},
-			{Label: "Pending", Value: strconv.Itoa(pendingWarn)},
-			{Label: "Strip", Value: ascii.HealthStrip(healthStates, defaultHealthStripWidth)},
-		},
-		Headers: []string{"KEY", "TOOL", "TARGET", "HYST", "DETAIL"},
-		Rows:    ascii.SortRowsBySeverity(rows),
-		Notes:   notes,
+		HealthStates: healthStates, SparkValues: sparkValues, SuppressVisuals: !hasHealth && len(sparkValues) == 0,
+		Metrics: metrics, Headers: []string{"KEY", "TOOL", "TARGET", "HYST", "DETAIL"},
+		Rows: ascii.SortRowsBySeverity(rows), Notes: notes,
 	}
 	return summary, card, nil
 }

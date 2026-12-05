@@ -154,11 +154,15 @@ func buildWhoisExec(res *whois.WhoisResponse, durMS int64) *toolExec {
 	if strings.TrimSpace(res.Result) == "" {
 		status = statusWARN
 	}
+	var headers []string
+	if len(rows) > 0 {
+		headers = []string{"Field", "Value"}
+	}
 	return makeExecCard(&cardSpec{
 		tool: "whois_query", title: "WHOIS QUERY", target: res.Domain, status: status, durMS: durMS, raw: res,
 		summary: formatWhoisSummary(res, len(rows)),
 		metrics: []ascii.MetricKV{{Label: "Bytes", Value: strconv.Itoa(len(res.Result))}, {Label: "Fields", Value: strconv.Itoa(len(rows))}},
-		headers: []string{"Field", "Value"}, rows: rows,
+		headers: headers, rows: rows,
 	})
 }
 
@@ -188,7 +192,7 @@ func buildTLSExec(res *tls.CheckResult, durMS int64) *toolExec {
 		status = statusFAIL
 	} else {
 		expDays = res.PeerCertificates[0].ExpiresInDays
-		if !res.ChainValid || len(res.Warnings) > 0 || expDays <= 30 {
+		if !res.ChainValid || len(res.Warnings) > 0 || expDays <= 14 {
 			status = statusWARN
 		}
 	}
@@ -197,7 +201,7 @@ func buildTLSExec(res *tls.CheckResult, durMS int64) *toolExec {
 		c, cst := &res.PeerCertificates[i], statusOK
 		if c.IsExpired {
 			cst = statusFAIL
-		} else if c.ExpiresInDays <= 30 {
+		} else if c.ExpiresInDays <= 14 {
 			cst = statusWARN
 		}
 		rows = append(rows, ascii.TableRow{Status: cst, Cells: []string{c.Subject, c.Issuer, strconv.Itoa(c.ExpiresInDays) + "d"}})
@@ -219,14 +223,7 @@ func buildMACLookupExec(res *mac_lookup.MACLookupResult, durMS int64) *toolExec 
 	return makeExecCard(&cardSpec{
 		tool: "mac_vendor_lookup", title: "MAC VENDOR LOOKUP", subtitle: badge, target: res.NormalizedMAC, status: statusOK, durMS: durMS,
 		summary: formatMACLookupSummary(res), raw: res,
-		metrics: []ascii.MetricKV{{Label: "OUI", Value: res.OUI}, {Label: "Type", Value: res.AddressType}, {Label: "Vendor", Value: res.Vendor}},
-		headers: []string{"Field", "Value"},
-		rows: []ascii.TableRow{
-			{Status: statusOK, Cells: []string{"MAC", res.NormalizedMAC}},
-			{Status: statusOK, Cells: []string{"OUI", res.OUI}},
-			{Status: statusINFO, Cells: []string{"Assignment", badge}},
-			{Status: statusOK, Cells: []string{"Vendor", res.Vendor}},
-		},
+		metrics: []ascii.MetricKV{{Label: "MAC", Value: res.NormalizedMAC}, {Label: "OUI", Value: res.OUI}, {Label: "Type", Value: res.AddressType}, {Label: "Vendor", Value: res.Vendor}},
 	})
 }
 

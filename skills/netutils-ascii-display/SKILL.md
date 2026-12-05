@@ -13,10 +13,18 @@ Pass the `style` parameter on supported diagnostic recipes, Wave 2 probes (`geo_
 
 | `style` | Width / Size | Layout | Intended Client |
 | :--- | :--- | :--- | :--- |
-| `default` | **72 cols exact** | Compact single-line sections, aligned status badges | Desktop chat, terminal logs |
-| `quick` | **`<= 40` cols** | Borderless, minimal labels, zero horizontal scroll | Mobile (`390px` viewport), narrow panes |
-| `rich` | **76 cols exact** | Boxed TUI (`+---+` / Unicode box frames), sparklines & histograms | Wide terminals, incident reports |
+| `default` | **72 cols exact** | Full-width continuous banner + continuous `═` divider (zero col-41 pipe), aligned status badges | Desktop chat, terminal logs |
+| `quick` | **`<= 40` cols** | Borderless, non-clipping mobile wrapping, compact ranges & `job: <id> (<exp>)` footer | Mobile (`390px` viewport), narrow panes |
+| `rich` | **76 cols exact** | Boxed TUI (`╔═...═╗` Unicode box frames), series-only `Trend:`/`Health:`/`Peak:` visuals | Wide terminals, incident reports |
 | `json` | **`< 18.5 KB`** | Structured payload with `FAIL` and `WARN` entries sorted first | Programmatic pipelines, UI studio |
+
+### Three-Tier ASCII Parity & Column Protection
+- **`default` (`72` cols exact)**: Renders a full-width continuous banner with right-aligned status badge/duration and a continuous `72`-char `═` divider (zero column-41 `|` pipe), balanced 2-column metrics, and a full `job_id: <id>  |  expires_in: <exp>` footer.
+- **`quick` (`<= 40` cols)**: Uses non-clipping multi-cell row wrapping (`  ` continuation lines instead of truncating values), compact subnet range formatting (e.g., `198.51.100.1–.254 (254)`), and a compact `job: <id> (<exp>)` footer.
+- **`rich` (`76` cols exact)**: Wraps `72`-col inner content in Unicode double-line box frames (`╔═...═╗` / `╠═...═╣` / `╟─...─╢` / `╚═...═╝`).
+- **Protected Numeric & Compact Verdict Columns**: Table sizing protects numeric metrics (timings, ports, hops, ratios) and compact verdicts (such as `valid (Nd)`, `expiring (Nd)`, `invalid (Nd)`, `expired`, `->`/`→`) from mid-value truncation, trimming only elastic columns (`Endpoint`, `URL`, `Target`, `Host`, `Detail`, `Issuer`, `Answer`, `Summary`).
+- **Series-Only `rich` Visuals**: `Trend:`, `Health:`, `Peak:`, and `Legend:` rows are rendered strictly on multi-sample series (`>= 3` samples/states). Static or single-shot checks (`< 3` samples) render balanced 2-column metrics without hollow bars or unnecessary `Legend:` lines.
+- **Website & TLS (`recipe_diff_http` / `tls_certificate_check`)**: Uses a unified 5-column terminal table (`Endpoint | Verdict | Phases | Total | Cert`) and a default **14-day TLS expiry warning floor** (`<= 14d` or `< min_tls_days` -> `[WARN] Cert Expiring Soon` with `"TLS certificate expires in Nd"`; automated 30–60d certificates report healthy).
 
 ### Sorting & Truncation Rules (`json`)
 - Results are ordered by severity: `FAIL` -> `WARN` -> `OK` / `INFO`.

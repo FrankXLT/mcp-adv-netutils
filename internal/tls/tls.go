@@ -78,7 +78,7 @@ const (
 	defaultPort       = 443
 	minPort           = 1
 	maxPort           = 65535
-	expiryWarningDays = 30
+	expiryWarningDays = 14
 	hoursPerDay       = 24
 )
 
@@ -343,8 +343,12 @@ func collectPeerCertInfo(certs []*x509.Certificate, includeChain, checkExpiry bo
 }
 
 func leafCertificateWarnings(certInfo *CertificateInfo) []string {
+	if certInfo == nil {
+		return nil
+	}
+
 	var warnings []string
-	if certInfo.IsExpired {
+	if certInfo.IsExpired || certInfo.ExpiresInDays < 0 {
 		warnings = append(warnings, "Server certificate is expired")
 	} else if certInfo.ExpiresInDays <= expiryWarningDays {
 		warnings = append(warnings, fmt.Sprintf("Server certificate expires in %d days", certInfo.ExpiresInDays))

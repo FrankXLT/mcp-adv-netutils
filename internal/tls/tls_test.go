@@ -105,16 +105,30 @@ func createTestCert(
 	dnsNames []string,
 ) (*x509.Certificate, []byte) {
 	t.Helper()
+	return createTestCertWithNotAfter(t, subject, key, parent, parentKey, isCA, ips, dnsNames, time.Now().Add(47*time.Hour))
+}
+
+func createTestCertWithNotAfter(
+	t *testing.T,
+	subject pkix.Name,
+	key crypto.Signer,
+	parent *x509.Certificate,
+	parentKey crypto.Signer,
+	isCA bool,
+	ips []net.IP,
+	dnsNames []string,
+	notAfter time.Time,
+) (*x509.Certificate, []byte) {
+	t.Helper()
 
 	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 62))
 	require.NoError(t, err)
 
-	now := time.Now().Add(-time.Hour)
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
 		Subject:               subject,
-		NotBefore:             now,
-		NotAfter:              now.Add(48 * time.Hour),
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              notAfter,
 		BasicConstraintsValid: true,
 		IsCA:                  isCA,
 		IPAddresses:           ips,
@@ -449,4 +463,77 @@ func TestHandleTLSCheck_MCPAndValidation(t *testing.T) {
 	//nolint:staticcheck // Intentionally testing nil context guard.
 	_, err = Execute(nil, TLSCheckParams{Domain: "example.com"}, nil)
 	require.Error(t, err)
+}
+
+func TestLeafCertificateWarnings_ExpiryThreshold(t *testing.T) {
+	t.Parallel()
+
+	assert.Nil(t, leafCertificateWarnings(nil))
+
+	cases := []struct {
+		name     string
+		info     CertificateInfo
+		expected []string
+	}{
+		{name: "0 days non-expired warns", info: CertificateInfo{ExpiresInDays: 0}, expected: []string{"Server certificate expires in 0 days"}},
+		{name: "7 days warns", info: CertificateInfo{ExpiresInDays: 7}, expected: []string{"Server certificate expires in 7 days"}},
+		{name: "14 days boundary warns", info: CertificateInfo{ExpiresInDays: 14}, expected: []string{"Server certificate expires in 14 days"}},
+		{name: "15 days healthy", info: CertificateInfo{ExpiresInDays: 15}},
+		{name: "30 days healthy", info: CertificateInfo{ExpiresInDays: 30}},
+		{name: "expired flag emits expired", info: CertificateInfo{IsExpired: true, ExpiresInDays: -1}, expected: []string{"Server certificate is expired"}},
+		{name: "negative days emits expired", info: CertificateInfo{ExpiresInDays: -2}, expected: []string{"Server certificate is expired"}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tc.expected, leafCertificateWarnings(&tc.info))
+		})
+	}
+}
+
+func TestExecute_ExpiryWarningThreshold(t *testing.T) {
+	t.Parallel()
+
+	rootKey := newECDSAKey(t)
+	rootCert, _ := createTestCertWithNotAfter(t, pkix.Name{CommonName: "Expiry Test Root"}, rootKey, nil, nil, true, nil, nil, time.Now().Add(60*24*time.Hour))
+	rootPool := x509.NewCertPool()
+	rootPool.AddCert(rootCert)
+	leafKey := newECDSAKey(t)
+
+	cases := []struct {
+		name      string
+		offset    time.Duration
+		wantValid bool
+		wantDays  int
+		wantWarn  string
+	}{
+		{name: "14 days triggers warning", offset: 14*24*time.Hour + time.Hour, wantValid: true, wantDays: 14, wantWarn: "Server certificate expires in 14 days"},
+		{name: "7 days triggers warning", offset: 7*24*time.Hour + time.Hour, wantValid: true, wantDays: 7, wantWarn: "Server certificate expires in 7 days"},
+		{name: "15 days is healthy", offset: 15*24*time.Hour + time.Hour, wantValid: true, wantDays: 15},
+		{name: "30 days is healthy", offset: 30*24*time.Hour + time.Hour, wantValid: true, wantDays: 30},
+		{name: "expired fails", offset: -48 * time.Hour, wantValid: false, wantDays: -2, wantWarn: "Server certificate is expired"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			leafCert, leafDER := createTestCertWithNotAfter(t, pkix.Name{CommonName: "127.0.0.1"}, leafKey, rootCert, rootKey, false, []net.IP{net.ParseIP("127.0.0.1")}, nil, time.Now().Add(tc.offset))
+			port := startLoopbackTLSServer(t, []tls.Certificate{{Certificate: [][]byte{leafDER}, PrivateKey: leafKey, Leaf: leafCert}})
+			res, err := Execute(context.Background(), TLSCheckParams{Domain: "127.0.0.1", Port: port}, &Config{Timeout: 5 * time.Second, RootCAs: rootPool})
+			require.NoError(t, err)
+			require.Len(t, res.PeerCertificates, 1)
+			assert.Equal(t, tc.wantValid, res.ChainValid)
+			assert.Equal(t, tc.wantDays, res.PeerCertificates[0].ExpiresInDays)
+			assert.Equal(t, !tc.wantValid, res.PeerCertificates[0].IsExpired)
+			if tc.wantWarn == "" {
+				assert.Empty(t, res.Warnings)
+				return
+			}
+			assert.Contains(t, res.Warnings, tc.wantWarn)
+			if !tc.wantValid {
+				assert.NotEmpty(t, res.ChainErrors)
+			}
+		})
+	}
 }

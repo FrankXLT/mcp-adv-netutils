@@ -114,3 +114,28 @@ func TestPlainSentenceSummaries(t *testing.T) {
 	snmpOK := buildSNMPExec(&probe.SNMPResult{Target: "192.0.2.14", SysName: "switch-core", Interfaces: []probe.SNMPInterface{{Index: 1}}, FDB: []probe.SNMPFDBEntry{{MAC: "aa:bb:cc:dd:ee:ff"}}}, 10)
 	assert.Equal(t, "Read 1 switch port and 1 learned MAC entry on switch-core", snmpOK.Summary)
 }
+
+func TestFormatTLSSummaryExpiryBoundary(t *testing.T) {
+	t.Parallel()
+
+	makeRes := func(days int) *tls.CheckResult {
+		return &tls.CheckResult{
+			Domain:           "api.example.com",
+			Port:             443,
+			TLSVersion:       "TLSv1.3",
+			ChainValid:       true,
+			PeerCertificates: []tls.CertificateInfo{{ExpiresInDays: days}},
+		}
+	}
+
+	warn14 := formatTLSSummary(makeRes(14))
+	assert.Equal(t, "TLS certificate expires in 14 days on api.example.com (TLSv1.3)", warn14)
+
+	ok15 := formatTLSSummary(makeRes(15))
+	assert.Equal(t, "Valid TLSv1.3 certificate for api.example.com — expires in 15 days", ok15)
+	assert.NotContains(t, ok15, "TLS certificate expires in")
+
+	ok30 := formatTLSSummary(makeRes(30))
+	assert.Equal(t, "Valid TLSv1.3 certificate for api.example.com — expires in 30 days", ok30)
+	assert.NotContains(t, ok30, "TLS certificate expires in")
+}
