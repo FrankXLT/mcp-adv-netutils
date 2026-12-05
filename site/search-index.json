@@ -100,14 +100,13 @@
       "category": "Overview",
       "path": "./demo/#tool=watcher",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/demo/#tool=watcher",
-      "summary": "Scheduled 5-minute monitoring and archived check runs. (MCP: render_run_digest)",
+      "summary": "Scheduled monitoring and archived check runs. (MCP: render_run_digest)",
       "keywords": [
         "demo",
         "watcher",
         "overview",
         "render_run_digest",
         "scheduled",
-        "5-minute",
         "monitoring",
         "archived",
         "check",
@@ -260,7 +259,7 @@
     },
     {
       "id": "demo-path-autopsy",
-      "title": "Path Autopsy — Network Studio",
+      "title": "Path Quality & MTU — Network Studio",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Demo",
@@ -272,7 +271,8 @@
         "demo",
         "path-autopsy",
         "path",
-        "autopsy",
+        "quality",
+        "mtu",
         "ping",
         "recipe_path_autopsy",
         "inspect",
@@ -280,7 +280,6 @@
         "loss",
         "jitter",
         "cycles",
-        "mtu",
         "limit",
         "mtr"
       ],
@@ -771,7 +770,7 @@
       "category": "Use Cases & Core Concepts",
       "path": "./docs/#1-host-first-target-handling-auto-http-https",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#1-host-first-target-handling-auto-http-https",
-      "summary": "Rather than making operators memorize whether a tool wants a bare IP, CIDR, or URL scheme, Network Studio uses a single shared host-first input ( #targetInput , placeholder...",
+      "summary": "Rather than making operators memorize whether a tool wants a bare IP, CIDR, or URL scheme, Network Studio uses a single shared host-first input ( #targetInput , format hint...",
       "keywords": [
         "docs",
         "1-host-first-target-handling-auto-http-https",
@@ -1167,20 +1166,22 @@
       "subsectionId": "3-path-outage-localization"
     },
     {
-      "id": "docs-4-physical-vs-container-lan-discovery",
-      "title": "4. Physical vs Container LAN Discovery",
+      "id": "docs-4-physical-hardware-vs-containers-vms-in-lan-discovery",
+      "title": "4. Physical Hardware vs Containers & VMs in LAN Discovery",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Docs",
       "category": "Everyday Workflows",
-      "path": "./docs/#4-physical-vs-container-lan-discovery",
-      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#4-physical-vs-container-lan-discovery",
-      "summary": "recipe_lan_radar sweeps a local CIDR ( 192.0.2.0/24 ) and classifies discovered MAC addresses into Physical UAA (Universally Administered Addresses such as 00:00:5e:00:53:* )...",
+      "path": "./docs/#4-physical-hardware-vs-containers-vms-in-lan-discovery",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#4-physical-hardware-vs-containers-vms-in-lan-discovery",
+      "summary": "recipe_lan_radar sweeps a local CIDR ( 192.0.2.0/24 ) and separates Physical Hardware MACs ( [PHYSICAL] , e.g. 00:00:5e:00:53:* ) from Containers & VMs ( [CONTAINER/VM] , e.g....",
       "keywords": [
         "docs",
-        "4-physical-vs-container-lan-discovery",
+        "4-physical-hardware-vs-containers-vms-in-lan-discovery",
         "physical",
-        "container",
+        "hardware",
+        "containers",
+        "vms",
         "lan",
         "discovery",
         "everyday",
@@ -1188,12 +1189,10 @@
         "recipe_lan_radar",
         "sweeps",
         "local",
-        "cidr",
-        "192.0.2.0",
-        "24"
+        "cidr"
       ],
       "chapterId": "doc-everyday-workflows",
-      "subsectionId": "4-physical-vs-container-lan-discovery"
+      "subsectionId": "4-physical-hardware-vs-containers-vms-in-lan-discovery"
     },
     {
       "id": "docs-5-wan-speed-loaded-bufferbloat",
@@ -1233,7 +1232,7 @@
       "category": "Everyday Workflows",
       "path": "./docs/#6-continuous-watchlist-two-tick-alerts",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#6-continuous-watchlist-two-tick-alerts",
-      "summary": "Track critical endpoints over 24-hour windows using watchlist.yaml , manage_saved_destinations , and get_cron_status . Watchlist checks apply two-tick hysteresis ( 2/2 ) so a...",
+      "summary": "Track critical endpoints over 24-hour windows using watchlist.yaml , manage_saved_destinations , and get_cron_status . Watchlist checks apply two-tick alert filtering so a...",
       "keywords": [
         "docs",
         "6-continuous-watchlist-two-tick-alerts",
@@ -1369,20 +1368,21 @@
       "subsectionId": "3-website-tls-auto-http-https-target-combobox"
     },
     {
-      "id": "docs-4-path-autopsy-waterfall-silent-hop-folding",
-      "title": "4. Path Autopsy Waterfall & Silent-Hop Folding",
+      "id": "docs-4-path-quality-mtu-waterfall-silent-hop-folding",
+      "title": "4. Path Quality & MTU Waterfall & Silent-Hop Folding",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Docs",
       "category": "Reading Network Studio & Terminal Cards",
-      "path": "./docs/#4-path-autopsy-waterfall-silent-hop-folding",
-      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#4-path-autopsy-waterfall-silent-hop-folding",
-      "summary": "Network Studio Path Autopsy waterfall and silent-hop view Open in Live Demo Path Autopsy ( recipe_path_autopsy ) unifies hop-by-hop MTR ( P1 , P2 , P3 , AVG , LOSS ) and Path...",
+      "path": "./docs/#4-path-quality-mtu-waterfall-silent-hop-folding",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#4-path-quality-mtu-waterfall-silent-hop-folding",
+      "summary": "Network Studio Path Quality and MTU waterfall and silent-hop view Open in Live Demo Path Quality & MTU ( recipe_path_autopsy ) unifies hop-by-hop MTR ( P1 , P2 , P3 , AVG...",
       "keywords": [
         "docs",
-        "4-path-autopsy-waterfall-silent-hop-folding",
+        "4-path-quality-mtu-waterfall-silent-hop-folding",
         "path",
-        "autopsy",
+        "quality",
+        "mtu",
         "waterfall",
         "silent-hop",
         "folding",
@@ -1391,11 +1391,10 @@
         "studio",
         "terminal",
         "cards",
-        "view",
-        "open"
+        "view"
       ],
       "chapterId": "doc-studio-tour",
-      "subsectionId": "4-path-autopsy-waterfall-silent-hop-folding"
+      "subsectionId": "4-path-quality-mtu-waterfall-silent-hop-folding"
     },
     {
       "id": "docs-5-wan-speed-bufferbloat-loaded-latency",
@@ -1427,23 +1426,23 @@
       "subsectionId": "5-wan-speed-bufferbloat-loaded-latency"
     },
     {
-      "id": "docs-6-watcher-30-day-timeline-two-tick-hysteresis",
-      "title": "6. Watcher 30-Day Timeline & Two-Tick Hysteresis",
+      "id": "docs-6-watcher-30-day-timeline-two-tick-alerting",
+      "title": "6. Watcher 30-Day Timeline & Two-Tick Alerting",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Docs",
       "category": "Reading Network Studio & Terminal Cards",
-      "path": "./docs/#6-watcher-30-day-timeline-two-tick-hysteresis",
-      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#6-watcher-30-day-timeline-two-tick-hysteresis",
+      "path": "./docs/#6-watcher-30-day-timeline-two-tick-alerting",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#6-watcher-30-day-timeline-two-tick-alerting",
       "summary": "Network Studio Watcher 30-day timeline and node groups Open in Live Demo Watcher turns scheduled watchlist.yaml checks and monitored Saved Destinations into a 30-day...",
       "keywords": [
         "docs",
-        "6-watcher-30-day-timeline-two-tick-hysteresis",
+        "6-watcher-30-day-timeline-two-tick-alerting",
         "watcher",
         "30-day",
         "timeline",
         "two-tick",
-        "hysteresis",
+        "alerting",
         "reading",
         "network",
         "studio",
@@ -1453,7 +1452,7 @@
         "groups"
       ],
       "chapterId": "doc-studio-tour",
-      "subsectionId": "6-watcher-30-day-timeline-two-tick-hysteresis"
+      "subsectionId": "6-watcher-30-day-timeline-two-tick-alerting"
     },
     {
       "id": "docs-7-three-tier-terminal-card-anatomy-default-quick-rich",
@@ -2409,7 +2408,7 @@
       "category": "Core & Utility",
       "path": "./docs/#doc-reference",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-reference",
-      "summary": "Perform an IEEE OUI vendor lookup and detect locally administered (LAA / virtual / Docker) MAC addresses",
+      "summary": "Perform an IEEE OUI vendor lookup and detect container, VM, or virtual (locally administered) MAC addresses",
       "keywords": [
         "mcp",
         "tool",
@@ -2424,7 +2423,7 @@
         "vendor",
         "lookup",
         "detect",
-        "locally"
+        "container"
       ],
       "chapterId": "doc-reference",
       "toolId": "mac_vendor_lookup",
@@ -2859,7 +2858,7 @@
       "category": "Active Probes",
       "path": "./docs/#doc-reference",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-reference",
-      "summary": "Query read-only SNMP IF-MIB, Bridge-MIB FDB, and LLDP-MIB switch/device port tables",
+      "summary": "Query read-only SNMP interface, MAC table, and LLDP switch/device port tables",
       "keywords": [
         "mcp",
         "tool",
@@ -2870,10 +2869,10 @@
         "read-only",
         "query",
         "snmp",
-        "if-mib",
-        "bridge-mib",
-        "fdb",
-        "lldp-mib",
+        "interface",
+        "mac",
+        "table",
+        "lldp",
         "switch"
       ],
       "chapterId": "doc-reference",
@@ -2889,7 +2888,7 @@
       "category": "Diagnostic Recipes",
       "path": "./docs/#doc-reference",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-reference",
-      "summary": "Run a multi-stage comparative reachability ladder across gateway, WireGuard peer, target, and canary",
+      "summary": "Run a multi-stage comparative reachability ladder across gateway, WireGuard peer, target, and WAN reference host",
       "keywords": [
         "mcp",
         "tool",
@@ -3009,7 +3008,7 @@
       "category": "Diagnostic Recipes",
       "path": "./docs/#doc-reference",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-reference",
-      "summary": "Collect an L2-L7 diagnostic dossier card for a single host (DNS, ARP, ping, ports, TLS, HTTP, optional SNMP)",
+      "summary": "Collect an L2-L7 host summary card for a single host (DNS, ARP, ping, ports, TLS, HTTP, optional SNMP)",
       "keywords": [
         "mcp",
         "tool",
@@ -3020,10 +3019,10 @@
         "read-only",
         "collect",
         "l2-l7",
-        "dossier",
+        "host",
+        "summary",
         "card",
         "single",
-        "host",
         "dns"
       ],
       "chapterId": "doc-reference",
@@ -3039,7 +3038,7 @@
       "category": "Diagnostic Recipes",
       "path": "./docs/#doc-reference",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-reference",
-      "summary": "Discover LAN hosts separated into physical UAA vs virtual LAA groups plus optional mDNS/SSDP services",
+      "summary": "Discover LAN hosts separated into physical hardware vs container/VM groups plus optional mDNS/SSDP services",
       "keywords": [
         "mcp",
         "tool",
@@ -3053,8 +3052,8 @@
         "hosts",
         "separated",
         "physical",
-        "uaa",
-        "virtual"
+        "hardware",
+        "container"
       ],
       "chapterId": "doc-reference",
       "toolId": "recipe_lan_radar",
@@ -3069,7 +3068,7 @@
       "category": "Diagnostic Recipes",
       "path": "./docs/#doc-reference",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-reference",
-      "summary": "Run end-to-end path diagnosis combining DNS, ping, path MTU discovery, MTR quality, and traceroute",
+      "summary": "Run end-to-end path quality and MTU inspection combining DNS, ping, path MTU discovery, MTR quality, and traceroute",
       "keywords": [
         "mcp",
         "tool",
@@ -3081,10 +3080,10 @@
         "run",
         "end-to-end",
         "path",
-        "diagnosis",
-        "combining",
-        "dns",
-        "ping"
+        "quality",
+        "mtu",
+        "inspection",
+        "combining"
       ],
       "chapterId": "doc-reference",
       "toolId": "recipe_path_autopsy",

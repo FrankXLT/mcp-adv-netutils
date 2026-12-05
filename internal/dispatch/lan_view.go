@@ -215,7 +215,7 @@ func extractLANInventory(data *recipes.LANRadarData, now time.Time) *LANInventor
 	virt := make([]LANHostView, 0, len(data.VirtualLAA))
 	for i := range data.VirtualLAA {
 		n := &data.VirtualLAA[i]
-		virt = append(virt, LANHostView{IP: n.IP, Hostname: n.Hostname, MAC: n.MAC, Vendor: n.Vendor, Runtime: "Virtual MAC (Docker / VM)", Segment: "laa"})
+		virt = append(virt, LANHostView{IP: n.IP, Hostname: n.Hostname, MAC: n.MAC, Vendor: n.Vendor, Runtime: "Container / VM MAC", Segment: "laa"})
 	}
 	return &LANInventoryView{CapturedAt: capturedAt, Physical: phys, Virtual: virt, Services: slices.Clone(data.Services)}
 }
@@ -227,7 +227,7 @@ func buildFusedLANInventory(devices []recipes.LANFusedDevice, services []probe.D
 		runtimeLabel := ""
 		switch dev.Segment {
 		case "laa":
-			runtimeLabel = "Virtual MAC (Docker / VM)"
+			runtimeLabel = "Container / VM MAC"
 		case "routed":
 			runtimeLabel = "Cross-VLAN / Routed"
 		}

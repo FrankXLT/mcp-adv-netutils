@@ -310,16 +310,17 @@ func TestBuildWatchlistRowsDeduplicatesTargetAndTool(t *testing.T) {
 	// Jobs are ordered newest-first as returned by store.JobStore.ListJobs.
 	// Includes >8 matching runs (to verify cap=8, oldest->newest) and an unrelated FAIL.
 	jobs := []store.JobRecord{
-		{JobID: "unrelated-fail", ToolName: "http_ping", Target: "https://other.example", Status: "FAIL", DurationMS: 999},
-		{JobID: "j10", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "WARN", DurationMS: 44},
-		{JobID: "j9", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "OK", DurationMS: 12},
-		{JobID: "j8", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "OK", DurationMS: 14},
-		{JobID: "j7", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "FAIL", DurationMS: 55},
-		{JobID: "j6", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "OK", DurationMS: 11},
-		{JobID: "j5", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "OK", DurationMS: 13},
-		{JobID: "j4", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "OK", DurationMS: 15},
-		{JobID: "j3", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "OK", DurationMS: 10},
-		{JobID: "j2", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "FAIL", DurationMS: 12}, // dropped (>8)
+		{JobID: "unrelated-fail", Source: "cron", ToolName: "http_ping", Target: "https://other.example", Status: "FAIL", DurationMS: 999},
+		{JobID: "manual-web-ignored", Source: "web", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "FAIL", DurationMS: 9999},
+		{JobID: "j10", Source: "cron", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "WARN", DurationMS: 44},
+		{JobID: "j9", Source: "cron", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "OK", DurationMS: 12},
+		{JobID: "j8", Source: "cron", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "OK", DurationMS: 14},
+		{JobID: "j7", Source: "cron", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "FAIL", DurationMS: 55},
+		{JobID: "j6", Source: "cron", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "OK", DurationMS: 11},
+		{JobID: "j5", Source: "cron", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "OK", DurationMS: 13},
+		{JobID: "j4", Source: "cron", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "OK", DurationMS: 15},
+		{JobID: "j3", Source: "cron", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "OK", DurationMS: 10},
+		{JobID: "j2", Source: "cron", ToolName: "recipe_diff_ping", Target: "1.1.1.1", Status: "FAIL", DurationMS: 12}, // dropped (>8)
 	}
 
 	rows := buildWatchlistRows(items, cronStatus, jobs)
@@ -330,20 +331,40 @@ func TestBuildWatchlistRowsDeduplicatesTargetAndTool(t *testing.T) {
 	assert.Equal(t, "recipe_diff_ping", merged.Check)
 	assert.Equal(t, "1.1.1.1", merged.Target)
 	assert.Equal(t, "WARN", merged.Health)
-	assert.Equal(t, "1 failed check", merged.Hysteresis)
+	assert.Equal(t, "1/2 failed", merged.Hysteresis)
 	assert.Equal(t, now.Format(time.RFC3339), merged.LastTick)
-	// Weighted avg across both keys: (2*10 + 2*30) / 4 = 20.0; max from matching jobs = 55.0.
-	assert.InDelta(t, 20.0, merged.AvgMS, 0.01)
-	assert.InDelta(t, 55.0, merged.MaxMS, 0.01)
+	// Weighted avg across both keys: (2*10 + 2*30) / 4 = 20.0; max from matching cron jobs = 55.0.
+	require.NotNil(t, merged.AvgMS)
+	require.NotNil(t, merged.MaxMS)
+	require.NotNil(t, merged.UptimePct)
+	assert.InDelta(t, 20.0, *merged.AvgMS, 0.01)
+	assert.InDelta(t, 55.0, *merged.MaxMS, 0.01)
+	assert.InDelta(t, 75.0, *merged.UptimePct, 0.01)
 	assert.Equal(t, []string{"OK", "OK", "OK", "OK", "FAIL", "OK", "OK", "WARN"}, merged.RecentStatuses)
 
 	dailyOnly := rows[1]
 	assert.Equal(t, "daily-only", dailyOnly.Key)
-	assert.Equal(t, []string{"WARN", "WARN", "OK", "OK", "OK", "OK", "OK", "OK"}, dailyOnly.RecentStatuses)
+	assert.Equal(t, "Healthy", dailyOnly.Hysteresis)
+	require.NotNil(t, dailyOnly.AvgMS)
+	assert.InDelta(t, 15.0, *dailyOnly.AvgMS, 0.01)
+	assert.Nil(t, dailyOnly.MaxMS)
+	require.NotNil(t, dailyOnly.UptimePct)
+	assert.InDelta(t, 75.0, *dailyOnly.UptimePct, 0.01)
+	assert.Nil(t, dailyOnly.RecentStatuses)
 
 	unpolled := rows[2]
 	assert.Equal(t, "unpolled-check", unpolled.Key)
+	assert.Equal(t, "PENDING", unpolled.Health)
+	assert.Equal(t, "Not run yet", unpolled.Hysteresis)
+	assert.Nil(t, unpolled.AvgMS)
+	assert.Nil(t, unpolled.MaxMS)
+	assert.Nil(t, unpolled.UptimePct)
 	assert.Nil(t, unpolled.RecentStatuses)
+
+	summaryNoTicks := buildWorkspaceSummary(&store.CronSummary{}, nil, rows, 0)
+	assert.Nil(t, summaryNoTicks.CronHealthPct)
+	assert.Equal(t, 30, summaryNoTicks.RetentionDays)
+	assert.Equal(t, 1, summaryNoTicks.HealthyTargets)
 }
 
 func TestBuildWatchlistRowsSkipsStaleDestStateAndUsesNewestTick(t *testing.T) {

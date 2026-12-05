@@ -67,7 +67,7 @@ func buildCoreNameAndInfoTools(recordTypes []string) []mcp.Tool {
 				mcp.DefaultString("ipv4"),
 			),
 		),
-		newTool("mac_vendor_lookup", "Perform an IEEE OUI vendor lookup and detect locally administered (LAA / virtual / Docker) MAC addresses",
+		newTool("mac_vendor_lookup", "Perform an IEEE OUI vendor lookup and detect container, VM, or virtual (locally administered) MAC addresses",
 			mcp.WithString("mac", mcp.Required(), mcp.Description("The MAC address to lookup (e.g. 9C:8E:CD:0A:91:0C, 44-61-32-11-22-33, or raw hex)")),
 		),
 		newTool("dns_reverse_batch", "Batch-resolve PTR reverse DNS hostnames concurrently for a comma-separated list of IP addresses",
@@ -165,7 +165,7 @@ func buildActiveProbeTools() []mcp.Tool {
 			mcp.WithString("domain", mcp.Required(), mcp.Description("Domain name to audit")),
 			mcp.WithArray("record_types", mcp.WithStringItems(), mcp.Description("DNS record types to compare (e.g. ['A','AAAA','TXT'])")),
 		),
-		newTool("snmp_switch_port", "Query read-only SNMP IF-MIB, Bridge-MIB FDB, and LLDP-MIB switch/device port tables",
+		newTool("snmp_switch_port", "Query read-only SNMP interface, MAC table, and LLDP switch/device port tables",
 			mcp.WithString("target", mcp.Required(), mcp.Description("Target switch or SNMP agent IP/hostname")),
 			mcp.WithNumber("port", mcp.Description("SNMP UDP port; defaults to 161"), mcp.DefaultNumber(161)),
 			mcp.WithString("version", mcp.Description("SNMP version (2c or 3); defaults to 2c"), mcp.Enum("2c", "3"), mcp.DefaultString("2c")),
@@ -183,11 +183,11 @@ func buildActiveProbeTools() []mcp.Tool {
 
 func buildDiffRecipeTools() []mcp.Tool {
 	return []mcp.Tool{
-		newTool("recipe_diff_ping", "Run a multi-stage comparative reachability ladder across gateway, WireGuard peer, target, and canary",
+		newTool("recipe_diff_ping", "Run a multi-stage comparative reachability ladder across gateway, WireGuard peer, target, and WAN reference host",
 			mcp.WithString("target", mcp.Required(), mcp.Description("Primary target host or IP to diagnose")),
 			mcp.WithString("gateway", mcp.Description("Optional gateway IP override")),
 			mcp.WithString("wireguard_peer", mcp.Description("Optional WireGuard peer IP")),
-			mcp.WithString("canary", mcp.Description("Optional external canary host/IP")),
+			mcp.WithString("reference_host", mcp.Description("Optional external WAN reference host/IP")),
 			mcp.WithNumber("count", mcp.Description("Ping count per stage")),
 		),
 		newTool("recipe_diff_dns", "Compare local DNS, remote DoH, and OS resolver behavior for a domain",
@@ -211,13 +211,13 @@ func buildDiffRecipeTools() []mcp.Tool {
 
 func buildStackRecipeTools() []mcp.Tool {
 	return []mcp.Tool{
-		newTool("recipe_host_card", "Collect an L2-L7 diagnostic dossier card for a single host (DNS, ARP, ping, ports, TLS, HTTP, optional SNMP)",
+		newTool("recipe_host_card", "Collect an L2-L7 host summary card for a single host (DNS, ARP, ping, ports, TLS, HTTP, optional SNMP)",
 			mcp.WithString("target", mcp.Required(), mcp.Description("Target hostname or IP address")),
 			mcp.WithString("port_preset", mcp.Description("Port scan preset or comma-separated port list")),
 			mcp.WithBoolean("check_snmp", mcp.Description("Whether to include read-only SNMP port inspection")),
 			mcp.WithObject("snmp_params", mcp.Description("Optional SNMP parameter overrides")),
 		),
-		newTool("recipe_lan_radar", "Discover LAN hosts separated into physical UAA vs virtual LAA groups plus optional mDNS/SSDP services",
+		newTool("recipe_lan_radar", "Discover LAN hosts separated into physical hardware vs container/VM groups plus optional mDNS/SSDP services",
 			mcp.WithString("cidr", mcp.Description("Optional LAN CIDR to sweep")),
 			mcp.WithBoolean("active_arp", mcp.Description("Send bounded active ARP requests")),
 			mcp.WithBoolean("resolve_ptr", mcp.Description("Resolve PTR hostnames for discovered IPs")),
@@ -225,7 +225,7 @@ func buildStackRecipeTools() []mcp.Tool {
 			mcp.WithBoolean("tcp_probe", mcp.Description("Run cross-VLAN TCP open/RST liveness probing on CIDR")),
 			mcp.WithBoolean("netbios", mcp.Description("Query UDP 137 NetBIOS names for discovered hosts")),
 		),
-		newTool("recipe_path_autopsy", "Run end-to-end path diagnosis combining DNS, ping, path MTU discovery, MTR quality, and traceroute",
+		newTool("recipe_path_autopsy", "Run end-to-end path quality and MTU inspection combining DNS, ping, path MTU discovery, MTR quality, and traceroute",
 			mcp.WithString("target", mcp.Required(), mcp.Description("Target hostname or IP address")),
 			mcp.WithNumber("max_hops", mcp.Description("Maximum hop count; defaults to 30"), mcp.DefaultNumber(30)),
 			mcp.WithNumber("cycles", mcp.Description("MTR probe cycles")),

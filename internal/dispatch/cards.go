@@ -369,12 +369,12 @@ func buildCronStatusExec(summary *store.CronSummary, card *ascii.ReportCard, dur
 		rows = make([]ascii.TableRow, 0, checksTotal)
 		for i := range summary.States {
 			st := &summary.States[i]
-			rStat, badge := statusOK, "0/2 clear"
+			rStat, badge := statusOK, "Healthy"
 			if st.ActiveAlert {
-				rStat, badge = statusFAIL, strconv.Itoa(st.ConsecutiveNonOK)+"/2 alert"
+				rStat, badge = statusFAIL, "Alerting"
 				alertsActive++
 			} else if st.ConsecutiveNonOK > 0 {
-				rStat, badge = statusWARN, strconv.Itoa(st.ConsecutiveNonOK)+"/2 warn"
+				rStat, badge = statusWARN, strconv.Itoa(st.ConsecutiveNonOK)+"/2 failed"
 				pendingWarn++
 			}
 			rows = append(rows, ascii.TableRow{Status: rStat, Cells: []string{st.JobKey, st.ToolName, st.Target, badge, st.LastSummary}})
@@ -383,10 +383,10 @@ func buildCronStatusExec(summary *store.CronSummary, card *ascii.ReportCard, dur
 	overall := overallAlertStatus(alertsActive, pendingWarn)
 	return makeExecCard(&cardSpec{
 		tool: "get_cron_status", title: "CRON WATCHLIST", subtitle: period, target: period, status: overall, durMS: durMS,
-		summary: fmt.Sprintf("%d checks (%s): %d active alert(s), %d pending.", checksTotal, period, alertsActive, pendingWarn),
+		summary: fmt.Sprintf("%d checks (%s): %d alerting, %d pending.", checksTotal, period, alertsActive, pendingWarn),
 		raw:     summary, health: buildDailyHealthStates(summary),
 		metrics: []ascii.MetricKV{{Label: "Checks", Value: strconv.Itoa(checksTotal)}, {Label: "Alerts", Value: strconv.Itoa(alertsActive)}, {Label: "Pending", Value: strconv.Itoa(pendingWarn)}},
-		headers: []string{"KEY", "TOOL", "TARGET", "HYST", "DETAIL"}, rows: ascii.SortRowsBySeverity(rows),
+		headers: []string{"KEY", "TOOL", "TARGET", "STATE", "DETAIL"}, rows: ascii.SortRowsBySeverity(rows),
 	})
 }
 

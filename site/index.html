@@ -17,7 +17,7 @@
   <meta property="og:image:height" content="640" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Advanced Network Utilities v2.5.0 (mcp-adv-netutils)" />
-  <meta name="twitter:description" content="v2.5.0: 38 MCP tools, 20 Studio views, Three-Tier ASCII cards, bufferbloat grading, LAN radar, and 5-minute monitoring." />
+  <meta name="twitter:description" content="v2.5.0: 38 MCP tools, 20 Studio views, Three-Tier ASCII cards, bufferbloat grading, LAN radar, and scheduled monitoring." />
   <meta name="twitter:image" content="https://projects.oaworkbench.org/mcp-adv-netutils/assets/social-preview.png" />
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
   <script>(function(){try{var a={white:1,paper:1,"dark-paper":1,dark:1},p=new URLSearchParams(location.search).get("theme"),ks=["oaw_theme_v99","quiet-ui-site-theme","netutils_theme"],s="",i,v;if(p&&Object.hasOwn(a,p))s=p;for(i=0;!s&&i<ks.length;i++){v=localStorage.getItem(ks[i]);if(v&&Object.hasOwn(a,v))s=v;}var t=s||"white";document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute("content",(t==="dark"||t==="dark-paper")?"dark":"light");}catch(_e){document.documentElement.dataset.theme="white";}})();</script>
@@ -31,7 +31,7 @@
     "operatingSystem": "Linux, Docker",
     "url": "https://projects.oaworkbench.org/mcp-adv-netutils/",
     "image": "https://projects.oaworkbench.org/mcp-adv-netutils/assets/social-preview.png",
-    "description": "Single-binary Go network diagnostic server with 38 MCP tools, 20 Studio views, 8 Diagnostic Recipes, 5 bundled skills, and 5-minute node-grouped monitoring.",
+    "description": "Single-binary Go network diagnostic server with 38 MCP tools, 20 Studio views, 8 Diagnostic Recipes, 5 bundled skills, and scheduled node-grouped monitoring.",
     "license": "https://opensource.org/licenses/MIT"
   }
   </script>
@@ -234,7 +234,7 @@
             <article class="how-step-item">
               <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 11.5h10M4.5 9V6.5M8 9V4.5M11.5 9V5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></div>
               <h3 class="how-step-title">3 &mdash; Monitor &amp; Re-Pull History</h3>
-              <p class="how-step-desc">Pin <strong>Saved Destinations</strong> onto 5-minute watchlists with two-tick incident hysteresis and deterministic <code>72</code>/<code>40</code>/<code>76</code>-col terminal cards.</p>
+              <p class="how-step-desc">Pin <strong>Saved Destinations</strong> onto scheduled watchlists with two-tick alert filtering and deterministic <code>72</code>/<code>40</code>/<code>76</code>-col terminal cards.</p>
             </article>
           </div>
         </div>
@@ -380,7 +380,7 @@ job_id: job-20261205-140000-dh04 | expires_in: 29d                      </pre>
               <div class="quickstart-toggle" role="group" aria-label="Deployment quickstart mode">
                 <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:2.5.0 --stdio" data-quickstart-caption="Runs all 38 diagnostic, saved destination, and monitoring tools locally over --stdio with zero open ports." aria-pressed="true">--stdio (Docker)</button>
                 <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="http" data-quickstart-cmd="./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data" data-quickstart-caption="Starts Network Studio (/web), Saved Destinations, 30-day SQLite history, Cron Watcher, and remote/LAN MCP doorways." aria-pressed="false">--http (Binary)</button>
-                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="compose" data-quickstart-cmd="docker compose up -d" data-quickstart-caption="Launches the single compact container with persistent /data history, 5-minute monitoring, and Network Studio (/web)." aria-pressed="false">Docker Compose</button>
+                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="compose" data-quickstart-cmd="docker compose up -d" data-quickstart-caption="Launches the single compact container with persistent /data history, scheduled monitoring, and Network Studio (/web)." aria-pressed="false">Docker Compose</button>
               </div>
             </div>
             <div class="copy-box">
@@ -474,9 +474,9 @@ job_id: job-20261205-140000-dh04 | expires_in: 29d                      </pre>
             <p class="card-body">Port sweeps, LAN discovery, iPerf3/WAN tests, destination writes, and Wake-on-LAN fail closed until unlocked via <code>unlock_netutils</code> or the Web gate.</p>
           </article>
           <article class="bridge-card">
-            <span class="bridge-term">03 &middot; Host-First &amp; UAA/LAA Radar</span>
-            <h3 class="card-title">Automatic redirect, Split-DNS &amp; virtual NIC separation</h3>
-            <p class="card-body">Paste any host or URL once cleanly, verify HTTP-to-HTTPS under the 14-day TLS floor, and keep physical <code>UAA</code> hardware separate from container <code>LAA</code> MACs.</p>
+            <span class="bridge-term">03 &middot; Host-First &amp; LAN Radar</span>
+            <h3 class="card-title">Automatic redirect, Split-DNS &amp; container NIC separation</h3>
+            <p class="card-body">Paste any host or URL once cleanly, verify HTTP-to-HTTPS under the 14-day TLS floor, and keep <strong>Physical Hardware</strong> separate from <strong>Containers &amp; VMs</strong>.</p>
           </article>
           <article class="bridge-card">
             <span class="bridge-term">04 &middot; 30-Day SQLite &amp; Two-Tick Watcher</span>

@@ -206,13 +206,13 @@
             name: "Loaded RTT", type: "line", xAxisIndex: 1, yAxisIndex: 1, showSymbol: true, connectNulls: true, z: 4,
             lineStyle: { color: rttColor, width: 2 }, itemStyle: { color: rttColor },
             data: rows.map((r) => r.rtt == null ? [r.sec, null] : {
-              value: [r.sec, r.rtt], symbolSize: r.bloat >= 200 ? 7 : (r.bloat >= 60 ? 5.5 : (narrow ? 3 : 4)),
-              itemStyle: { color: r.phase === "idle" ? baseColor : (r.bloat >= 200 ? errColor : (r.bloat >= 60 ? warnColor : rttColor)), borderColor: surface, borderWidth: 1 }
+              value: [r.sec, r.rtt], symbolSize: r.bloat >= 400 ? 7 : (r.bloat >= 60 ? 5.5 : (narrow ? 3 : 4)),
+              itemStyle: { color: r.phase === "idle" ? baseColor : (r.bloat >= 400 ? errColor : (r.bloat >= 60 ? warnColor : rttColor)), borderColor: surface, borderWidth: 1 }
             })
           }
         ]
       };
-    }, "No WAN speed telemetry samples recorded.", optPrefix);
+    }, "No WAN speed sample data recorded.", optPrefix);
   }
 
   function renderWave2Charts(pfx, run, deps) {

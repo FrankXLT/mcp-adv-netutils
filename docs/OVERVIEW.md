@@ -8,7 +8,7 @@ Traditional troubleshooting jumps between raw `ping`, `dig`, `curl`, `openssl`, 
 
 - **Outage Isolation Without Guesswork**: Separate local NIC issues, L2 gateway loss, ISP transit drops, firewall ICMP filtering, and remote host failures in a single concurrent ladder (`recipe_diff_ping` / `recipe_path_autopsy`).
 - **Split-Horizon DNS & Website/TLS Drift**: Compare local router answers against public DoH (`1.1.1.1` / `8.8.8.8` over direct IP + TLS SNI) and inspect HTTP-to-HTTPS redirects alongside certificate validity under a **14-day expiry warning floor**.
-- **LAN Physical vs Virtual Clarity**: Merge ARP, NetBIOS (`NBSTAT`), mDNS, SSDP/UPnP XML, and cross-VLAN TCP probes while clearly tagging real **Physical (`UAA`)** hardware separately from ephemeral **Docker/VM (`LAA`)** MAC addresses.
+- **LAN Physical Hardware vs Containers & VMs**: Merge ARP, NetBIOS (`NBSTAT`), mDNS, SSDP/UPnP XML, and cross-VLAN TCP probes while clearly tagging **Physical Hardware** endpoints separately from ephemeral **Containers & VMs**.
 - **WAN Throughput & Loaded Latency (Bufferbloat)**: Measure regional reachability (`geo_ping`), multi-stream local/WAN bandwidth (`iperf3_probe`), and simultaneous download/upload bloat (`wan_speed_test`, graded **`A+` to `F`**).
 - **Safe Remote Operations**: Expose a `PATH_SECRET` Web/MCP doorway for mobile and remote work while gating sensitive tools and live discovery behind a **5-layer SHA-256 Deadbolt** with a **30-minute sliding session TTL**.
 

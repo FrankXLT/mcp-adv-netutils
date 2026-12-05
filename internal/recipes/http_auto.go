@@ -145,7 +145,7 @@ func executeAutoHTTPPair(
 		Rows:        rows,
 		SparkValues: spark, HealthStates: health,
 		RawData: DiffHTTPData{
-			Mode: autoModeName, Verdict: verdict, ProtocolSummary: protoSummary, Endpoints: endpoints,
+			Mode: autoModeName, Verdict: verdict, ProtocolSummary: protoSummary, MinTLSDays: minTLSDays, Endpoints: endpoints,
 		},
 	})
 }

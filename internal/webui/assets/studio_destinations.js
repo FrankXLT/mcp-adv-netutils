@@ -97,6 +97,20 @@
     wrap.replaceChildren(frag);
   }
 
+  function formatScheduleLabel(raw) {
+    const expr = String(raw || "").trim(), parts = expr.split(/\s+/);
+    if (parts.length !== 5) return expr || "Every 5m";
+    const [min, hr, dom, mon, dow] = parts;
+    if (dom === "*" && mon === "*" && dow === "*") {
+      const mStep = min.match(/^\*\/(\d+)$/), hStep = hr.match(/^\*\/(\d+)$/);
+      if (mStep && hr === "*") return "Every " + mStep[1] + "m";
+      if (/^\d+$/.test(min) && hStep) return "Every " + hStep[1] + "h";
+      if (/^\d+$/.test(min) && /^\d+$/.test(hr)) return "Daily " + hr.padStart(2, "0") + ":" + min.padStart(2, "0");
+      if (min === "0" && hr === "*") return "Hourly";
+    }
+    return expr;
+  }
+
   function makeActionBtn(label, cls, action, id) {
     const btn = el("button", cls, label);
     btn.type = "button"; btn.setAttribute("data-dest-action", action); btn.setAttribute("data-dest-id", id);
@@ -117,7 +131,7 @@
       nameCell.append(el("strong", "", d.name), el("span", "dest-sub", subParts.join(" · ")));
       const pinBtn = makeActionBtn(d.pinned ? "Pinned" : "Pin", "va-btn va-btn-xs va-btn-ghost", "toggle-pin", d.id);
       pinBtn.setAttribute("aria-pressed", d.pinned ? "true" : "false");
-      const monBtn = makeActionBtn(d.monitor_enabled ? "Every 5m" : "Paused", "va-btn va-btn-xs va-btn-ghost", "toggle-monitor", d.id);
+      const monBtn = makeActionBtn(d.monitor_enabled ? formatScheduleLabel(d.monitor_schedule) : "Paused", "va-btn va-btn-xs va-btn-ghost", "toggle-monitor", d.id);
       monBtn.setAttribute("aria-pressed", d.monitor_enabled ? "true" : "false");
       const actions = el("div", "row-actions");
       actions.append(
@@ -125,7 +139,7 @@
         makeActionBtn("Edit", "va-btn va-btn-xs va-btn-ghost", "edit", d.id),
         makeActionBtn("Delete", "va-btn va-btn-xs va-btn-ghost va-btn-danger-ghost", "delete", d.id)
       );
-      return { cells: [["Destination", nameCell], ["Default Check", state.deps.getCheckLabel(d.default_check)], ["Pinned", pinBtn], ["5-Min Monitor", monBtn], ["Actions", actions]] };
+      return { cells: [["Destination", nameCell], ["Default Check", state.deps.getCheckLabel(d.default_check)], ["Pinned", pinBtn], ["Schedule", monBtn], ["Actions", actions]] };
     });
   }
 
@@ -370,6 +384,7 @@
     const p = prefill || {}, dlg = $("savedDestsDialog"), a = (p.assertions && typeof p.assertions === "object") ? p.assertions : {};
     if (!dlg) return;
     populateCheckSelect(); state.returnToManager = Boolean(opts && opts.returnToManager);
+    state.editingSchedule = p.id ? String(p.monitor_schedule || "").trim() : "";
     if ($("destEditorPanel")) $("destEditorPanel").hidden = false;
     $("destDialogTitle").textContent = p.id ? "Edit Destination" : "Save Destination";
     const vals = { destIdInput: p.id || "", destNameInput: p.name || "", destTargetInput: p.target || "", destCategorySelect: p.category || "Core", destMacInput: p.mac || "", destAssertStatusInput: a.expected_status || "", destAssertTlsInput: Number(a.min_tls_days) > 0 ? String(a.min_tls_days) : "", destAssertBodyInput: a.body_contains || "", destAssertRegexInput: a.body_regex || "", destAssertNodeInput: a.node || "" };
@@ -380,6 +395,7 @@
     const checkSel = $("destCheckSelect"), wantedCheck = p.default_check || "recipe_diff_ping";
     if (Array.from(checkSel.options).some((o) => o.value === wantedCheck)) checkSel.value = wantedCheck;
     $("destPinnedCheck").checked = Boolean(p.pinned); $("destMonitorCheck").checked = Boolean(p.monitor_enabled);
+    if ($("destMonitorLabel")) $("destMonitorLabel").textContent = state.editingSchedule ? ("Monitor automatically (" + formatScheduleLabel(state.editingSchedule) + ")") : "Monitor on recurring schedule";
     clearFormErrors(); showDialog(dlg);
     const focusName = () => focusById("destNameInput");
     if (typeof globalScope.requestAnimationFrame === "function") globalScope.requestAnimationFrame(focusName); else focusName();
@@ -392,14 +408,16 @@
     const name = nameEl.value.trim(), target = normTarget, mac = (macEl.value || "").trim();
     if (!state.deps.syncValidity(nameEl, name ? "" : "Enter a display name.")) return nameEl.focus();
     if (!state.deps.syncValidity(targetEl, target ? "" : "Enter a host, IP, or URL.")) return targetEl.focus();
-    if (!state.deps.syncValidity(macEl, !mac || MAC_RE.test(mac) ? "" : "Enter a valid MAC address (e.g. 00:00:5E:00:53:42).")) return macEl.focus();
+    if (!state.deps.syncValidity(macEl, !mac || MAC_RE.test(mac) ? "" : "Enter a valid MAC address (XX:XX:XX:XX:XX:XX).")) return macEl.focus();
     const assertRes = readAndValidateAssertions();
     if (!assertRes.ok) return;
 
     const saveBtn = $("destSaveBtn");
     saveBtn.setAttribute("aria-busy", "true");
     try {
-      const payload = { id: ($("destIdInput").value || "").trim(), name, target, mac, category: $("destCategorySelect").value, default_check: $("destCheckSelect").value, pinned: $("destPinnedCheck").checked, monitor_enabled: $("destMonitorCheck").checked, monitor_schedule: "*/5 * * * *" };
+      const editId = ($("destIdInput").value || "").trim();
+      const schedule = (editId && state.editingSchedule) ? state.editingSchedule : "*/5 * * * *";
+      const payload = { id: editId, name, target, mac, category: $("destCategorySelect").value, default_check: $("destCheckSelect").value, pinned: $("destPinnedCheck").checked, monitor_enabled: $("destMonitorCheck").checked, monitor_schedule: schedule };
       if (assertRes.assertions) payload.assertions = assertRes.assertions;
       else if (payload.id) payload.assertions = null;
       const ok = await saveDestinationObj(payload);
@@ -423,7 +441,7 @@
       return saveDestinationObj(Object.assign({}, dest, isPin ? { pinned: nextVal } : { monitor_enabled: nextVal })).then((ok) => {
         if (!ok) return state.deps.announce(state.lastSaveError || "Unable to update destination.");
         if (!isPin && state.mode === "live" && state.deps.onLiveWorkspaceRefresh) state.deps.onLiveWorkspaceRefresh();
-        state.deps.announce(isPin ? (nextVal ? "Pinned " : "Unpinned ") + dest.name + "." : (nextVal ? "Enabled 5-minute monitoring for " : "Paused monitoring for ") + dest.name + ".");
+        state.deps.announce(isPin ? (nextVal ? "Pinned " : "Unpinned ") + dest.name + "." : (nextVal ? "Enabled monitoring (" + formatScheduleLabel(dest.monitor_schedule) + ") for " : "Paused monitoring for ") + dest.name + ".");
       });
     }
     if (action === "delete") {
@@ -458,31 +476,13 @@
 
   function setMode(mode) {
     state.mode = mode;
-    if (mode === "locked") {
-      state.refreshSeq += 1;
-      const dlg = $("savedDestsDialog");
-      if (dlg && (dlg.open || (typeof dlg.hasAttribute === "function" && dlg.hasAttribute("open")))) closeDialog(dlg, "locked");
-      state.sweepResults = [];
-      if ($("pinnedSweepSummary")) { $("pinnedSweepSummary").replaceChildren(); $("pinnedSweepSummary").hidden = true; }
-      setDestinations([]);
-      targetComboApi()?.setMode("locked");
-    }
+    if (mode !== "locked") return;
+    state.refreshSeq += 1; const dlg = $("savedDestsDialog");
+    if (dlg && (dlg.open || (typeof dlg.hasAttribute === "function" && dlg.hasAttribute("open")))) closeDialog(dlg, "locked");
+    state.sweepResults = []; if ($("pinnedSweepSummary")) { $("pinnedSweepSummary").replaceChildren(); $("pinnedSweepSummary").hidden = true; }
+    setDestinations([]); targetComboApi()?.setMode("locked");
   }
-
-  function init(deps) {
-    state.deps = deps;
-    populateCheckSelect();
-    bindEvents();
-  }
-
-  const apiObj = {
-    init, setMode, setDestinations,
-    getDestinations: () => state.items.slice(), openManager, openEditor,
-    openAddModal: (prefill) => openEditor(prefill, { returnToManager: false }),
-    renderAll, refresh, normalizeTargetInput, normalizeCompareTargets
-  };
-  globalScope.NetutilsDestinations = apiObj;
-  globalScope.NetUtilsDestinations = apiObj;
-  globalScope.StudioDestinations = apiObj;
-  globalScope.normalizeTargetInput = normalizeTargetInput;
+  function init(deps) { state.deps = deps; populateCheckSelect(); bindEvents(); }
+  const apiObj = { init, setMode, setDestinations, formatScheduleLabel, getDestinations: () => state.items.slice(), openManager, openEditor, openAddModal: (prefill) => openEditor(prefill, { returnToManager: false }), renderAll, refresh, normalizeTargetInput, normalizeCompareTargets };
+  globalScope.NetutilsDestinations = apiObj; globalScope.NetUtilsDestinations = apiObj; globalScope.StudioDestinations = apiObj; globalScope.normalizeTargetInput = normalizeTargetInput;
 })(typeof window !== "undefined" ? window : globalThis);

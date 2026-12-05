@@ -78,6 +78,7 @@ type DiffHTTPData struct {
 	Mode            string             `json:"mode,omitempty"`
 	Verdict         string             `json:"verdict,omitempty"`
 	ProtocolSummary string             `json:"protocol_summary,omitempty"`
+	MinTLSDays      int                `json:"min_tls_days,omitempty"`
 	Endpoints       []DiffHTTPEndpoint `json:"endpoints"`
 }
 
@@ -203,7 +204,7 @@ func ExecuteDiffHTTP(ctx context.Context, deps Dependencies, params *DiffHTTPPar
 		Status: overall, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
 		Metrics: []ascii.MetricKV{{Label: "Endpoints", Value: strconv.Itoa(len(endpoints))}, {Label: "Status", Value: overall}},
 		Headers: diffHTTPHeaders(), Rows: rows,
-		SparkValues: spark, HealthStates: health, RawData: DiffHTTPData{Endpoints: endpoints},
+		SparkValues: spark, HealthStates: health, RawData: DiffHTTPData{MinTLSDays: minTLSDays, Endpoints: endpoints},
 	}), nil
 }
 

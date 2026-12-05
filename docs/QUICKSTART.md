@@ -174,6 +174,6 @@ Once your client connects, run these three prompts in order to confirm read-only
    > Run `recipe_diff_http` with `url="example.com"` and report the redirect verdict, HTTP status, and TLS certificate remaining days.
 
 3. **Test the Deadbolt `unlock_netutils` flow:**
-   > Call `unlock_netutils` to unlock target-sensitive diagnostics for this session, then run `recipe_lan_radar` on `192.0.2.0/24` (or your test CIDR) and report physical UAA vs container LAA devices.
+   > Call `unlock_netutils` to unlock target-sensitive diagnostics for this session, then run `recipe_lan_radar` on `192.0.2.0/24` (or your test CIDR) and report Physical Hardware vs Container / VM devices.
 
 Unlock state slides for `NETUTILS_TTL_SECONDS` (default `1800`s / 30 minutes) and automatically re-locks when idle. For day-to-day diagnostic recipes and Studio workflows, continue to [Everyday Workflows](EVERYDAY_WORKFLOWS.md).

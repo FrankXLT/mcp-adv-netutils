@@ -104,7 +104,9 @@
     if (!stripEl) return;
     if (!tls || typeof tls !== "object") { stripEl.hidden = true; stripEl.replaceChildren(); return; }
     const days = Number(tls.days_remaining ?? 0), expired = Boolean(tls.is_expired || days < 0), valid = Boolean(tls.valid) && Boolean(tls.hostname_match);
-    const pillState = expired || !valid ? "fault" : days <= 14 ? "warn" : "nominal", pillLabel = expired ? "TLS Expired" : !valid ? "TLS Attention" : days <= 14 ? "TLS Expiring Soon" : "TLS Valid";
+    const minDays = Number(tls.min_tls_days || 0), belowMin = minDays > 0 && days < minDays;
+    const expiring = !expired && valid && (days <= 14 || belowMin);
+    const pillState = expired || !valid ? "fault" : expiring ? "warn" : "nominal", pillLabel = expired ? "TLS Expired" : !valid ? "TLS Attention" : expiring ? "TLS Expiring Soon" : "TLS Valid";
     const pill = el("span", "va-pill", pillLabel + (expired ? "" : " · " + days + "d left")); pill.setAttribute("data-variant", "status"); pill.setAttribute("data-state", pillState);
     const addMeta = (k, v) => { const w = el("span", "tls-meta-item"); w.append(el("strong", "", k + ": "), document.createTextNode(String(v || "—"))); return w; };
     const kids = [pill, addMeta("Host", tls.subject), addMeta("Issuer", tls.issuer)];
@@ -434,13 +436,6 @@
     }
     tbodyEl.replaceChildren(frag);
   }
-  function makeSvgBar(rttMs) {
-    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), bg = document.createElementNS(NS, "rect"), fill = document.createElementNS(NS, "rect");
-    svg.setAttribute("class", "va-inline-bar-svg"); svg.setAttribute("viewBox", "0 0 100 8"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
-    bg.setAttribute("class", "va-inline-bar-bg"); bg.setAttribute("width", "100"); bg.setAttribute("height", "8"); bg.setAttribute("rx", "4");
-    fill.setAttribute("class", "va-inline-bar-fill"); fill.setAttribute("data-state", Number(rttMs || 0) > 4 ? "warn" : "ok"); fill.setAttribute("width", String(Math.max(8, Math.min(100, Math.round((Number(rttMs || 0) / 5) * 100))))); fill.setAttribute("height", "8"); fill.setAttribute("rx", "4");
-    svg.append(bg, fill); return svg;
-  }
   function bindDialogDismiss(dlg) {
     if (!dlg) return; dlg.addEventListener("close", () => { dlg.returnValue = ""; });
     if ("closedBy" in HTMLDialogElement.prototype || dlg.dataset.quietClosedBy === "1") return;
@@ -494,6 +489,6 @@
       $("jobDrawerRunAgainBtn").setAttribute("aria-busy", "false");
     });
   }
-  const resApi = { init, renderOutcome, renderFailureOutcome, clearMainOutcome, openJobDrawer, focusTargetSection, beginRunFocus, renderTableRows, makeSvgBar, bindDialogDismiss, outcomeDurationMs, updateTelemetryFooter };
+  const resApi = { init, renderOutcome, renderFailureOutcome, clearMainOutcome, openJobDrawer, focusTargetSection, beginRunFocus, renderTableRows, bindDialogDismiss, outcomeDurationMs, updateTelemetryFooter };
   globalScope.NetutilsResults = resApi; globalScope.NetUtilsResults = resApi;
 })(typeof window !== "undefined" ? window : globalThis);

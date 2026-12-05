@@ -101,7 +101,7 @@ type SnapshotDiffView struct {
 	Changed    []string `json:"changed"`
 }
 
-// LANInventoryView groups physical UAA and virtual LAA LAN hosts alongside optional snapshot deltas.
+// LANInventoryView groups physical hardware and container/VM LAN hosts alongside optional snapshot deltas.
 type LANInventoryView struct {
 	BaselineID   string                    `json:"baseline_id,omitempty"`
 	CurrentID    string                    `json:"current_id,omitempty"`
@@ -119,6 +119,7 @@ type TLSHealthView struct {
 	Subject       string `json:"subject,omitempty"`
 	Issuer        string `json:"issuer,omitempty"`
 	DaysRemaining int    `json:"days_remaining"`
+	MinTLSDays    int    `json:"min_tls_days,omitempty"`
 	NotAfter      string `json:"not_after,omitempty"`
 	HostnameMatch bool   `json:"hostname_match"`
 	Protocol      string `json:"protocol,omitempty"`

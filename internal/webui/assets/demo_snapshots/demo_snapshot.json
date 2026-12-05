@@ -9,6 +9,7 @@
     "retained_jobs": 15,
     "archive_mb": 1.8,
     "archive_max_mb": 256,
+    "retention_days": 30,
     "saved_destinations": 6,
     "sample_count": 48
   },
@@ -56,7 +57,7 @@
       "default_check": "recipe_diff_dns",
       "pinned": true,
       "monitor_enabled": true,
-      "monitor_schedule": "*/5 * * * *",
+      "monitor_schedule": "0 */6 * * *",
       "created_at": 1795640200,
       "updated_at": 1795730200
     },
@@ -82,7 +83,7 @@
       "default_check": "recipe_host_card",
       "pinned": false,
       "monitor_enabled": true,
-      "monitor_schedule": "*/5 * * * *",
+      "monitor_schedule": "*/15 * * * *",
       "created_at": 1795640400,
       "updated_at": 1795730400
     },
@@ -137,7 +138,9 @@
     "whois_query": "example.net",
     "dns_reverse_batch": "192.0.2.1,192.0.2.10,203.0.113.8",
     "mac_vendor_lookup": "00:00:5E:00:53:10",
-    "wol_wake": "00:00:5E:00:53:42"
+    "wol_wake": "00:00:5E:00:53:42",
+    "ip_subnet_calc": "192.0.2.0/24",
+    "subnet_scan": "192.0.2.0/24"
   },
   "default_run": {
     "job_id": "job-20261126-224500-dp01",
@@ -184,7 +187,7 @@
     "virtual": [
       { "ip": "198.51.100.11", "hostname": "proxy-edge.container.example", "mac": "02:42:00:00:02:11", "vendor": "Container Bridge", "runtime": "Docker bridge", "segment": "laa", "rtt_ms": 0.24, "open_ports": [80, 443, 8443] },
       { "ip": "198.51.100.12", "hostname": "metrics-db.container.example", "mac": "02:42:00:00:02:12", "vendor": "Container Bridge", "runtime": "Docker bridge", "segment": "laa", "rtt_ms": 0.29, "open_ports": [5432, 9090] },
-      { "ip": "198.51.100.24", "hostname": "vm-runner.example", "mac": "02:42:00:00:02:24", "vendor": "Virtual MAC (Docker / VM)", "runtime": "KVM virtio", "segment": "laa", "rtt_ms": 0.51, "open_ports": [22, 8080] }
+      { "ip": "198.51.100.24", "hostname": "vm-runner.example", "mac": "02:42:00:00:02:24", "vendor": "Container / VM MAC", "runtime": "KVM virtio", "segment": "laa", "rtt_ms": 0.51, "open_ports": [22, 8080] }
     ],
     "snapshot_diff": {
       "baseline_id": "snap-20261126-1800",
@@ -263,21 +266,22 @@
       { "label": "2026-11-26", "status": "WARN", "detail": "44/48 OK · relay-backup jitter spike", "avgMs": 28.4 }
     ],
     "watchlist": [
-      { "key": "gw-core", "node": "192.0.2.1", "target": "192.0.2.1 (gw-core.example)", "check": "ping", "health": "OK", "hysteresis": "Healthy", "avg_ms": 0.42, "max_ms": 0.91, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
-      { "key": "nas-01", "node": "192.0.2.10", "target": "192.0.2.10 (nas-01.example)", "check": "recipe_host_card", "health": "OK", "hysteresis": "Healthy", "avg_ms": 0.68, "max_ms": 1.32, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
-      { "key": "public-dns", "node": "1.1.1.1", "target": "1.1.1.1", "check": "recipe_diff_ping", "health": "OK", "hysteresis": "Healthy", "avg_ms": 14.2, "max_ms": 19.8, "uptime_pct": 99.6, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
+      { "key": "gw-core", "node": "192.0.2.1", "target": "192.0.2.1 (gw-core.example)", "check": "ping", "schedule": "*/5 * * * *", "health": "OK", "hysteresis": "Healthy", "avg_ms": 0.42, "max_ms": 0.91, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK", "OK", "OK"] },
+      { "key": "nas-01", "node": "192.0.2.10", "target": "192.0.2.10 (nas-01.example)", "check": "recipe_host_card", "schedule": "*/15 * * * *", "health": "OK", "hysteresis": "Healthy", "avg_ms": 0.68, "max_ms": 1.32, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK", "OK", "OK"] },
+      { "key": "public-dns", "node": "1.1.1.1", "target": "1.1.1.1", "check": "recipe_diff_ping", "schedule": "*/5 * * * *", "health": "OK", "hysteresis": "Healthy", "avg_ms": 14.2, "max_ms": 19.8, "uptime_pct": 99.6, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK", "OK", "OK"] },
       {
         "key": "api-http",
         "node": "api.example.com",
         "target": "https://api.example.com/health",
         "check": "recipe_diff_http",
+        "schedule": "*/5 * * * *",
         "health": "OK",
         "hysteresis": "Healthy",
         "avg_ms": 38.6,
         "max_ms": 51.4,
         "uptime_pct": 100.0,
         "last_tick": "2026-11-26T22:58:00Z",
-        "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"],
+        "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK", "OK", "OK"],
         "assertions": {
           "node": "api.example.com",
           "http_method": "GET",
@@ -287,8 +291,8 @@
           "state": "pass"
         }
       },
-      { "key": "split-dns", "node": "api.example.com", "target": "api.example.com", "check": "recipe_diff_dns", "health": "OK", "hysteresis": "Healthy", "avg_ms": 11.4, "max_ms": 16.9, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK"] },
-      { "key": "relay-bk", "node": "198.51.100.44", "target": "198.51.100.44 (relay-backup.example.net)", "check": "mtr_path_quality", "health": "WARN", "hysteresis": "Alerting", "avg_ms": 28.4, "max_ms": 64.2, "uptime_pct": 88.2, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "WARN", "FAIL", "OK", "WARN"] }
+      { "key": "split-dns", "node": "api.example.com", "target": "api.example.com", "check": "recipe_diff_dns", "schedule": "0 */6 * * *", "health": "OK", "hysteresis": "Healthy", "avg_ms": 11.4, "max_ms": 16.9, "uptime_pct": 100.0, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "OK", "OK", "OK", "OK", "OK", "OK"] },
+      { "key": "relay-bk", "node": "198.51.100.44", "target": "198.51.100.44 (relay-backup.example.net)", "check": "mtr_path_quality", "schedule": "*/5 * * * *", "health": "WARN", "hysteresis": "Alerting", "avg_ms": 28.4, "max_ms": 64.2, "uptime_pct": 88.2, "last_tick": "2026-11-26T22:58:00Z", "recent_statuses": ["OK", "OK", "WARN", "FAIL", "OK", "WARN", "WARN", "WARN"] }
     ],
     "incident_log": [
       {
@@ -379,9 +383,9 @@
             { "ip": "192.0.2.14", "hostname": "switch-core.example", "mac": "00:00:5E:00:53:14", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.54, "open_ports": [22, 161, 443], "liveness_via": "ARP + SNMP" },
             { "ip": "192.0.2.21", "hostname": "edge-ap.example", "mac": "00:00:5E:00:53:21", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 1.15, "open_ports": [22, 443], "liveness_via": "ARP" },
             { "ip": "192.0.2.42", "hostname": "workstation-02.example", "mac": "00:00:5E:00:53:42", "vendor": "IANA Documentation OUI", "segment": "uaa", "rtt_ms": 0.89, "open_ports": [22], "liveness_via": "ARP" },
-            { "ip": "198.51.100.11", "hostname": "proxy-edge.container.example", "mac": "02:42:00:00:02:11", "vendor": "Virtual MAC (Docker / VM)", "segment": "laa", "rtt_ms": 0.24, "open_ports": [80, 443, 8443] },
-            { "ip": "198.51.100.12", "hostname": "metrics-db.container.example", "mac": "02:42:00:00:02:12", "vendor": "Virtual MAC (Docker / VM)", "segment": "laa", "rtt_ms": 0.29, "open_ports": [5432, 9090] },
-            { "ip": "198.51.100.24", "hostname": "vm-runner.example", "mac": "02:42:00:00:02:24", "vendor": "Virtual MAC (Docker / VM)", "segment": "laa", "rtt_ms": 0.51, "open_ports": [22, 8080] }
+            { "ip": "198.51.100.11", "hostname": "proxy-edge.container.example", "mac": "02:42:00:00:02:11", "vendor": "Container / VM MAC", "segment": "laa", "rtt_ms": 0.24, "open_ports": [80, 443, 8443] },
+            { "ip": "198.51.100.12", "hostname": "metrics-db.container.example", "mac": "02:42:00:00:02:12", "vendor": "Container / VM MAC", "segment": "laa", "rtt_ms": 0.29, "open_ports": [5432, 9090] },
+            { "ip": "198.51.100.24", "hostname": "vm-runner.example", "mac": "02:42:00:00:02:24", "vendor": "Container / VM MAC", "segment": "laa", "rtt_ms": 0.51, "open_ports": [22, 8080] }
           ]
         },
         "whiskers": [
@@ -501,12 +505,12 @@
             "silent_transit_hops": 3,
             "dest_loss_pct": 5,
             "hops": [
-              { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "loss_pct": 0, "best_ms": 0.31, "avg_ms": 0.45, "worst_ms": 0.82, "stdev_ms": 0.14 },
-              { "hop": 2, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
-              { "hop": 3, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
-              { "hop": 4, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
-              { "hop": 5, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "loss_pct": 0, "best_ms": 6.8, "avg_ms": 8.1, "worst_ms": 11.4, "stdev_ms": 1.2 },
-              { "hop": 6, "ip": "198.51.100.44", "hostname": "app.edge.example", "loss_pct": 5, "best_ms": 18.2, "avg_ms": 28.4, "worst_ms": 64.2, "stdev_ms": 11.8 }
+              { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "sent": 20, "loss_pct": 0, "best_ms": 0.31, "avg_ms": 0.45, "worst_ms": 0.82, "stdev_ms": 0.14 },
+              { "hop": 2, "ip": "*", "hostname": "", "sent": 20, "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
+              { "hop": 3, "ip": "*", "hostname": "", "sent": 20, "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
+              { "hop": 4, "ip": "*", "hostname": "", "sent": 20, "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
+              { "hop": 5, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "sent": 20, "loss_pct": 0, "best_ms": 6.8, "avg_ms": 8.1, "worst_ms": 11.4, "stdev_ms": 1.2 },
+              { "hop": 6, "ip": "198.51.100.44", "hostname": "app.edge.example", "sent": 20, "loss_pct": 5, "best_ms": 18.2, "avg_ms": 28.4, "worst_ms": 64.2, "stdev_ms": 11.8 }
             ]
           }
         },
@@ -875,13 +879,13 @@
         { "label": "Confirm Online", "startMs": 4192, "durationMs": 8 },
         { "label": "Total", "startMs": 0, "durationMs": 4200, "isTotal": true }
       ],
-      "data": { "mac": "00:00:5E:00:53:42", "broadcast_ip": "192.0.2.255", "verified": true }
+      "data": { "mac": "00:00:5E:00:53:42", "broadcast_ip": "192.0.2.255", "port": 9, "packet_sent": true, "verified": true }
     },
     "wol_wake": {
       "status": "OK",
       "duration_ms": 12,
       "summary": "Wake packet sent to 00:00:5E:00:53:42 via 192.0.2.255:9.",
-      "data": { "mac": "00:00:5E:00:53:42", "broadcast_ip": "192.0.2.255", "port": 9 }
+      "data": { "mac": "00:00:5E:00:53:42", "broadcast_ip": "192.0.2.255", "port": 9, "packet_sent": true }
     },
     "ping": {
       "status": "OK",
@@ -945,11 +949,11 @@
         "silent_transit_hops": 2,
         "dest_loss_pct": 0,
         "hops": [
-          { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "loss_pct": 0, "best_ms": 0.35, "avg_ms": 0.54, "worst_ms": 0.91, "stdev_ms": 0.12 },
-          { "hop": 2, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
-          { "hop": 3, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
-          { "hop": 4, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "loss_pct": 0, "best_ms": 7.2, "avg_ms": 8.9, "worst_ms": 12.6, "stdev_ms": 1.3 },
-          { "hop": 5, "ip": "203.0.113.8", "hostname": "edge.example", "loss_pct": 0, "best_ms": 11.9, "avg_ms": 13.8, "worst_ms": 18.7, "stdev_ms": 1.9 }
+          { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "sent": 15, "loss_pct": 0, "best_ms": 0.35, "avg_ms": 0.54, "worst_ms": 0.91, "stdev_ms": 0.12 },
+          { "hop": 2, "ip": "*", "hostname": "", "sent": 15, "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
+          { "hop": 3, "ip": "*", "hostname": "", "sent": 15, "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
+          { "hop": 4, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "sent": 15, "loss_pct": 0, "best_ms": 7.2, "avg_ms": 8.9, "worst_ms": 12.6, "stdev_ms": 1.3 },
+          { "hop": 5, "ip": "203.0.113.8", "hostname": "edge.example", "sent": 15, "loss_pct": 0, "best_ms": 11.9, "avg_ms": 13.8, "worst_ms": 18.7, "stdev_ms": 1.9 }
         ]
       },
       "whiskers": [
@@ -979,12 +983,12 @@
           "silent_transit_hops": 3,
           "dest_loss_pct": 5,
           "hops": [
-            { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "loss_pct": 0, "best_ms": 0.31, "avg_ms": 0.45, "worst_ms": 0.82, "stdev_ms": 0.14 },
-            { "hop": 2, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
-            { "hop": 3, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
-            { "hop": 4, "ip": "*", "hostname": "", "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
-            { "hop": 5, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "loss_pct": 0, "best_ms": 6.8, "avg_ms": 8.1, "worst_ms": 11.4, "stdev_ms": 1.2 },
-            { "hop": 6, "ip": "198.51.100.44", "hostname": "app.edge.example", "loss_pct": 5, "best_ms": 18.2, "avg_ms": 28.4, "worst_ms": 64.2, "stdev_ms": 11.8 }
+            { "hop": 1, "ip": "192.0.2.1", "hostname": "gw-core.example", "sent": 20, "loss_pct": 0, "best_ms": 0.31, "avg_ms": 0.45, "worst_ms": 0.82, "stdev_ms": 0.14 },
+            { "hop": 2, "ip": "*", "hostname": "", "sent": 20, "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
+            { "hop": 3, "ip": "*", "hostname": "", "sent": 20, "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
+            { "hop": 4, "ip": "*", "hostname": "", "sent": 20, "loss_pct": 100, "silent": true, "best_ms": 0, "avg_ms": 0, "worst_ms": 0, "stdev_ms": 0 },
+            { "hop": 5, "ip": "198.51.100.1", "hostname": "edge-01.transit.example.net", "sent": 20, "loss_pct": 0, "best_ms": 6.8, "avg_ms": 8.1, "worst_ms": 11.4, "stdev_ms": 1.2 },
+            { "hop": 6, "ip": "198.51.100.44", "hostname": "app.edge.example", "sent": 20, "loss_pct": 5, "best_ms": 18.2, "avg_ms": 28.4, "worst_ms": 64.2, "stdev_ms": 11.8 }
           ]
         }
       },
@@ -1102,7 +1106,7 @@
       "status": "OK",
       "duration_ms": 2,
       "summary": "00:00:5E:00:53:10 belongs to IANA RFC 7042 Documentation OUI (Physical Hardware).",
-      "data": { "mac": "00:00:5E:00:53:10", "assignment": "Physical Hardware (UAA)", "vendor": "IANA RFC 7042 Documentation" }
+      "data": { "mac": "00:00:5E:00:53:10", "assignment": "Physical Hardware", "vendor": "IANA RFC 7042 Documentation" }
     },
     "geo_ping": {
       "status": "OK",
@@ -1282,7 +1286,7 @@
         "virtual": [
           { "ip": "198.51.100.11", "hostname": "proxy-edge.container.example", "mac": "02:42:00:00:02:11", "vendor": "Container Bridge", "runtime": "Docker bridge", "segment": "laa", "rtt_ms": 0.24, "open_ports": [80, 443, 8443] },
           { "ip": "198.51.100.12", "hostname": "metrics-db.container.example", "mac": "02:42:00:00:02:12", "vendor": "Container Bridge", "runtime": "Docker bridge", "segment": "laa", "rtt_ms": 0.29, "open_ports": [5432, 9090] },
-          { "ip": "198.51.100.24", "hostname": "vm-runner.example", "mac": "02:42:00:00:02:24", "vendor": "Virtual MAC (Docker / VM)", "runtime": "KVM virtio", "segment": "laa", "rtt_ms": 0.51, "open_ports": [22, 8080] }
+          { "ip": "198.51.100.24", "hostname": "vm-runner.example", "mac": "02:42:00:00:02:24", "vendor": "Container / VM MAC", "runtime": "KVM virtio", "segment": "laa", "rtt_ms": 0.51, "open_ports": [22, 8080] }
         ],
         "snapshot_diff": {
           "baseline_id": "snap-20261126-1800",
@@ -1612,7 +1616,7 @@
         { "label": "Confirm Online", "startMs": 4192, "durationMs": 8 },
         { "label": "Total", "startMs": 0, "durationMs": 4200, "isTotal": true }
       ],
-      "data": { "mac": "00:00:5E:00:53:42", "broadcast_ip": "192.0.2.255", "verified": true }
+      "data": { "mac": "00:00:5E:00:53:42", "broadcast_ip": "192.0.2.255", "port": 9, "packet_sent": true, "verified": true }
     },
     "ip-calc": {
       "job_id": "job-demo-ipcalc-16",

@@ -216,15 +216,34 @@ func buildTLSExec(res *tls.CheckResult, durMS int64) *toolExec {
 }
 
 func buildMACLookupExec(res *mac_lookup.MACLookupResult, durMS int64) *toolExec {
-	badge := "[PHYSICAL - UAA]"
+	badge := "[PHYSICAL]"
 	if res.IsLocallyAdministered {
-		badge = "[DOCKER/VM - LAA]"
+		badge = "[CONTAINER/VM]"
 	}
 	return makeExecCard(&cardSpec{
 		tool: "mac_vendor_lookup", title: "MAC VENDOR LOOKUP", subtitle: badge, target: res.NormalizedMAC, status: statusOK, durMS: durMS,
 		summary: formatMACLookupSummary(res), raw: res,
-		metrics: []ascii.MetricKV{{Label: "MAC", Value: res.NormalizedMAC}, {Label: "OUI", Value: res.OUI}, {Label: "Type", Value: res.AddressType}, {Label: "Vendor", Value: res.Vendor}},
+		metrics: []ascii.MetricKV{{Label: "MAC", Value: res.NormalizedMAC}, {Label: "OUI", Value: res.OUI}, {Label: "Type", Value: formatMACAddressTypeLabel(res.AddressType, res.IsLocallyAdministered)}, {Label: "Vendor", Value: res.Vendor}},
 	})
+}
+
+func formatMACAddressTypeLabel(addressType string, isLAA bool) string {
+	switch addressType {
+	case "unicast_uaa":
+		return "Physical Hardware"
+	case "locally_administered_laa":
+		return "Container / VM"
+	case "multicast":
+		return "Multicast"
+	default:
+		if strings.TrimSpace(addressType) != "" {
+			return addressType
+		}
+		if isLAA {
+			return "Container / VM"
+		}
+		return "Physical Hardware"
+	}
 }
 
 func buildPortScanExec(res *port_scan.PortScanResponse, durMS int64) *toolExec {
@@ -471,6 +490,9 @@ func (r *argReader) setErr(err error) {
 }
 
 func applyTLSMinDays(exec *toolExec, res *tls.CheckResult, minDays int) *toolExec {
+	if exec != nil && minDays > 0 && exec.TLSHealth != nil {
+		exec.TLSHealth.MinTLSDays = minDays
+	}
 	if exec == nil || res == nil || minDays <= 0 || len(res.PeerCertificates) == 0 || res.PeerCertificates[0].ExpiresInDays >= minDays {
 		return exec
 	}

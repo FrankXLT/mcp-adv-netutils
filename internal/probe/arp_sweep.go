@@ -59,8 +59,8 @@ type rawARPEntry struct {
 }
 
 const (
-	arpGroupPhysicalUAA = "PHYSICAL - UAA"
-	arpGroupVirtualLAA  = "DOCKER/VM - LAA"
+	arpGroupPhysicalUAA = "PHYSICAL"
+	arpGroupVirtualLAA  = "CONTAINER/VM"
 
 	minARPSweepPrefix = 22
 	defaultARPTimeout = 2000 * time.Millisecond

@@ -51,23 +51,23 @@ func TestPlainSentenceSummaries(t *testing.T) {
 		Target: "1.1.1.1", ProbeMode: "tcp_443", ReachedDestination: true, SilentTransitHops: 3,
 		Hops: []traceroute.HopResult{{Hop: 1, IP: "*", Silent: true}, {Hop: 2, IP: "1.1.1.1", AvgRTTMs: 9.2}},
 	})
-	assert.Equal(t, "Reached 1.1.1.1 in 2 hops via tcp_443 (9.2 ms final hop); 3 silent transit routers flowing (CoPP)", trCoPP)
+	assert.Equal(t, "Reached 1.1.1.1 in 2 hops via tcp_443 (9.2 ms final hop); 3 silent transit routers flowing (ICMP rate-limited)", trCoPP)
 
 	mtrCoPP := formatMTRSummary(&probe.MTRResult{
 		Target: "1.1.1.1", ProbeMode: "tcp_443", Reached: true, SilentTransitHops: 2, DestLossPct: 0,
 		Hops: []probe.MTRHop{{Hop: 1, IP: "*", Silent: true}, {Hop: 2, IP: "1.1.1.1", LossPct: 0}},
 	}, false)
-	assert.Equal(t, "Reached 1.1.1.1 in 2 hops via tcp_443 (0% dest loss); 2 silent transit routers flowing (CoPP)", mtrCoPP)
+	assert.Equal(t, "Reached 1.1.1.1 in 2 hops via tcp_443 (0% dest loss); 2 silent transit routers flowing (ICMP rate-limited)", mtrCoPP)
 
 	paCoPP := formatPathAutopsySummary(&recipes.PathAutopsyData{
 		Target: "one.one.one.one", ResolvedIP: "1.1.1.1", ProbeMode: "tcp_443", Reached: true, SilentTransitHops: 4, DestLossPct: 0,
 	})
-	assert.Equal(t, "Reached one.one.one.one (1.1.1.1) via tcp_443 (0% dest loss); 4 silent transit routers flowing (CoPP)", paCoPP)
+	assert.Equal(t, "Reached one.one.one.one (1.1.1.1) via tcp_443 (0% dest loss); 4 silent transit routers flowing (ICMP rate-limited)", paCoPP)
 
 	paLoss := formatPathAutopsySummary(&recipes.PathAutopsyData{
 		Target: "10.0.0.99", ResolvedIP: "10.0.0.99", ProbeMode: "icmp", Reached: true, DestLossPct: 25, LossHops: []int{3}, Blackhole: true,
 	})
-	assert.Equal(t, "Reached 10.0.0.99 (10.0.0.99) via icmp (25% dest loss); loss on hop [3]; PMTUD blackhole detected", paLoss)
+	assert.Equal(t, "Reached 10.0.0.99 (10.0.0.99) via icmp (25% dest loss); loss on hop [3]; MTU blackhole (fragmentation blocked)", paLoss)
 
 	digestSum := formatRenderDigestSummary(&recipes.DigestData{
 		TotalJobs: 5, OKCount: 15, WarnCount: 3, FailCount: 2, IncidentCount: 2, Window: "24h",

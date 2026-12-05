@@ -130,7 +130,7 @@ func buildRecipeExec(_ string, res *recipes.RecipeResult, target string, durMS i
 	case recipes.DiffHTTPData:
 		if ep := selectPrimaryDiffHTTPEndpoint(v.Endpoints); ep != nil {
 			exec.Waterfall = buildHTTPWaterfall(ep.DNSMs, ep.TCPMs, ep.TLSMs, ep.TTFBMs, ep.TotalMs)
-			exec.TLSHealth = extractDiffHTTPTLSHealth(v.Endpoints)
+			exec.TLSHealth = extractDiffHTTPTLSHealth(v.Endpoints, v.MinTLSDays)
 		}
 	case recipes.DiffSnapshotData:
 		exec.SnapshotDiff = extractSnapshotDiff(&v, now)
@@ -209,7 +209,7 @@ func selectPrimaryDiffHTTPEndpoint(endpoints []recipes.DiffHTTPEndpoint) *recipe
 	return &endpoints[0]
 }
 
-func extractDiffHTTPTLSHealth(endpoints []recipes.DiffHTTPEndpoint) *TLSHealthView {
+func extractDiffHTTPTLSHealth(endpoints []recipes.DiffHTTPEndpoint, minTLSDays int) *TLSHealthView {
 	for i := range endpoints {
 		ep := &endpoints[i]
 		if ep.ChainValid == nil && ep.ExpiresDays == nil {
@@ -228,6 +228,7 @@ func extractDiffHTTPTLSHealth(endpoints []recipes.DiffHTTPEndpoint) *TLSHealthVi
 			Protocol:      ep.TLSVersion,
 			Cipher:        ep.CipherSuite,
 			DaysRemaining: days,
+			MinTLSDays:    minTLSDays,
 			NotAfter:      ep.NotAfter,
 			HostnameMatch: valid,
 		}

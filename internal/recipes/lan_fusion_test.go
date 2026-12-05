@@ -157,8 +157,8 @@ func TestExecuteLANRadarMetricsAndWarnings(t *testing.T) {
 	for _, m := range res.Card.Metrics {
 		metricLabels[m.Label] = m.Value
 	}
-	assert.Contains(t, metricLabels, "Physical UAA")
-	assert.Contains(t, metricLabels, "Docker/VM LAA")
+	assert.Contains(t, metricLabels, "Physical")
+	assert.Contains(t, metricLabels, "Container/VM")
 	assert.Contains(t, metricLabels, "Routed")
 	assert.Contains(t, metricLabels, "Devices")
 	assert.Contains(t, metricLabels, "Services")

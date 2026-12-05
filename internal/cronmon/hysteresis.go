@@ -142,10 +142,10 @@ func (s *Scheduler) BuildCronStatusCard(ctx context.Context, period string) (*st
 	card := &ascii.ReportCard{
 		Title: "CRON WATCHLIST", Subtitle: summary.Period, ToolName: "get_cron_status",
 		Status: overall, DurationMS: time.Since(start).Milliseconds(),
-		Summary: fmt.Sprintf("%d checks tracked (%s): %d active alert(s), %d pending (1/2), %d ticks.",
+		Summary: fmt.Sprintf("%d checks tracked (%s): %d alert(s), %d 1/2 failed, %d ticks.",
 			len(summary.States), summary.Period, activeAlerts, pendingWarn, totalTicks),
 		HealthStates: healthStates, SparkValues: sparkValues, SuppressVisuals: !hasHealth && len(sparkValues) == 0,
-		Metrics: metrics, Headers: []string{"KEY", "TOOL", "TARGET", "HYST", "DETAIL"},
+		Metrics: metrics, Headers: []string{"KEY", "TOOL", "TARGET", "STATE", "DETAIL"},
 		Rows: ascii.SortRowsBySeverity(rows), Notes: notes,
 	}
 	return summary, card, nil
@@ -480,13 +480,13 @@ func buildCronRowsAndCounts(states []store.CronStateRecord) ([]ascii.TableRow, i
 	activeAlerts, pendingWarn := 0, 0
 	for i := range states {
 		st := &states[i]
-		rowStatus, hystBadge := "OK", "0/2 clear"
+		rowStatus, hystBadge := "OK", "Healthy"
 		switch {
 		case st.ActiveAlert:
-			rowStatus, hystBadge = "FAIL", strconv.Itoa(st.ConsecutiveNonOK)+"/2 alert"
+			rowStatus, hystBadge = "FAIL", "Alerting"
 			activeAlerts++
 		case st.ConsecutiveNonOK > 0:
-			rowStatus, hystBadge = "WARN", strconv.Itoa(st.ConsecutiveNonOK)+"/2 warn"
+			rowStatus, hystBadge = "WARN", strconv.Itoa(st.ConsecutiveNonOK)+"/2 failed"
 			pendingWarn++
 		}
 		detail := strings.TrimSpace(st.LastSummary)

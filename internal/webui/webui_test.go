@@ -601,11 +601,12 @@ func TestCronJobsFiltersAndWatchlistEndpoints(t *testing.T) {
 	require.Equal(t, http.StatusOK, cronResp.Code, "body=%s", cronResp.Body.String())
 	var cronBody struct {
 		Summary struct {
-			TotalTargets   int     `json:"total_targets"`
-			HealthyTargets int     `json:"healthy_targets"`
-			ActiveAlerts   int     `json:"active_alerts"`
-			RetainedJobs   int64   `json:"retained_jobs"`
-			CronHealthPct  float64 `json:"cron_health_pct"`
+			TotalTargets   int      `json:"total_targets"`
+			HealthyTargets int      `json:"healthy_targets"`
+			ActiveAlerts   int      `json:"active_alerts"`
+			RetainedJobs   int64    `json:"retained_jobs"`
+			RetentionDays  int      `json:"retention_days"`
+			CronHealthPct  *float64 `json:"cron_health_pct"`
 		} `json:"summary"`
 		Warmup    bool             `json:"warmup"`
 		Strip     []map[string]any `json:"strip"`
@@ -623,6 +624,8 @@ func TestCronJobsFiltersAndWatchlistEndpoints(t *testing.T) {
 	assert.Equal(t, 1, cronBody.Summary.HealthyTargets)
 	assert.Equal(t, 1, cronBody.Summary.ActiveAlerts)
 	assert.Equal(t, int64(2), cronBody.Summary.RetainedJobs)
+	assert.Equal(t, 30, cronBody.Summary.RetentionDays)
+	require.NotNil(t, cronBody.Summary.CronHealthPct)
 	assert.True(t, cronBody.Warmup)
 	assert.NotEmpty(t, cronBody.Strip)
 	assert.Len(t, cronBody.Jobs, 2)
@@ -640,9 +643,9 @@ func TestCronJobsFiltersAndWatchlistEndpoints(t *testing.T) {
 	}
 	assert.Equal(t, "Healthy", hystByKey["gw-ping"])
 	assert.Equal(t, "Alerting", hystByKey["edge-http"])
-	assert.Equal(t, "1 failed check", hystByKey["dns-warn"])
-	assert.NotContains(t, recentByKey["gw-ping"], "FAIL")
-	assert.Equal(t, []string{"OK"}, recentByKey["gw-ping"])
+	assert.Equal(t, "1/2 failed", hystByKey["dns-warn"])
+	assert.Nil(t, recentByKey["gw-ping"])
+	assert.Equal(t, []string{"FAIL"}, recentByKey["edge-http"])
 
 	incJobs := doReq(t, deps.handler, http.MethodGet, "/api/jobs?incidents=1&tool=http_ping", "")
 	require.Equal(t, http.StatusOK, incJobs.Code)

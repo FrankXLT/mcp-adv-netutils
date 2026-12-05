@@ -19,6 +19,7 @@ type DiffPingParams struct {
 	Target        string `json:"target"`
 	Gateway       string `json:"gateway,omitempty"`
 	WireGuardPeer string `json:"wireguard_peer,omitempty"`
+	ReferenceHost string `json:"reference_host,omitempty"`
 	Canary        string `json:"canary,omitempty"`
 	Count         int    `json:"count,omitempty"`
 }
@@ -55,7 +56,7 @@ type DiffPingData struct {
 type pingHopSpec struct{ role, stage, address string }
 
 const (
-	defaultCanaryIP    = "1.1.1.1"
+	defaultWANRefIP    = "1.1.1.1"
 	defaultDiffPingCnt = 3
 )
 
@@ -75,7 +76,7 @@ func ExecuteDiffPing(ctx context.Context, deps Dependencies, params DiffPingPara
 	if cnt <= 0 {
 		cnt = defaultDiffPingCnt
 	}
-	specs := buildDiffPingSpecs(gw, params.WireGuardPeer, firstNonEmpty(params.Canary, defaultCanaryIP), cleanTarget)
+	specs := buildDiffPingSpecs(gw, params.WireGuardPeer, firstNonEmpty(params.ReferenceHost, params.Canary, defaultWANRefIP), cleanTarget)
 	hops := make([]DiffPingHop, len(specs))
 	var tcpChecks []DiffPingTCPCheck
 	var arpRes *probe.ARPSweepResult

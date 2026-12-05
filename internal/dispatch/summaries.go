@@ -206,7 +206,7 @@ func formatSilentTransitClause(silent int, reached bool) string {
 		return ""
 	}
 	if reached {
-		return fmt.Sprintf("; %d silent transit %s flowing (CoPP)", silent, pluralWord(silent, "router", "routers"))
+		return fmt.Sprintf("; %d silent transit %s flowing (ICMP rate-limited)", silent, pluralWord(silent, "router", "routers"))
 	}
 	return fmt.Sprintf("; %d silent transit %s before tail", silent, pluralWord(silent, "hop", "hops"))
 }
@@ -268,7 +268,7 @@ func formatSNMPSummary(res *probe.SNMPResult) string {
 
 func formatPathAutopsySummary(data *recipes.PathAutopsyData) string {
 	if data == nil {
-		return "Path autopsy returned no diagnostic data"
+		return "Path quality & MTU check returned no diagnostic data"
 	}
 	state := map[bool]string{false: "Unreachable", true: "Reached"}[data.Reached]
 	msg := fmt.Sprintf("%s %s (%s) via %s (%.0f%% dest loss)%s",
@@ -278,7 +278,7 @@ func formatPathAutopsySummary(data *recipes.PathAutopsyData) string {
 		msg += fmt.Sprintf("; loss on %s %v", pluralWord(len(data.LossHops), "hop", "hops"), data.LossHops)
 	}
 	if data.Blackhole {
-		msg += "; PMTUD blackhole detected"
+		msg += "; MTU blackhole (fragmentation blocked)"
 	}
 	return msg
 }

@@ -463,9 +463,9 @@ func TestAnalyzePathAutopsyCoPPAndLossGrading(t *testing.T) {
 			assert.Equal(t, StatusOK, rows[i].Status)
 			assert.Equal(t, "*", rows[i].Cells[3])
 			assert.Equal(t, "*", rows[i].Cells[4])
-			assert.Equal(t, "silent (CoPP)", rows[i].Cells[5])
+			assert.Equal(t, "silent (ICMP rate-limited)", rows[i].Cells[5])
 		}
-		assert.Contains(t, strings.Join(notes, "\n"), "4 silent transit router(s) dropped ICMP TTL replies under CoPP while traffic reached the destination.")
+		assert.Contains(t, strings.Join(notes, "\n"), "4 silent transit router(s) did not send ICMP TTL replies (ICMP rate-limited) while traffic reached the destination.")
 	})
 
 	t.Run("destination loss 25 percent warns and 50+ fails", func(t *testing.T) {
@@ -551,7 +551,7 @@ func TestAnalyzePathAutopsyCoPPAndLossGrading(t *testing.T) {
 		assert.Equal(t, 2, data.SilentTransitHops)
 		assert.Empty(t, data.LossHops)
 		require.Len(t, rows, 3)
-		assert.Equal(t, "silent (CoPP)", rows[0].Cells[5])
+		assert.Equal(t, "silent (ICMP rate-limited)", rows[0].Cells[5])
 	})
 
 	t.Run("traceroute fallback reflects partial destination loss on row and LossHops", func(t *testing.T) {

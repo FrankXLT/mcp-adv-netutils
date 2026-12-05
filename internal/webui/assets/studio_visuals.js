@@ -343,7 +343,7 @@
       const bn = (bnPool.length ? bnPool : stages.filter((s) => !s.silent)).sort((a, b) => b.avg - a.avg)[0];
       const tgtName = (run.target || d.target || "—") + (d.resolved_ip && d.resolved_ip !== (run.target || d.target) ? " (" + d.resolved_ip + ")" : "");
       const tgtAvgTxt = tgtStage ? (tgtStage.loss >= 100 && !(tgtStage.avg > 0) ? "Unreachable (100% loss)" : fmtMs(tgtStage.avg)) : fmtMs(run.duration_ms);
-      const wanTxt = wanRef ? ((wanRef.host || "1.1.1.1") + " · " + (wanRef.loss >= 100 && !(wanRef.avg > 0) ? "Unreachable" : fmtMs(wanRef.avg))) : null;
+      const wanTxt = wanRef ? ((wanRef.host || "WAN Reference") + " · " + (wanRef.loss >= 100 && !(wanRef.avg > 0) ? "Unreachable" : fmtMs(wanRef.avg))) : null;
       return {
         overview: kvClean([["Target", tgtName], ["Status", run.status || "OK"], ["Path Stages", String(stages.length)],
           ["Target Avg", tgtAvgTxt], wanTxt ? ["WAN Reference", wanTxt] : null,
@@ -391,8 +391,7 @@
         ["Authenticated", d.authenticated ? "Yes (Token)" : "Anonymous"],
         ["Duration", fmtMs(d.duration_ms || run.duration_ms)],
         Array.isArray(d.notes) && d.notes.length ? ["Notes", d.notes.join("; ")] : null
-      ]),
-      narrative: "Globalping " + meas + " to " + tgt + " (" + region + "): " + reach + (total > 0 ? " of " + total : "") + " probe(s) reachable" + (avg > 0 ? ", avg " + fmtMs(avg) : "") + "."
+      ])
     };
   }
 
@@ -410,8 +409,7 @@
         ["Resolved IP", d.resolved_ip || "—"], ["Sent / Received", fmtMbps(d.sent_mbps) + " / " + fmtMbps(d.received_mbps)],
         d.server_version ? ["Server Version", d.server_version] : null,
         ["Intervals", String(Array.isArray(d.intervals) ? d.intervals.length : 0)], ["Duration", fmtMs(d.duration_ms || run.duration_ms)]
-      ]),
-      narrative: "iPerf3 " + proto + " " + dir + " test against " + tgt + " sustained " + fmtMbps(rate) + "."
+      ])
     };
   }
 
@@ -430,8 +428,7 @@
         ["Download Bloat", d.download_bloat_ms != null ? "+" + fmtMs(d.download_bloat_ms) : "—"],
         ["Upload Bloat", d.upload_bloat_ms != null ? "+" + fmtMs(d.upload_bloat_ms) : "—"],
         ["Samples", String(Array.isArray(d.samples) ? d.samples.length : 0)], ["Duration", fmtMs(d.duration_ms || run.duration_ms)]
-      ]),
-      narrative: "WAN sweep measured " + fmtMbps(d.download_mbps) + " down / " + fmtMbps(d.upload_mbps) + " up with Bufferbloat Grade " + grade + "."
+      ])
     };
   }
 
@@ -456,7 +453,7 @@
     geo_ping: overviewGeoPing, iperf3_probe: overviewIPerf3, wan_speed_test: overviewWanSpeed
   };
   const TOOL_TITLES = {
-    traceroute: "Traceroute Path", mtr_path_quality: "Path Autopsy", recipe_path_autopsy: "Path Autopsy",
+    traceroute: "Traceroute Path", mtr_path_quality: "Path Quality & MTU", recipe_path_autopsy: "Path Quality & MTU",
     local_dns_query: "DNS Lookup", remote_dns_query: "Remote DNS Lookup", recipe_diff_dns: "Split DNS Check", split_dns_audit: "Split DNS Audit",
     tcp_port_scan: "Port Scanner", subnet_scan: "Subnet Scanner", arp_neighbor_sweep: "ARP Sweep", recipe_lan_radar: "LAN Discovery",
     mdns_ssdp_discover: "Service Discovery", http_ping: "Website & TLS", recipe_diff_http: "Website & TLS",
@@ -469,8 +466,7 @@
     const title = TOOL_TITLES[r.tool] || String(r.tool || "check").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     const built = (BUILDERS[r.tool] || overviewFallback)(r, d);
     const subParts = [r.target || d.target, r.status || "OK", fmtMs(r.duration_ms)].filter((x) => x && x !== "—");
-    const narrative = String(r.summary || built.narrative || "").replace(/^\[[A-Z]+\]\s*/i, "").trim();
-    return { isOverview: true, title, subtitle: subParts.join(" · "), narrative, overview: built.overview, details: built.details, raw: r.data !== undefined ? r.data : r };
+    return { isOverview: true, title, subtitle: subParts.join(" · "), overview: built.overview, details: built.details, raw: r.data !== undefined ? r.data : r };
   }
 
   globalScope.NetUtilsVisuals = {

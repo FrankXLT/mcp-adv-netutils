@@ -6,8 +6,8 @@
   const THEMES = { white: { scheme: "light", bg: "#FFFFFF", label: "Pure White" }, paper: { scheme: "light", bg: "#F6F4EF", label: "Warm Paper" }, "dark-paper": { scheme: "dark", bg: "#141312", label: "Dark Paper" }, dark: { scheme: "dark", bg: "#090D16", label: "Dark" } };
   const QUICKSTARTS = {
     stdio: { cmd: "docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio", caption: "Runs all 38 network check, utility, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required." },
-    http: { cmd: "./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data", caption: "Starts Network Studio (/web), Saved Destinations, 30-day history, 5-minute monitoring, and remote/LAN MCP doorways." },
-    compose: { cmd: "docker compose up -d", caption: "Launches the single compact container with persistent /data history, 5-minute monitoring, and Network Studio (/web)." },
+    http: { cmd: "./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data", caption: "Starts Network Studio (/web), Saved Destinations, 30-day history, scheduled monitoring, and remote/LAN MCP doorways." },
+    compose: { cmd: "docker compose up -d", caption: "Launches the single compact container with persistent /data history, scheduled monitoring, and Network Studio (/web)." },
   };
   const MCP_TOOL_CATALOG_META = { total: 38, featuredTool: "manage_saved_destinations", featuredDetail: "list | save | delete | run with TargetGuard validation and automatic dest_<id> cron watchlist synchronization" };
   const SVG_NS = "http://www.w3.org/2000/svg", copyTimers = new WeakMap();

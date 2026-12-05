@@ -84,7 +84,18 @@
     const sel = $("infoSubnetSelect"), grid = $("infoSubnetGrid"), s24 = d.subnet_24 || {}, cidrs = [];
     if (s24.cidr) cidrs.push(s24.cidr);
     toArr(d.interfaces).forEach((ifc) => toArr(ifc.cidrs).concat(ifc.primary_cidr ? [ifc.primary_cidr] : []).forEach((c) => { const n = cidrToSlash24(c); if (n && !cidrs.includes(n)) cidrs.push(n); }));
-    if (sel) { const sf = document.createDocumentFragment(); (cidrs.length ? cidrs : ["192.0.2.0/24"]).forEach((c) => { const o = document.createElement("option"); o.value = c; o.textContent = c; sf.appendChild(o); }); sel.replaceChildren(sf); if (s24.cidr) sel.value = s24.cidr; }
+    if (sel) {
+      const sf = document.createDocumentFragment();
+      if (cidrs.length) {
+        cidrs.forEach((c) => { const o = document.createElement("option"); o.value = c; o.textContent = c; sf.appendChild(o); });
+        sel.disabled = false;
+      } else {
+        const o = document.createElement("option"); o.value = ""; o.textContent = "No /24 detected"; sf.appendChild(o);
+        sel.disabled = true;
+      }
+      sel.replaceChildren(sf);
+      if (s24.cidr) sel.value = s24.cidr;
+    }
     if (!grid) return;
     bindSubnetGridNav(grid);
     grid.replaceChildren(buildSubnetDotsFrag(s24, (dot, role, oct) => { if (opts && typeof opts.onSelectDot === "function") opts.onSelectDot(dot, s24); inspectSpec(dotInspectSpec(dot, role, oct, s24.cidr, false), opts); }));
@@ -237,7 +248,7 @@
       kind: "lan-device", fullHeight: true, title: h.friendly_name || h.hostname || h.netbios_name || h.ip, subtitle: [h.ip, h.mac, h.vendor].filter(Boolean).join(" · "),
       tabs: [
         { id: "general", label: "General", rows: [["IP Address", h.ip], ["Hostname", h.hostname || "—"], ["NetBIOS Name", h.netbios_name || "—"], ["Workgroup", h.workgroup || "—"], ["Friendly Name", h.friendly_name || "—"], ["Manufacturer", h.manufacturer || h.vendor || "—"], ["Model Name", h.model_name || "—"], ["First Seen", insp ? insp.formatUnixTS(h.first_seen) : "—"], ["Last Seen", insp ? insp.formatUnixTS(h.last_seen) : "—"]] },
-        { id: "network", label: "Networking", rows: [["MAC Address", h.mac || "—"], ["Vendor", h.vendor || "—"], ["Segment", seg === "laa" ? "Virtual MAC (Docker / VM)" : seg === "routed" ? "Cross-VLAN / Routed" : "Physical Hardware"], ["Interface", h.interface || "—"], ["RTT", fmtMs(h.rtt_ms)], ["Liveness Via", h.liveness_via || "—"], ["Open Ports", openP.join(", ") || "None"], ["Refused Ports", refP.join(", ") || "None"]] },
+        { id: "network", label: "Networking", rows: [["MAC Address", h.mac || "—"], ["Vendor", h.vendor || "—"], ["Segment", seg === "laa" ? "Container / VM MAC" : seg === "routed" ? "Cross-VLAN / Routed" : "Physical Hardware"], ["Interface", h.interface || "—"], ["RTT", fmtMs(h.rtt_ms)], ["Liveness Via", h.liveness_via || "—"], ["Open Ports", openP.join(", ") || "None"], ["Refused Ports", refP.join(", ") || "None"]] },
         { id: "services", label: "Services", rows: h.presentation_url ? [["Presentation URL", h.presentation_url]] : [], services: svcs }
       ],
       rawData: h, pivotTarget: h.ip, pivotMAC: seg === "uaa" && h.mac ? h.mac : "", defaultName: h.friendly_name || h.hostname || h.ip
@@ -264,7 +275,7 @@
         const seg = hostSegment(h), svcs = toArr(h.services), openP = toArr(h.open_ports), refP = toArr(h.refused_ports), rtt = numPos(h.rtt_ms);
         const nameCell = el("div", "dest-name-cell"), dName = h.hostname || h.friendly_name || h.netbios_name || "—", dSub = h.netbios_name && h.hostname && h.netbios_name !== h.hostname ? "NetBIOS: " + h.netbios_name : (h.model_name || "");
         nameCell.appendChild(makeEllipsisSpan("", dName, [dName, dSub].filter(Boolean).join(" · "))); if (dSub) nameCell.appendChild(makeEllipsisSpan("dest-sub", dSub, dSub));
-        const macCell = el("div", "dest-name-cell"), vendorTxt = h.vendor || (seg === "laa" ? "Virtual MAC (Docker / VM)" : "—");
+        const macCell = el("div", "dest-name-cell"), vendorTxt = h.vendor || (seg === "laa" ? "Container / VM MAC" : "—");
         macCell.append(makeEllipsisSpan("tabular-nums", h.mac || "—", h.mac || ""), makeEllipsisSpan("dest-sub", vendorTxt, vendorTxt));
         const svcCnt = h.service_count || svcs.length, portParts = [];
         if (openP.length) portParts.push(openP.slice(0, 3).join(", ") + (openP.length > 3 ? " …" : "")); else if (refP.length) portParts.push(refP.length + " RST");
@@ -297,7 +308,7 @@
     const grid = el("div", "subnet-grid"), gridS24 = Object.assign({}, sameNet ? infoS24 : {}, { cidr, active_hosts: activeHosts });
     grid.setAttribute("role", "grid"); grid.setAttribute("aria-label", "Discovered subnet occupancy grid"); bindSubnetGridNav(grid);
     grid.appendChild(buildSubnetDotsFrag(gridS24, (dot, role, oct) => { const lh = hostByOctet.get(oct) || dot; inspectSpec(lh.mac || lh.open_ports ? lanInspectSpec(lh, opts, insp) : dotInspectSpec(lh, role, oct, cidr, true), opts); }));
-    const kids = [el("h3", "chart-title", "Subnet Occupancy Grid (" + cidr + ")"), makeMetaStrip([["Hosts", String(hosts.length)], ["Physical", String(counts.uaa)], ["Routed", String(counts.routed)], ["Virtual", String(counts.laa)]]), grid];
+    const kids = [el("h3", "chart-title", "Subnet Occupancy Grid (" + cidr + ")"), makeMetaStrip([["Hosts", String(hosts.length)], ["Physical", String(counts.uaa)], ["Routed", String(counts.routed)], ["Containers / VMs", String(counts.laa)]]), grid];
     if (offSubnetRouted.length) {
       const rWrap = el("div", "tls-health-strip"); rWrap.appendChild(el("strong", "", "Cross-VLAN Routed (" + offSubnetRouted.length + "): "));
       offSubnetRouted.forEach((rh) => {
@@ -419,7 +430,8 @@
       const scaleMax = maxScale(list.map((c) => Math.max(0, Number(c.expires_in_days ?? c.days_remaining ?? 90))));
       mountLedgerTable(ledgerHost, "TLS Certificate Chain", ["Role", "Subject", "Issuer", "Status", "Days", "Validity"], [4, 5], list, opts, (c, idx) => {
         const days = Number(c.expires_in_days ?? c.days_remaining ?? 0), expired = Boolean(c.is_expired || days < 0), untrusted = (idx === 0 && d.chain_valid === false) || c.valid === false;
-        const tone = expired || untrusted ? "fault" : days <= 14 ? "warn" : "ok", stTxt = expired ? "Expired" : untrusted ? "Attention" : days <= 14 ? "Expiring Soon" : "Valid";
+        const minDays = Number(c.min_tls_days ?? (outcome.tls_health && outcome.tls_health.min_tls_days) ?? 0), warnDays = days <= 14 || (idx === 0 && minDays > 0 && days < minDays);
+        const tone = expired || untrusted ? "fault" : warnDays ? "warn" : "ok", stTxt = expired ? "Expired" : untrusted ? "Attention" : warnDays ? "Expiring Soon" : "Valid";
         const role = certs.length ? (idx === 0 ? "Leaf" : "Chain") : (c.protocol || "TLS"), subj = c.subject || outcome.target || "—", barDays = Math.max(0, days);
         return { inspect: { kind: "tls-cert", title: subj, subtitle: c.issuer || "TLS Certificate", overviewRows: [["Role", role], ["Subject", subj], ["Issuer", c.issuer || "—"], ["Status", stTxt], ["Days Left", String(days)], ["Expires", c.not_after || "—"]], rawData: c, pivotTarget: outcome.target }, cells: [["Role", role], ["Subject", makeEllipsisSpan("", subj, subj)], ["Issuer", makeEllipsisSpan("", c.issuer || "—", c.issuer || "")], ["Status", makeQuietStatus(stTxt, tone)], ["Days", String(days) + " d", "num-cell tabular-nums"]], timing: { min: 0, avg: barDays, max: barDays, scaleMax, showText: false, tone: tone === "ok" ? "" : tone, colLabel: "Validity" } };
       });

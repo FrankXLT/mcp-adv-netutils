@@ -429,7 +429,7 @@ func TestSyntheticExtractorsBuildersAndArgReader(t *testing.T) {
 	assert.Equal(t, []string{"10.0.0.5"}, hc.DNSComparisons[0].Answers)
 	lr := buildRecipeExec("recipe_lan_radar", &recipes.RecipeResult{Data: recipes.LANRadarData{PhysicalUAA: []probe.ARPNeighbor{{IP: "192.168.1.2", MAC: "9C:8E:CD:0A:91:0C"}}, VirtualLAA: []probe.ARPNeighbor{{IP: "172.17.0.2", MAC: "02:42:ac:11:00:02", IsLAA: true}}}}, "lan", 5, now)
 	assert.Equal(t, []int{1, 1}, []int{len(lr.LANInventory.Physical), len(lr.LANInventory.Virtual)})
-	assert.Equal(t, "Virtual MAC (Docker / VM)", lr.LANInventory.Virtual[0].Runtime)
+	assert.Equal(t, "Container / VM MAC", lr.LANInventory.Virtual[0].Runtime)
 	for _, tc := range []struct{ in, want string }{{"CN=R11,O=Let's Encrypt,C=US", "Let's Encrypt (R11)"}, {`O=Example\, Inc.,CN=Root CA`, "Example, Inc. (Root CA)"}, {"O=Google Trust Services,C=US", "Google Trust Services"}, {"CN=GlobalSign Root CA,C=BE", "GlobalSign Root CA"}, {"O=ACME Corp,CN=acme corp", "ACME Corp"}, {" C=US ", "C=US"}, {"   ", ""}} {
 		assert.Equal(t, tc.want, formatCertIssuer(tc.in))
 	}
@@ -702,7 +702,7 @@ func TestTLSHealthViewIsExpiredPropagation(t *testing.T) {
 		ExpiresDays: &zeroDays,
 		IsExpired:   true,
 		NotAfter:    now.Add(-2 * time.Hour).Format(time.RFC3339),
-	}})
+	}}, 0)
 	require.NotNil(t, diffExpiredSubDay)
 	assert.True(t, diffExpiredSubDay.IsExpired)
 	assert.Equal(t, 0, diffExpiredSubDay.DaysRemaining)
@@ -711,7 +711,7 @@ func TestTLSHealthViewIsExpiredPropagation(t *testing.T) {
 		URL:         "https://negdays.example.com",
 		ChainValid:  &validFalse,
 		ExpiresDays: &negDays,
-	}})
+	}}, 0)
 	require.NotNil(t, diffExpiredNegDays)
 	assert.True(t, diffExpiredNegDays.IsExpired)
 	assert.Equal(t, -1, diffExpiredNegDays.DaysRemaining)
@@ -720,10 +720,11 @@ func TestTLSHealthViewIsExpiredPropagation(t *testing.T) {
 		URL:         "https://ok.example.com",
 		ChainValid:  &validTrue,
 		ExpiresDays: &posDays,
-	}})
+	}}, 21)
 	require.NotNil(t, diffValid)
 	assert.False(t, diffValid.IsExpired)
 	assert.True(t, diffValid.Valid)
+	assert.Equal(t, 21, diffValid.MinTLSDays)
 }
 
 func TestBuildLockedCronSummaryExecEmptyHealthStrip(t *testing.T) {

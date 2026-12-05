@@ -322,7 +322,6 @@
   .verdict-proto, .verdict-count, .verdict-duration { font-family: var(--font-mono); font-size: var(--ts-xs); color: var(--text-muted); white-space: nowrap; }
   .verdict-proto { padding: 1px 5px; border-radius: var(--radius-xs); background: var(--bg-elevated); border: 1px solid var(--border-hairline); color: var(--text-secondary); }
   .result-summary-line { margin: 0; font-size: var(--ts-sm); font-weight: 500; color: var(--text-primary); line-height: 1.35; }
-  .inspector-narrative { margin: 0; font-size: var(--ts-xs); line-height: 1.45; color: var(--text-primary); padding-block-end: 0.4rem; border-block-end: 1px solid var(--border-hairline); }
 
   .va-workbench-panes.workspace-split-body {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; background: transparent; border: 0; border-radius: 0; overflow: visible; min-inline-size: 0; max-inline-size: 100%;

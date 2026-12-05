@@ -4,11 +4,12 @@
   const OAW_THEME_KEYS = ["oaw_theme_v99", "quiet-ui-site-theme", THEME_KEY], THEMES = { white: 1, paper: 1, dark: 1, "dark-paper": 1 };
   const activeMcpTool = (id, optMode) => { const m = optMode !== undefined ? optMode : ($("cmdModeSelect") ? $("cmdModeSelect").value : ""); return (id === "wol" && m === "wol_only") ? "wol_wake" : id === "ping" ? (m === "tcp" ? "tcp_port_scan" : m === "http" ? "http_ping" : "ping") : (getToolMeta(id).mcpTool || id); };
   const TOOL_EXTRA = { "local-network": { lan: 1, optional: 1 }, "subnet-scan": { lan: 1 }, traceroute: { trace: 1 }, "path-autopsy": { trace: 1 }, "geo-ping": { geo: 1 }, iperf3: { iperf: 1 }, "wan-speed": { wan: 1, optional: 1 }, "port-scan": { ports: 1 }, upnp: { optional: 1 }, bonjour: { optional: 1 }, "http-tls": { httpCompare: 1 }, wol: { mac: 1, optional: 1 }, "ip-calc": { ipCalc: 1, optional: 1 } };
-  const BACKEND_LABELS = { network_info: "Network Info", ip_subnet_calc: "IP Calculator", recipe_diff_ping: "Multi-Point Ping", ping: "Ping", recipe_path_autopsy: "Path Autopsy", mtr_path_quality: "MTR Path Quality", traceroute: "Traceroute", mtu_path_probe: "Path MTU Probe", geo_ping: "Geo-Ping", iperf3_probe: "iPerf3 Probe", wan_speed_test: "WAN Speed", recipe_diff_http: "Website & TLS", http_ping: "HTTP Timing", tls_certificate_check: "TLS Certificate", recipe_diff_dns: "Split DNS", split_dns_audit: "Split DNS Audit", resolve_hostname: "System DNS", local_dns_query: "DNS Lookup", remote_dns_query: "DoH Lookup", dns_reverse_batch: "Reverse PTR", whois_query: "Whois", tcp_port_scan: "Port Scanner", recipe_host_card: "Host Card", snmp_switch_port: "Switch Port", mac_vendor_lookup: "MAC Vendor", recipe_wake_verify: "Wake & Verify", wol_wake: "Wake on LAN", recipe_lan_radar: "Local Network", recipe_diff_snapshot: "Baseline Diff", arp_neighbor_sweep: "ARP Sweep", mdns_ssdp_discover: "Service Discovery", render_run_digest: "Run Digest" };
+  const BACKEND_LABELS = { network_info: "Network Info", ip_subnet_calc: "IP Calculator", recipe_diff_ping: "Multi-Point Ping", ping: "Ping", recipe_path_autopsy: "Path Quality & MTU", mtr_path_quality: "MTR Path Quality", traceroute: "Traceroute", mtu_path_probe: "Path MTU Probe", geo_ping: "Geo-Ping", iperf3_probe: "iPerf3 Probe", wan_speed_test: "WAN Speed", recipe_diff_http: "Website & TLS", http_ping: "HTTP Timing", tls_certificate_check: "TLS Certificate", recipe_diff_dns: "Split DNS", split_dns_audit: "Split DNS Audit", resolve_hostname: "System DNS", local_dns_query: "DNS Lookup", remote_dns_query: "DoH Lookup", dns_reverse_batch: "Reverse PTR", whois_query: "Whois", tcp_port_scan: "Port Scanner", recipe_host_card: "Host Card", snmp_switch_port: "Switch Port", mac_vendor_lookup: "MAC Vendor", recipe_wake_verify: "Wake & Verify", wol_wake: "Wake on LAN", recipe_lan_radar: "Local Network", recipe_diff_snapshot: "Baseline Diff", arp_neighbor_sweep: "ARP Sweep", mdns_ssdp_discover: "Service Discovery", render_run_digest: "Run Digest" };
   const clampInt = (v, min, max, fb) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fb; };
+  const SUBNET_PREFILL_TOOLS = new Set(["local-network", "subnet-scan", "ip-calc"]);
   const state = {
     mode: "locked", deadboltEnabled: true, activeTool: "info", viewMode: "split", desktopViewMode: "split", narrowViewMode: "list", userViewMode: false,
-    lanSegment: "all", historyRange: "30d", userSelectedRange: false, demoSnapshot: null, demoJobsById: {}, lastRun: null, infoPayload: null,
+    lanSegment: "all", historyRange: "30d", userSelectedRange: false, demoSnapshot: null, demoJobsById: {}, lastRun: null, infoPayload: null, infoProbeInFlight: false,
     destinationsLoaded: false, liveJobSeq: 0, wsReqSeq: 0, lanData: { physical: [], virtual: [] }, snapshotDiff: null, savedBaseline: null, lastSummary: null,
     autoFilledTarget: "", runningRuns: new Map(), toolOutcomes: new Map()
   };
@@ -22,13 +23,13 @@
   const isDiscoverTool = (id) => id === "upnp" || id === "bonjour";
   const normalizeTarget = (raw) => (destsApi() && destsApi().normalizeTargetInput ? destsApi().normalizeTargetInput(raw) : String(raw || "").trim());
   const normalizeCompare = (raw) => (destsApi() && destsApi().normalizeCompareTargets ? destsApi().normalizeCompareTargets(raw) : String(raw || "").split(/[,\s]+/).map((s) => s.trim()).filter(Boolean));
-  const getToolMeta = (id) => Object.assign({ id, label: BACKEND_LABELS[id] || id || "Check", placeholder: "1.1.1.1", modes: [], hasCommandBar: id !== "info" && id !== "watcher" }, TOOL_EXTRA[id] || {}, (railApi() && railApi().getToolMeta ? railApi().getToolMeta(id) : null) || {});
+  const getToolMeta = (id) => Object.assign({ id, label: BACKEND_LABELS[id] || id || "Check", placeholder: "Hostname or IP", modes: [], hasCommandBar: id !== "info" && id !== "watcher" }, TOOL_EXTRA[id] || {}, (railApi() && railApi().getToolMeta ? railApi().getToolMeta(id) : null) || {});
   const getCheckLabel = (id) => BACKEND_LABELS[id] || getToolMeta(id).label || id || "Check";
   const announce = (msg) => { const l = $("a11yAnnouncer"); if (l && msg) { l.textContent = ""; globalScope.setTimeout(() => { l.textContent = String(msg); }, 20); } };
   function getStore() { try { return globalScope.localStorage; } catch (_) { return null; } }
   function storeVal(k, v) { try { const s = getStore(); if (!s) return ""; if (v === undefined) return s.getItem(k) || ""; if (v) s.setItem(k, v); else s.removeItem(k); } catch (_) {} return ""; }
-  const CALM_STATUS = { OK: "Healthy", HEALTHY: "Healthy", FAIL: "Failed", FAILED: "Failed", ERROR: "Error", WARN: "Warning", WARNING: "Warning", RUNNING: "Running", CANCELLED: "Cancelled", IDLE: "Ready" };
-  const badgeVariant = (raw) => { const s = String(raw || "").trim().replace(/^\[|\]$/g, ""); return /^(OK|UP|HEALTHY|PASS|MATCH|UNLOCKED|OPEN)$/i.test(s) ? "nominal" : /^(WARN|WARNING|DEGRADED|RUNNING|DEMO)$/i.test(s) ? "warn" : /^(FAIL|FAILED|ERROR|DOWN|ALERT|LOCKED|MISMATCH)$/i.test(s) ? "fault" : /^(CANCELLED)$/i.test(s) ? "muted" : "nominal"; };
+  const CALM_STATUS = { OK: "Healthy", HEALTHY: "Healthy", FAIL: "Failed", FAILED: "Failed", ERROR: "Error", WARN: "Warning", WARNING: "Warning", RUNNING: "Running", CANCELLED: "Cancelled", PENDING: "Pending", UNPOLLED: "Pending", IDLE: "Ready" };
+  const badgeVariant = (raw) => { const s = String(raw || "").trim().replace(/^\[|\]$/g, ""); return /^(OK|UP|HEALTHY|PASS|MATCH|UNLOCKED|OPEN)$/i.test(s) ? "nominal" : /^(WARN|WARNING|DEGRADED|RUNNING|DEMO)$/i.test(s) ? "warn" : /^(FAIL|FAILED|ERROR|DOWN|ALERT|LOCKED|MISMATCH)$/i.test(s) ? "fault" : /^(CANCELLED|PENDING|UNPOLLED)$/i.test(s) ? "muted" : "nominal"; };
   const setStatusPill = (p, txt, st) => { if (!p) return; const raw = String(txt || "Ready").trim().replace(/^\[|\]$/g, ""); p.textContent = p.id === "deadboltPill" ? raw.toUpperCase() : (CALM_STATUS[raw.toUpperCase()] || raw); p.setAttribute("data-variant", "status"); p.setAttribute("data-state", st || badgeVariant(raw)); };
   const fmtTime = (iso) => { const ms = iso ? Date.parse(iso) : NaN; return Number.isFinite(ms) ? new Date(ms).toISOString().replace("T", " ").slice(0, 16) + "Z" : (iso || "—"); };
   const fmtMsText = (ms) => { const n = Number(ms); return !Number.isFinite(n) ? "—" : n >= 1000 ? (n / 1000).toFixed(2) + " s" : (n >= 10 ? n.toFixed(1) : n.toFixed(2)) + " ms"; };
@@ -36,11 +37,7 @@
   const wireRequired = (inp, msg) => { if (!inp) return; inp.addEventListener("input", () => { if (!inp.required || inp.value.trim()) syncValidity(inp, ""); }); inp.addEventListener("blur", (ev) => { if (ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest("#targetSuggestPopover")) return; if (inp.required && !inp.value.trim()) syncValidity(inp, msg); }); };
   const wireSegmented = (id, attr, fn) => { const g = $(id); if (g) g.addEventListener("click", (ev) => { const b = ev.target.closest("[" + attr + "]"); if (!b) return; g.querySelectorAll("[" + attr + "]").forEach((x) => { const act = x === b; x.setAttribute("aria-pressed", act ? "true" : "false"); x.classList.toggle("is-active", act); }); fn(b.getAttribute(attr)); }); };
   function readSyncedTheme() { for (let i = 0; i < OAW_THEME_KEYS.length; i += 1) { const v = storeVal(OAW_THEME_KEYS[i]); if (THEMES[v] === 1) return v; } return ""; }
-  function syncThemeDom(theme) {
-    const next = THEMES[theme] === 1 ? theme : "white"; document.documentElement.dataset.theme = next;
-    const meta = document.querySelector('meta[name="color-scheme"]'); if (meta) meta.setAttribute("content", next === "dark" || next === "dark-paper" ? "dark" : "light");
-    document.querySelectorAll("[data-theme-opt]").forEach((b) => { const act = b.getAttribute("data-theme-opt") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); }); return next;
-  }
+  function syncThemeDom(theme) { const next = THEMES[theme] === 1 ? theme : "white"; document.documentElement.dataset.theme = next; const meta = document.querySelector('meta[name="color-scheme"]'); if (meta) meta.setAttribute("content", next === "dark" || next === "dark-paper" ? "dark" : "light"); document.querySelectorAll("[data-theme-opt]").forEach((b) => { const act = b.getAttribute("data-theme-opt") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); }); return next; }
   function applyTheme(theme) { const next = syncThemeDom(theme); OAW_THEME_KEYS.forEach((k) => storeVal(k, next)); if (typeof globalScope.CustomEvent === "function") ["netutils-theme-changed", "oaw:theme-change"].forEach((ev) => globalScope.dispatchEvent(new globalScope.CustomEvent(ev, { detail: { theme: next } }))); }
   function applyDensity(density) { const next = density === "d3" ? "d3" : "d2"; document.documentElement.dataset.density = next; document.querySelectorAll("#densityToggle [data-density]").forEach((b) => { const act = b.getAttribute("data-density") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); }); storeVal(DENSITY_KEY, next); }
   const isNativePopover = () => typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover");
@@ -48,8 +45,7 @@
   function clampPopover(btn, pop, alignEnd) {
     if (!pop || !btn) return; clearPopoverPos(pop);
     const rect = pop.getBoundingClientRect(), trig = btn.getBoundingClientRect(), pad = 8, vw = globalScope.innerWidth || 1024, vh = globalScope.innerHeight || 768;
-    const anchored = typeof globalScope.CSS !== "undefined" && typeof globalScope.CSS.supports === "function" && globalScope.CSS.supports("position-area", "block-end");
-    if (anchored && rect.right <= vw - pad && rect.left >= pad && rect.bottom <= vh - pad && rect.top >= pad) return;
+    if (typeof globalScope.CSS !== "undefined" && typeof globalScope.CSS.supports === "function" && globalScope.CSS.supports("position-area", "block-end") && rect.right <= vw - pad && rect.left >= pad && rect.bottom <= vh - pad && rect.top >= pad) return;
     const rawTop = trig.bottom + 6 + rect.height <= vh - pad ? trig.bottom + 6 : Math.max(pad, trig.top - rect.height - 6), rawLeft = alignEnd ? trig.right - rect.width : trig.left;
     pop.style.setProperty("position-anchor", "none"); Object.assign(pop.style, { position: "fixed", margin: "0", inset: "auto", top: Math.round(Math.min(Math.max(pad, rawTop), Math.max(pad, vh - rect.height - pad))) + "px", left: Math.round(Math.min(Math.max(pad, rawLeft), Math.max(pad, vw - rect.width - pad))) + "px" });
   }
@@ -57,12 +53,10 @@
   const closeAllPopovers = () => { closePopover("appearanceBtn", "appearancePopover"); closePopover("demoBadgeBtn", "demoModePopover"); };
   async function apiFetch(url, opts) {
     const cfg = opts || {}, headers = { Accept: "application/json" }, req = { method: cfg.method || "GET", headers, credentials: "same-origin" };
-    if (cfg.signal) req.signal = cfg.signal;
-    if (cfg.bodyObj !== undefined) { headers["Content-Type"] = "application/json"; req.body = JSON.stringify(cfg.bodyObj); }
+    if (cfg.signal) req.signal = cfg.signal; if (cfg.bodyObj !== undefined) { headers["Content-Type"] = "application/json"; req.body = JSON.stringify(cfg.bodyObj); }
     const res = await globalScope.fetch(url, req), raw = await res.text(); let data = {};
     if (raw) { try { data = JSON.parse(raw); } catch (_) { data = { raw }; } }
-    if ((res.status === 401 || res.status === 403) && !cfg.skipAuthRedirect && state.mode === "live") enterLockedMode("Session expired. Re-enter operator passphrase.");
-    return { res, data };
+    if ((res.status === 401 || res.status === 403) && !cfg.skipAuthRedirect && state.mode === "live") enterLockedMode("Session expired. Re-enter operator passphrase."); return { res, data };
   }
   function abortAllRunning() { state.runningRuns.forEach((e) => { try { e.controller.abort(); } catch (_) {} if (e.timerId) globalScope.clearInterval(e.timerId); }); state.runningRuns.clear(); if (railApi()) railApi().setRunningTools(new Set()); }
   function purgeLockedDOM() {
@@ -75,7 +69,7 @@
   function setStudioModeUI(mode, deadboltEnabled) {
     state.mode = mode; state.deadboltEnabled = Boolean(deadboltEnabled);
     if (mode === "locked") {
-      Object.assign(state, { destinationsLoaded: false, lastRun: null, infoPayload: null, lanData: { physical: [], virtual: [] }, snapshotDiff: null, savedBaseline: null, lastSummary: null });
+      Object.assign(state, { destinationsLoaded: false, lastRun: null, infoPayload: null, infoProbeInFlight: false, lanData: { physical: [], virtual: [] }, snapshotDiff: null, savedBaseline: null, lastSummary: null });
       state.liveJobSeq += 1; state.wsReqSeq += 1; state.toolOutcomes.clear(); abortAllRunning(); closeAllPopovers();
       if (progressApi()) { progressApi().cancelSurface("main", true); progressApi().cancelSurface("drawer", true); }
       purgeLockedDOM();
@@ -101,9 +95,9 @@
     $("kpiProblemsVal").textContent = String(alerts); $("kpiProblemsMeta").textContent = alerts > 0 ? "Targets needing attention" : "All targets healthy";
     $("kpiDestinationsVal").textContent = String(state.destinationsLoaded ? dests.length : Number(s.saved_destinations ?? 0));
     $("kpiDestinationsMeta").textContent = state.destinationsLoaded ? (dests.filter((d) => d.pinned).length + " pinned · " + dests.filter((d) => d.monitor_enabled).length + " monitored") : "Saved check targets";
-    const usedMb = Number(s.archive_mb), maxMb = Number(s.archive_max_mb || 256), jobCount = Number(s.retained_jobs ?? 0);
-    $("kpiHistorySizeVal").textContent = Number.isFinite(usedMb) ? usedMb.toFixed(1) + " MB of " + Math.round(maxMb) + " MB" : "—";
-    $("kpiHistorySizeMeta").textContent = jobCount + (jobCount === 1 ? " saved run (30d limit)" : " saved runs (30d limit)");
+    const usedMb = Number(s.archive_mb), maxMb = Number(s.archive_max_mb), jobCount = Number(s.retained_jobs ?? 0), retDays = Number(s.retention_days);
+    $("kpiHistorySizeVal").textContent = Number.isFinite(usedMb) ? (maxMb > 0 ? usedMb.toFixed(1) + " MB of " + Math.round(maxMb) + " MB" : usedMb.toFixed(1) + " MB") : "—";
+    $("kpiHistorySizeMeta").textContent = jobCount + (jobCount === 1 ? " saved run" : " saved runs") + (Number.isFinite(retDays) && retDays > 0 ? " (" + Math.round(retDays) + "d limit)" : "");
   }
   const renderTableRows = (tbodyEl, items, rowSpec) => resultsApi().renderTableRows(tbodyEl, items, rowSpec);
   const bindDialogDismiss = (dlg) => resultsApi().bindDialogDismiss(dlg);
@@ -124,12 +118,12 @@
     });
   }
   const syncHistoryRangeUI = (range) => document.querySelectorAll("#historyRangeGroup [data-range]").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-range") === range ? "true" : "false"));
-  const plainHysteresis = (raw) => { const s = String(raw || "").trim(), l = s.toLowerCase(); return !s || /^0\/2\b/.test(l) ? "Healthy" : /^1\/2\b/.test(l) ? "1 failed check" : (/^2\/2\b/.test(l) || l === "alert active") ? "Alerting" : s; };
+  const plainHysteresis = (raw) => { const s = String(raw || "").trim(), l = s.toLowerCase(); return !s || /^0\/2\b/.test(l) ? "Healthy" : /^1\/2\b/.test(l) ? "1/2 failed" : (/^2\/2\b/.test(l) || l === "alert active") ? "Alerting" : s; };
   function renderHistory(cronData, jobsOverride) {
     const cron = cronData || {}, jobs = Array.isArray(jobsOverride) ? jobsOverride : (Array.isArray(cron.jobs) ? cron.jobs : []), ts = Array.isArray(cron.timeseries) ? cron.timeseries : [], wl = Array.isArray(cron.watchlist) ? cron.watchlist : [];
     const sampleCount = Number(cron.summary && cron.summary.sample_count ? cron.summary.sample_count : (ts.reduce((a, b) => a + Number(b.total_count || 0), 0) || jobs.length));
     $("historyWarmupBanner").hidden = !(Boolean(cron.warmup) || sampleCount < 10);
-    $("historyWarmupText").textContent = sampleCount + (sampleCount === 1 ? " check run" : " check runs") + (wl.length === 0 ? " saved — enable 5-minute monitoring on any destination for continuous uptime tracking." : " saved — multi-day uptime trends build as daily history is recorded.");
+    $("historyWarmupText").textContent = sampleCount + (sampleCount === 1 ? " check run" : " check runs") + (wl.length === 0 ? " saved — enable scheduled monitoring on any destination for continuous uptime tracking." : " saved — multi-day uptime trends build as daily history is recorded.");
     $("historySampleMeta").textContent = sampleCount + (sampleCount === 1 ? " check" : " checks") + " · " + state.historyRange;
     if (chartsApi() && chartsApi().renderHistoryTimeline) chartsApi().renderHistoryTimeline($("historyTimelineHost"), ts);
     const note = ($("historyTimelineHost") && $("historyTimelineHost").dataset ? $("historyTimelineHost").dataset.scaleNote || "" : "").trim();
@@ -137,7 +131,7 @@
     $("watchlistEmptyState").hidden = wl.length > 0; $("watchlistTableWrap").hidden = wl.length === 0;
     const wApi = globalScope.NetUtilsWatcher || globalScope.NetutilsWatcher;
     if (wApi && typeof wApi.renderNodeGroupedWatchlist === "function") wApi.renderNodeGroupedWatchlist($("watchlistBody"), wl, { getCheckLabel, setStatusPill, plainHysteresis, fmtTime });
-    else renderTableRows($("watchlistBody"), wl, (w) => { const pill = el("span", "va-pill", String(w.health || "OK").toUpperCase()); setStatusPill(pill, pill.textContent); return { cells: [["Destination", w.target], ["Check", getCheckLabel(w.check)], ["Status", pill], ["Uptime & Trend", plainHysteresis(w.hysteresis)], ["Avg / Peak Time", (w.avg_ms !== undefined ? Number(w.avg_ms).toFixed(1) : "—") + " / " + (w.max_ms !== undefined ? Number(w.max_ms).toFixed(1) : "—") + " ms", "tabular-nums"], ["Last Checked", fmtTime(w.last_tick), "tabular-nums"]] }; });
+    else renderTableRows($("watchlistBody"), wl, (w) => { const pill = el("span", "va-pill", String(w.health || "PENDING").toUpperCase()); setStatusPill(pill, pill.textContent); return { cells: [["Destination", w.target], ["Check", getCheckLabel(w.check)], ["Status", pill], ["Uptime & Trend", plainHysteresis(w.hysteresis)], ["Avg / Peak Time", (w.avg_ms != null ? Number(w.avg_ms).toFixed(1) : "—") + " / " + (w.max_ms != null ? Number(w.max_ms).toFixed(1) : "—") + " ms", "tabular-nums"], ["Last Checked", fmtTime(w.last_tick), "tabular-nums"]] }; });
     if (wApi && typeof wApi.renderIncidentLog === "function") wApi.renderIncidentLog(cron, { getCheckLabel, renderTableRows, openJobDrawer: (jid) => { if (resultsApi()) resultsApi().openJobDrawer(jid); }, fmtTime });
     $("jobArchiveEmpty").hidden = jobs.length > 0; $("jobArchiveTableWrap").hidden = jobs.length === 0;
     renderTableRows($("jobArchiveBody"), jobs, (job) => { const pill = el("span", "va-pill", String(job.status || "OK").toUpperCase()), jid = job.job_id || ""; setStatusPill(pill, pill.textContent); return { jobId: jid, onClick: jid ? () => { if (resultsApi()) resultsApi().openJobDrawer(jid); } : null, cells: [["Check", getCheckLabel(job.tool)], ["Destination", job.target], ["Status", pill], ["Summary", job.summary || "—"], ["Recorded", fmtTime(job.created_at), "tabular-nums"]] }; });
@@ -148,7 +142,7 @@
     if (narrow || viewMode !== "split") { if (pane && pane.dataset.overview === "1" && typeof insp.close === "function") insp.close(); return; }
     if (!(pane && !pane.hidden && pane.dataset.overview === "0") && state.lastRun && typeof insp.openOverview === "function") {
       const vis = globalScope.NetUtilsVisuals || globalScope.NetutilsVisuals, s = vis && typeof vis.buildDefaultOverviewSpec === "function" ? vis.buildDefaultOverviewSpec(state.lastRun) : null;
-      if (s) insp.openOverview({ isOverview: true, title: s.title, subtitle: s.subtitle, narrative: s.narrative || "", overviewRows: s.overview || [], detailRows: s.details || [], rawData: s.raw !== undefined ? s.raw : state.lastRun });
+      if (s) insp.openOverview({ isOverview: true, title: s.title, subtitle: s.subtitle, overviewRows: s.overview || [], detailRows: s.details || [], rawData: s.raw !== undefined ? s.raw : state.lastRun });
     }
   }
   const isStandaloneChart = (t) => { const c = chartsApi(); return Boolean(c && typeof c.isStandaloneChartTool === "function" ? c.isStandaloneChartTool(t) : (t === "ping" || t === "render_run_digest" || t === "iperf3_probe" || t === "wan_speed_test")); };
@@ -167,6 +161,16 @@
   async function loadLiveInfo(subnetCidr) {
     if (state.mode === "demo") { const s = state.demoSnapshot && state.demoSnapshot.tool_samples && state.demoSnapshot.tool_samples.info; if (s) renderInfoPanel(s); return; }
     if (state.mode === "live") { const r = await apiFetch("./api/info" + (subnetCidr ? "?subnet_cidr=" + encodeURIComponent(subnetCidr) : "")); if (r.res.ok) renderInfoPanel(r.data); }
+  }
+  const detectedSubnet24 = () => { const p = state.infoPayload, d = (p && p.data && !p.host) ? p.data : p; return (d && d.subnet_24 && d.subnet_24.cidr) || ""; };
+  async function ensureLiveSubnetPrefill() {
+    if (state.mode !== "live" || state.infoPayload || state.infoProbeInFlight) return;
+    state.infoProbeInFlight = true;
+    try { const r = await apiFetch("./api/info?include_wan=0&run_quick_probes=false"); if (r.res.ok && r.data && state.mode === "live") { if (!state.infoPayload) state.infoPayload = r.data; const cidr = detectedSubnet24(), tEl = $("targetInput"); if (cidr && SUBNET_PREFILL_TOOLS.has(state.activeTool) && tEl && document.activeElement !== tEl && (!tEl.value.trim() || tEl.value.trim() === state.autoFilledTarget)) { tEl.value = cidr; state.autoFilledTarget = cidr; syncValidity(tEl, ""); } } } catch (_) {} finally { state.infoProbeInFlight = false; }
+  }
+  function resolveToolDefaultTarget(toolId, meta) {
+    if (state.mode === "demo") { const dt = state.demoSnapshot && state.demoSnapshot.default_targets; return (dt && ((meta.mcpTool && dt[meta.mcpTool]) || dt[toolId])) || meta.defaultTarget || ""; }
+    return SUBNET_PREFILL_TOOLS.has(toolId) ? detectedSubnet24() : "";
   }
   function syncActiveRunUI() {
     const active = state.runningRuns.get(state.activeTool), btn = $("runCheckBtn"), lbl = $("runCheckLabel"), timer = $("cmdRunTimer"), card = $("runProgressCard");
@@ -187,9 +191,11 @@
     if (targetEl) {
       targetEl.hidden = isDiscover;
       if (isDiscover) { targetEl.required = false; syncValidity(targetEl, ""); } else {
-        targetEl.placeholder = meta.placeholder || "1.1.1.1";
+        targetEl.placeholder = meta.placeholder || "Hostname or IP";
         if (/^https?:\/\//i.test(targetEl.value.trim())) targetComboApi()?.decomposeTargetInput(() => { state.autoFilledTarget = ""; });
-        const cur = targetEl.value.trim(); if (!cur || cur === state.autoFilledTarget) { targetEl.value = meta.defaultTarget || ""; state.autoFilledTarget = meta.defaultTarget || ""; targetComboApi()?.resetWebOverrides?.(); }
+        const defTgt = resolveToolDefaultTarget(toolId, meta), cur = targetEl.value.trim();
+        if (!cur || cur === state.autoFilledTarget) { targetEl.value = defTgt; state.autoFilledTarget = defTgt; targetComboApi()?.resetWebOverrides?.(); }
+        if (state.mode === "live" && SUBNET_PREFILL_TOOLS.has(toolId) && !state.infoPayload) ensureLiveSubnetPrefill();
         targetEl.required = !meta.optional && !(meta.mac && $("wakeMacInput") && $("wakeMacInput").value.trim()); syncValidity(targetEl, "");
       }
     }
@@ -278,9 +284,9 @@
     return map[toolId] || { tool: toolId, target: t, args: t ? { target: t } : {} };
   }
   function buildDemoOutcome(tool, target, extra) {
-    const snap = state.demoSnapshot || {}, jobs = (snap.cron && snap.cron.jobs) || [], tgt = target || (extra && extra.mac) || (snap.default_targets && snap.default_targets[tool]) || "1.1.1.1";
+    const snap = state.demoSnapshot || {}, jobs = (snap.cron && snap.cron.jobs) || [], tgt = target || (extra && extra.mac) || (snap.default_targets && snap.default_targets[tool]) || "";
     const tpl = (tool === "recipe_diff_ping" && snap.default_run) || (snap.tool_runs && snap.tool_runs[tool]) || jobs.find((j) => j.tool === tool) || snap.default_run || {};
-    return { job_id: "job-demo-" + Date.now().toString(36), tool, target: tgt, status: tpl.status || "OK", duration_ms: tpl.duration_ms || 14, summary: tpl.summary || (getCheckLabel(tool) + " completed for " + tgt + "."), created_at: new Date().toISOString(), expires_at: tpl.expires_at || "2026-12-26T23:00:00Z", waterfall: tpl.waterfall, whiskers: tpl.whiskers, tls_health: tpl.tls_health, dns_comparisons: tpl.dns_comparisons, data: tpl.data, lan_inventory: tool === "recipe_lan_radar" ? snap.lan_inventory : null, snapshot_diff: tool === "recipe_diff_snapshot" && snap.lan_inventory ? snap.lan_inventory.snapshot_diff : null };
+    return { job_id: "job-demo-" + Date.now().toString(36), tool, target: tgt, status: tpl.status || "OK", duration_ms: tpl.duration_ms || 14, summary: tpl.summary || (getCheckLabel(tool) + (tgt ? " completed for " + tgt : "") + "."), created_at: new Date().toISOString(), expires_at: tpl.expires_at || "2026-12-26T23:00:00Z", waterfall: tpl.waterfall, whiskers: tpl.whiskers, tls_health: tpl.tls_health, dns_comparisons: tpl.dns_comparisons, data: tpl.data, lan_inventory: tool === "recipe_lan_radar" ? snap.lan_inventory : null, snapshot_diff: tool === "recipe_diff_snapshot" && snap.lan_inventory ? snap.lan_inventory.snapshot_diff : null };
   }
   const clearRunSubBadges = () => { ["runResultProto", "runResultCount"].forEach((id) => { const n = $(id); if (n) { n.textContent = ""; n.hidden = true; } }); };
   function failActiveRun(msg, seq, opts) {
@@ -354,7 +360,11 @@
     if ($("targetInput") && tgt) $("targetInput").value = tgt; executeRun(buildToolRequest(action), { toolId: action });
   }
   const unlockErrorMsg = (r) => (r && (r.res.status === 429 || r.data.locked_out)) ? "Too many failed attempts. Try again shortly." : "Invalid operator passphrase.";
-  function enterLiveWorkspace(r) { setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false); loadLiveWorkspace(); selectTool(initialToolFromHash()); }
+  function enterLiveWorkspace(r) {
+    if ($("targetInput") && $("targetInput").value.trim() === state.autoFilledTarget) $("targetInput").value = "";
+    state.autoFilledTarget = ""; setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false);
+    const startTool = initialToolFromHash(); loadLiveWorkspace(); selectTool(startTool); if (startTool !== "info") ensureLiveSubnetPrefill();
+  }
   async function handleUnlockSubmit(ev) {
     ev.preventDefault(); const passInput = $("passphraseInput"), candidate = passInput.value.trim(), btn = $("unlockSubmitBtn");
     if (!syncValidity(passInput, candidate ? "" : "Enter the operator passphrase.")) return passInput.focus();
@@ -382,7 +392,7 @@
       const failVal = (inp, msg) => { syncValidity(inp, msg); combo?.closePopover?.(); if (inp && inp !== targetEl) { const pop = $("cmdOptionsPopover"); if (pop && (!pop.matches || !pop.matches(":popover-open"))) { try { pop.showPopover?.(); } catch (_) { pop.classList.add("is-open"); } } if (!inp.getAttribute("data-error")) resultsApi()?.renderFailureOutcome?.(msg, toolId, targetEl?.value || inp.value, { validation: true }); } announce(msg); if (inp) { inp.dataset.quietFocus = "1"; inp.focus(); delete inp.dataset.quietFocus; } };
       if (targetEl && targetEl.required && !hasSupernet && !targetEl.value.trim()) return failVal(targetEl, "Enter a destination host or IP.");
       if (targetEl && targetEl.required) syncValidity(targetEl, "");
-      if (toolId === "wol" && macEl && macEl.value.trim() && !/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(macEl.value.trim())) return failVal(macEl, "Enter a valid MAC address (e.g. 00:00:5E:00:53:42).");
+      if (toolId === "wol" && macEl && macEl.value.trim() && !/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(macEl.value.trim())) return failVal(macEl, "Enter a valid MAC address (XX:XX:XX:XX:XX:XX).");
       if (macEl) syncValidity(macEl, "");
       const epRaw = (epEl && combo?.isHttpCapable?.(toolId, mode)) ? epEl.value.trim() : "";
       if ((/^:/.test(epRaw) || /^\d/.test(epRaw)) && !/^:?(?:[1-9]\d{0,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5])(?:$|[/?#])/.test(epRaw)) return failVal(epEl, "Enter a valid port (1–65535) and optional /path.");
@@ -473,25 +483,12 @@
       apiFetch, announce, getCheckLabel, renderTableRows, wireRequired, syncValidity, bindDialogDismiss, runDemoTool: buildDemoOutcome,
       getCheckCatalog: () => Object.keys(BACKEND_LABELS).map((id) => ({ id, label: BACKEND_LABELS[id], groupLabel: "Checks", allowSavedDest: id !== "render_run_digest" && id !== "iperf3_probe" && id !== "wan_speed_test" })),
       onBeforeRun: (tool, target, isAsync) => { if (state.runningRuns.size) { abortAllRunning(); syncActiveRunUI(); } const runSeq = ++state.liveJobSeq; if (resultsApi()) resultsApi().beginRunFocus(tool, target, isAsync); return runSeq; },
-      onRunCancelled: (runSeq, surface) => { if (surface !== "drawer" && (runSeq == null || runSeq === state.liveJobSeq)) state.liveJobSeq += 1; },
-      onFocusSection: (sec) => { if (resultsApi()) resultsApi().focusTargetSection(sec); }, onLiveWorkspaceRefresh: () => { if (state.mode === "live") loadLiveWorkspace(); },
-      onSelectPinned: (d) => {
-        const chk = d.default_check || "recipe_diff_ping", tid = ensureRunSurfaceVisible(chk), combo = targetComboApi(), isHttp = chk === "http_ping" || chk === "recipe_diff_http"; state.autoFilledTarget = "";
-        if ($("targetInput") && tid !== "info") { $("targetInput").value = d.target || ""; if (combo && !combo.decomposeTargetInput(() => { state.autoFilledTarget = ""; })) combo.resetWebOverrides?.(); syncSchemeAndOptions(tid, $("cmdModeSelect") ? $("cmdModeSelect").value : ""); }
-        const rawTgt = String(d.target || "").trim(), bare = normalizeTarget(($("targetInput") && tid !== "info" ? $("targetInput").value : "") || rawTgt), ep = combo ? combo.getWebEndpoint() : "";
-        const url = isHttp ? (rawTgt.includes("://") ? normalizeTarget(rawTgt) : (chk === "recipe_diff_http" ? (combo ? combo.composeWebUrl(bare, "https", ep).replace(/^https:\/\//i, "") : bare) : (combo ? combo.composeWebUrl(bare, combo.getWebScheme(), ep) : bare))) : "";
-        const extraArgs = isHttp ? Object.assign({ url }, chk === "recipe_diff_http" && !rawTgt.includes("://") ? { auto_scheme: true } : {}, d.mac ? { mac: d.mac } : {}) : (d.mac ? { mac: d.mac } : undefined);
-        executeRun({ tool: chk, target: bare, args: extraArgs }, { toolId: tid });
-      },
+      onRunCancelled: (runSeq, surface) => { if (surface !== "drawer" && (runSeq == null || runSeq === state.liveJobSeq)) state.liveJobSeq += 1; }, onFocusSection: (sec) => { if (resultsApi()) resultsApi().focusTargetSection(sec); }, onLiveWorkspaceRefresh: () => { if (state.mode === "live") loadLiveWorkspace(); },
+      onSelectPinned: (d) => { const chk = d.default_check || "recipe_diff_ping", tid = ensureRunSurfaceVisible(chk), combo = targetComboApi(), isHttp = chk === "http_ping" || chk === "recipe_diff_http"; state.autoFilledTarget = ""; if ($("targetInput") && tid !== "info") { $("targetInput").value = d.target || ""; if (combo && !combo.decomposeTargetInput(() => { state.autoFilledTarget = ""; })) combo.resetWebOverrides?.(); syncSchemeAndOptions(tid, $("cmdModeSelect") ? $("cmdModeSelect").value : ""); } const rawTgt = String(d.target || "").trim(), bare = normalizeTarget(($("targetInput") && tid !== "info" ? $("targetInput").value : "") || rawTgt), ep = combo ? combo.getWebEndpoint() : ""; const url = isHttp ? (rawTgt.includes("://") ? normalizeTarget(rawTgt) : (chk === "recipe_diff_http" ? (combo ? combo.composeWebUrl(bare, "https", ep).replace(/^https:\/\//i, "") : bare) : (combo ? combo.composeWebUrl(bare, combo.getWebScheme(), ep) : bare))) : ""; executeRun({ tool: chk, target: bare, args: isHttp ? Object.assign({ url }, chk === "recipe_diff_http" && !rawTgt.includes("://") ? { auto_scheme: true } : {}, d.mac ? { mac: d.mac } : {}) : (d.mac ? { mac: d.mac } : undefined) }, { toolId: tid }); },
       onSelectWakeMac: (d) => { if ($("wakeMacInput")) $("wakeMacInput").value = d.mac || ""; if ($("targetInput") && !$("targetInput").value.trim()) $("targetInput").value = d.target || ""; announce("Selected MAC for " + d.name + "."); },
-      onShowOutcome: (out, dest, runSeq) => { if (runSeq != null && runSeq !== state.liveJobSeq) return; if (resultsApi()) resultsApi().renderOutcome(out, true); },
-      onRunError: (msg, runSeq) => failActiveRun(msg, runSeq), onDestinationsChanged: () => { state.destinationsLoaded = true; renderSummary(state.lastSummary); }
+      onShowOutcome: (out, dest, runSeq) => { if (runSeq != null && runSeq !== state.liveJobSeq) return; if (resultsApi()) resultsApi().renderOutcome(out, true); }, onRunError: (msg, runSeq) => failActiveRun(msg, runSeq), onDestinationsChanged: () => { state.destinationsLoaded = true; renderSummary(state.lastSummary); }
     });
-    targetComboApi()?.init({
-      getToolId: () => state.activeTool, getCheckLabel, getDestinations: () => (destsApi() ? destsApi().getDestinations() : []), isAutoFilled: () => Boolean(state.autoFilledTarget && $("targetInput") && $("targetInput").value.trim() === state.autoFilledTarget),
-      onClearAutoFilled: () => { state.autoFilledTarget = ""; }, onSelect: () => { state.autoFilledTarget = ""; syncValidity($("targetInput"), ""); syncSchemeAndOptions(state.activeTool, $("cmdModeSelect") ? $("cmdModeSelect").value : ""); },
-      onDecompose: () => { state.autoFilledTarget = ""; syncValidity($("targetInput"), ""); syncSchemeAndOptions(state.activeTool, $("cmdModeSelect") ? $("cmdModeSelect").value : ""); }
-    });
+    targetComboApi()?.init({ getToolId: () => state.activeTool, getCheckLabel, getDestinations: () => (destsApi() ? destsApi().getDestinations() : []), isAutoFilled: () => Boolean(state.autoFilledTarget && $("targetInput") && $("targetInput").value.trim() === state.autoFilledTarget), onClearAutoFilled: () => { state.autoFilledTarget = ""; }, onSelect: () => { state.autoFilledTarget = ""; syncValidity($("targetInput"), ""); syncSchemeAndOptions(state.activeTool, $("cmdModeSelect") ? $("cmdModeSelect").value : ""); }, onDecompose: () => { state.autoFilledTarget = ""; syncValidity($("targetInput"), ""); syncSchemeAndOptions(state.activeTool, $("cmdModeSelect") ? $("cmdModeSelect").value : ""); } });
     bindCommandAndLanEvents(); bindGlobalEvents();
     if (urlParams.get("demo") === "1" || globalScope.NETUTILS_STATIC_DEMO === true) { const pre = globalScope.__DEMO_SNAPSHOT__ || globalScope.NETUTILS_DEMO_SNAPSHOT; if (pre) return hydrateDemoSnapshot(pre); try { let res = await globalScope.fetch("./api/demo_snapshot", { headers: { Accept: "application/json" } }); if (!res.ok) res = await globalScope.fetch("./demo_snapshots/demo_snapshot.json", { headers: { Accept: "application/json" } }); hydrateDemoSnapshot(await res.json()); } catch (_) { announce("Unable to load sample workspace data."); } return; }
     try { let r = await apiFetch("./api/status", { skipAuthRedirect: true }); if (r.res.ok && r.data.locked === true && urlPassphrase) { r = await apiFetch("./api/unlock", { method: "POST", bodyObj: { passphrase: urlPassphrase }, skipAuthRedirect: true }); if (!r.res.ok || r.data.locked === true) return enterLockedMode(unlockErrorMsg(r)); } if (!r.res.ok || r.data.locked === true) return enterLockedMode(""); enterLiveWorkspace(r); } catch (_) { enterLockedMode(""); }

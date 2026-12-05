@@ -163,31 +163,31 @@ job_id: job-20261205-140800-dp02 | expires_in: 29d
 ╚══════════════════════════════════════════════════════════════════════════╝
 ```
 
-When stage `[4]` degrades while stages `[1]`–`[3]` stay clean, escalate to `recipe_path_autopsy` (or Studio's Path Autopsy view) for per-hop traceroute, ASN ownership, and loss localization.
+When stage `[4]` degrades while stages `[1]`–`[3]` stay clean, escalate to `recipe_path_autopsy` (**Path Quality & MTU** in Network Studio) for per-hop traceroute, ASN ownership, and loss localization.
 
-![Network Studio Path Autopsy desktop view](assets/studio-traceroute-desktop.png)
+![Network Studio Path Quality and MTU desktop view](assets/studio-traceroute-desktop.png)
 
-## 4. Physical vs Container LAN Discovery
+## 4. Physical Hardware vs Containers & VMs in LAN Discovery
 
-`recipe_lan_radar` sweeps a local CIDR (`192.0.2.0/24`) and classifies discovered MAC addresses into **Physical UAA** (Universally Administered Addresses such as `00:00:5e:00:53:*`) versus **Docker/VM LAA** (Locally Administered Addresses such as `02:42:00:00:02:*`), alongside advertised mDNS services:
+`recipe_lan_radar` sweeps a local CIDR (`192.0.2.0/24`) and separates **Physical Hardware** MACs (`[PHYSICAL]`, e.g. `00:00:5e:00:53:*`) from **Containers & VMs** (`[CONTAINER/VM]`, e.g. `02:42:00:00:02:*`), alongside advertised mDNS services:
 
 ```text
-LAN RADAR — UAA Physical vs LAA Virtual                        [OK] 61ms
+LAN RADAR — Physical vs Container / VM                         [OK] 61ms
 ════════════════════════════════════════════════════════════════════════
 Tool: lan_radar | Target: 192.0.2.0/24                                  
-LAN Radar: 4 device(s) (3 physical UAA, 1 docker/VM LAA, 0 routed), 1   
+LAN Radar: 4 device(s) (3 physical, 1 container/VM, 0 routed), 1        
 service(s)                                                              
-Physical UAA: 3                      Docker/VM LAA: 1                   
+Physical: 3                          Container/VM: 1                    
 Routed: 0                            Devices: 4                         
 Services: 1                                                             
 ────────────────────────────────────────────────────────────────────────
-STAT   Group             IP         MAC               Vendor / Service  
+STAT   Group          IP         MAC               Vendor / Service     
 ────────────────────────────────────────────────────────────────────────
-[OK]   [PHYSICAL - UAA]  192.0.2.1  00:00:5e:00:53:01 gw-core.example   
-[OK]   [PHYSICAL - UAA]  192.0.2.10 00:00:5e:00:53:10 nas-01.example    
-[OK]   [PHYSICAL - UAA]  192.0.2.21 00:00:5e:00:53:21 edge-ap.example   
-[INFO] [DOCKER/VM - LAA] 192.0.2.99 02:42:00:00:02:63 container-veth    
-[INFO] [SERVICE - MDNS]  192.0.2.10 :0                Storage NAS-01    
+[OK]   [PHYSICAL]     192.0.2.1  00:00:5e:00:53:01 gw-core.example      
+[OK]   [PHYSICAL]     192.0.2.10 00:00:5e:00:53:10 nas-01.example       
+[OK]   [PHYSICAL]     192.0.2.21 00:00:5e:00:53:21 edge-ap.example      
+[INFO] [CONTAINER/VM] 192.0.2.99 02:42:00:00:02:63 container-veth       
+[INFO] [SERVICE - MDNS] 192.0.2.10 :0              Storage NAS-01       
 ────────────────────────────────────────────────────────────────────────
 job_id: job-20261205-141000-lr03 | expires_in: 29d                      
 ```
@@ -224,24 +224,24 @@ Measure raw throughput alongside **latency under load** using `wan_speed_test` (
 
 ## 6. Continuous Watchlist & Two-Tick Alerts
 
-Track critical endpoints over 24-hour windows using `watchlist.yaml`, `manage_saved_destinations`, and `get_cron_status`. Watchlist checks apply **two-tick hysteresis (`2/2`)** so a single transient blip raises `1/2 warn` (`Pending: 1`) without paging, while two consecutive failures escalate to `2/2 alert` (`[FAIL]`):
+Track critical endpoints over 24-hour windows using `watchlist.yaml`, `manage_saved_destinations`, and `get_cron_status`. Watchlist checks apply **two-tick alert filtering** so a single transient blip stays at `1/2 failed` (`Pending: 1`) without paging, while two consecutive non-OK ticks escalate to `Alerting` (`[FAIL]`):
 
 ```text
 ╔══════════════════════════════════════════════════════════════════════════╗
 ║ CRON WATCHLIST — 24h                                         [FAIL] 14ms ║
 ║ Tool: get_cron_status | Target: 24h                                      ║
 ╠══════════════════════════════════════════════════════════════════════════╣
-║ 3 checks (24h): 1 active alert(s), 1 pending.                            ║
+║ 3 checks (24h): 1 alerting, 1 pending.                                   ║
 ╟──────────────────────────────────────────────────────────────────────────╢
 ║ Checks: 3                              │ Health: ███▒██!················ ║
 ║ Alerts: 1                              │                                 ║
 ║ Pending: 1                             │                                 ║
 ╟──────────────────────────────────────────────────────────────────────────╢
-║ STAT   KEY        TOOL      TARGET          HYST      DETAIL             ║
+║ STAT   KEY        TOOL      TARGET          STATE      DETAIL            ║
 ║ ──────────────────────────────────────────────────────────────────────── ║
-║ [FAIL] relay-path diff_ping 198.51.100.44   2/2 alert loss 25%           ║
-║ [WARN] api-tls    diff_http api.example.com 1/2 warn  TLS 11d            ║
-║ [OK]   gw-ping    ping      192.0.2.1       0/2 clear 0.42ms             ║
+║ [FAIL] relay-path diff_ping 198.51.100.44   Alerting   loss 25%          ║
+║ [WARN] api-tls    diff_http api.example.com 1/2 failed TLS 11d           ║
+║ [OK]   gw-ping    ping      192.0.2.1       Healthy    0.42ms            ║
 ╟──────────────────────────────────────────────────────────────────────────╢
 ║ Legend: █ OK  ▒ WARN  ! FAIL  · empty                                    ║
 ║ job_id: job-20261205-141800-cr04 | expires_in: 29d                       ║

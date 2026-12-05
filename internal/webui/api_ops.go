@@ -19,15 +19,16 @@ import (
 )
 
 type workspaceSummary struct {
-	CronHealthPct     float64 `json:"cron_health_pct"`
-	HealthyTargets    int     `json:"healthy_targets"`
-	TotalTargets      int     `json:"total_targets"`
-	ActiveAlerts      int     `json:"active_alerts"`
-	RetainedJobs      int64   `json:"retained_jobs"`
-	ArchiveMB         float64 `json:"archive_mb"`
-	ArchiveMaxMB      float64 `json:"archive_max_mb"`
-	SavedDestinations int     `json:"saved_destinations"`
-	SampleCount       int64   `json:"sample_count"`
+	CronHealthPct     *float64 `json:"cron_health_pct,omitempty"`
+	HealthyTargets    int      `json:"healthy_targets"`
+	TotalTargets      int      `json:"total_targets"`
+	ActiveAlerts      int      `json:"active_alerts"`
+	RetainedJobs      int64    `json:"retained_jobs"`
+	RetentionDays     int      `json:"retention_days,omitempty"`
+	ArchiveMB         float64  `json:"archive_mb"`
+	ArchiveMaxMB      float64  `json:"archive_max_mb"`
+	SavedDestinations int      `json:"saved_destinations"`
+	SampleCount       int64    `json:"sample_count"`
 }
 
 type stripDay struct {
@@ -40,12 +41,14 @@ type stripDay struct {
 type watchlistRow struct {
 	Key            string                  `json:"key"`
 	Node           string                  `json:"node,omitempty"`
+	Schedule       string                  `json:"schedule,omitempty"`
 	Target         string                  `json:"target"`
 	Check          string                  `json:"check"`
 	Health         string                  `json:"health"`
 	Hysteresis     string                  `json:"hysteresis"`
-	AvgMS          float64                 `json:"avg_ms"`
-	MaxMS          float64                 `json:"max_ms"`
+	AvgMS          *float64                `json:"avg_ms,omitempty"`
+	MaxMS          *float64                `json:"max_ms,omitempty"`
+	UptimePct      *float64                `json:"uptime_pct,omitempty"`
 	LastTick       string                  `json:"last_tick"`
 	RecentStatuses []string                `json:"recent_statuses,omitempty"`
 	Assertions     *watchlistAssertionView `json:"assertions,omitempty"`
@@ -378,7 +381,7 @@ func extractLANInventory(rec *store.JobRecord) *dispatch.LANInventoryView {
 func buildWorkspaceSummary(cronStatus *store.CronSummary, stats *store.StoreStats, watchlist []watchlistRow, sampleCount int64) workspaceSummary {
 	healthy, alerts := 0, 0
 	for i := range watchlist {
-		if watchlist[i].Hysteresis == "Alerting" || watchlist[i].Hysteresis == "2/2 alert" {
+		if watchlist[i].Hysteresis == "Alerting" {
 			alerts++
 		} else if watchlist[i].Health == "OK" {
 			healthy++
@@ -392,11 +395,10 @@ func buildWorkspaceSummary(cronStatus *store.CronSummary, stats *store.StoreStat
 			totalTicks += d.OKCount + d.WarnCount + d.FailCount
 		}
 	}
-	var pct float64
+	var cronHealthPct *float64
 	if totalTicks > 0 {
-		pct = roundTo((float64(okTicks)/float64(totalTicks))*100, 1)
-	} else if len(watchlist) > 0 {
-		pct = roundTo((float64(healthy)/float64(len(watchlist)))*100, 1)
+		v := roundTo((float64(okTicks)/float64(totalTicks))*100, 1)
+		cronHealthPct = &v
 	}
 	var maxStoreBytes, jobCount, dbSizeBytes, destCount int64
 	if stats != nil {
@@ -413,9 +415,10 @@ func buildWorkspaceSummary(cronStatus *store.CronSummary, stats *store.StoreStat
 		sampleCount = totalTicks
 	}
 	return workspaceSummary{
-		CronHealthPct: pct, HealthyTargets: healthy, TotalTargets: len(watchlist),
+		CronHealthPct: cronHealthPct, HealthyTargets: healthy, TotalTargets: len(watchlist),
 		ActiveAlerts: alerts, RetainedJobs: jobCount,
-		ArchiveMB: roundTo(float64(dbSizeBytes)/bytesPerMiB, 2), ArchiveMaxMB: archiveMaxMB,
+		RetentionDays: int(store.DefaultRetention / (24 * time.Hour)),
+		ArchiveMB:     roundTo(float64(dbSizeBytes)/bytesPerMiB, 2), ArchiveMaxMB: archiveMaxMB,
 		SavedDestinations: int(destCount), SampleCount: sampleCount,
 	}
 }

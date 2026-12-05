@@ -110,8 +110,8 @@ type WakeVerifyData struct {
 }
 
 const (
-	groupLabelPhysicalUAA     = "[PHYSICAL - UAA]"
-	groupLabelVirtualLAA      = "[DOCKER/VM - LAA]"
+	groupLabelPhysicalUAA     = "[PHYSICAL]"
+	groupLabelVirtualLAA      = "[CONTAINER/VM]"
 	defaultPathAutopsyMaxHops = 30
 	defaultWakeWaitSec        = 15
 	maxWakeWaitSec            = 60
@@ -202,12 +202,12 @@ func ExecutePathAutopsy(ctx context.Context, deps Dependencies, params PathAutop
 	_ = g.Wait()
 
 	rows, spark, health, notes, status := analyzePathAutopsy(&data, mtuErr, mtrErr, trErr)
-	summary := fmt.Sprintf("Path autopsy for %s (%s): status %s", cleanTarget, data.ResolvedIP, status)
+	summary := fmt.Sprintf("Path quality & MTU for %s (%s): status %s", cleanTarget, data.ResolvedIP, status)
 	if data.MTU != nil {
 		summary += fmt.Sprintf(", MTU=%d (WG=%d)", data.MTU.DiscoveredMTU, data.MTU.WireGuardSafeMTU)
 	}
 	return makeRecipeResult(&cardSpec{
-		ToolName: "path_autopsy", Title: "PATH AUTOPSY", Subtitle: "MTR + PMTUD + Trace", Target: cleanTarget, Status: status, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
+		ToolName: "path_autopsy", Title: "PATH QUALITY & MTU", Subtitle: "MTR + Path MTU + Trace", Target: cleanTarget, Status: status, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
 		Metrics: []ascii.MetricKV{
 			{Label: "IP", Value: data.ResolvedIP},
 			{Label: "Probe Mode", Value: firstNonEmpty(data.ProbeMode, "unknown")},
@@ -216,7 +216,7 @@ func ExecutePathAutopsy(ctx context.Context, deps Dependencies, params PathAutop
 			{Label: "Loss Hops", Value: strconv.Itoa(len(data.LossHops))},
 			{Label: "Blackhole", Value: strconv.FormatBool(data.Blackhole)},
 		},
-		Headers: []string{"Hop", "IP", "Loss%", "AvgMs", "StDev", "Flag"}, Rows: rows, SparkValues: spark, HealthStates: health, Notes: notes, RawData: data,
+		Headers: []string{"Hop", "IP", "Loss%", "AvgMs", "Jitter", "Flag"}, Rows: rows, SparkValues: spark, HealthStates: health, Notes: notes, RawData: data,
 	}), nil
 }
 
@@ -295,7 +295,16 @@ func buildHostCardSummary(data *HostCardData) ([]ascii.TableRow, []string, []flo
 		rows, health = append(rows, ascii.TableRow{Status: st, Cells: cells}), append(health, st)
 	}
 	if data.ARP != nil {
-		add(StatusOK, "L2 ARP", data.ARP.MAC, data.ARP.AddressType, data.ARP.Vendor)
+		addrLabel := data.ARP.AddressType
+		switch addrLabel {
+		case "unicast_uaa":
+			addrLabel = "Physical Hardware"
+		case "locally_administered_laa":
+			addrLabel = "Container / VM"
+		case "multicast":
+			addrLabel = "Multicast"
+		}
+		add(StatusOK, "L2 ARP", data.ARP.MAC, addrLabel, data.ARP.Vendor)
 	} else {
 		add(StatusINFO, "L2 ARP", "-", "not in cache", "-")
 	}
@@ -387,7 +396,7 @@ func analyzePathAutopsy(data *PathAutopsyData, mtuErr, mtrErr, trErr error) ([]a
 		h, st, flag := &hops[i], StatusOK, "ok"
 		if h.Silent {
 			silent++
-			rows, spark, health = append(rows, ascii.TableRow{Status: StatusOK, Cells: []string{strconv.Itoa(h.Hop), firstNonEmpty(h.IP, "*"), "*", "*", "*", "silent (CoPP)"}}), append(spark, 0), append(health, StatusOK)
+			rows, spark, health = append(rows, ascii.TableRow{Status: StatusOK, Cells: []string{strconv.Itoa(h.Hop), firstNonEmpty(h.IP, "*"), "*", "*", "*", "silent (ICMP rate-limited)"}}), append(spark, 0), append(health, StatusOK)
 			continue
 		}
 		isDest := h.Segment == "Destination" || (data.ResolvedIP != "" && h.IP == data.ResolvedIP) || (data.Reached && i == len(hops)-1)
@@ -412,7 +421,7 @@ func analyzePathAutopsy(data *PathAutopsyData, mtuErr, mtrErr, trErr error) ([]a
 		overall = worstStatus(overall, StatusWARN)
 	}
 	if data.SilentTransitHops > 0 {
-		suffix := map[bool]string{false: "hop(s) did not reply before the unreachable tail.", true: "router(s) dropped ICMP TTL replies under CoPP while traffic reached the destination."}[data.Reached]
+		suffix := map[bool]string{false: "hop(s) did not reply before the unreachable tail.", true: "router(s) did not send ICMP TTL replies (ICMP rate-limited) while traffic reached the destination."}[data.Reached]
 		notes = append(notes, fmt.Sprintf("%d silent transit %s", data.SilentTransitHops, suffix))
 	}
 	if data.MTU != nil {

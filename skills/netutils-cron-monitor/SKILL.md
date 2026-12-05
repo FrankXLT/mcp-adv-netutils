@@ -1,6 +1,6 @@
 ---
 name: netutils-cron-monitor
-description: Monitor scheduled watchlist checks and saved destinations across the 38-tool suite with get_cron_status (24h/7d/30d), manage_cron_watchlist, manage_saved_destinations (list/save/delete/run + dest_<id> watchlist sync + node/assertions), get_job_report (30d retention and expires_at), render_run_digest (1-call historical window auditing & window_summary), node grouping, HTTP/TLS/body assertions, allow_cron bandwidth guards, cron_incidents state-change log, Two-Tick Alert Hysteresis, and 7d-to-30d down-aging.
+description: Monitor scheduled watchlist checks and saved destinations across the 38-tool suite with get_cron_status (24h/7d/30d), manage_cron_watchlist, manage_saved_destinations (list/save/delete/run + dest_<id> watchlist sync + node/assertions), get_job_report (30d retention and expires_at), render_run_digest (1-call historical window auditing & window_summary), node grouping, HTTP/TLS/body assertions, allow_cron bandwidth guards, cron_incidents state-change log, Two-Tick Alert Filtering, and 7d-to-30d down-aging.
 ---
 
 # `netutils-cron-monitor`
@@ -37,11 +37,11 @@ Use `style: "quick"` (`<= 40` cols) on mobile or `style: "default"` / `"rich"` f
      - `min_tls_days`: Minimum remaining TLS certificate validity days.
      - `body_contains`: Substring required in response body.
      - `body_regex`: RE2 regex matched against response body.
-   - Failing any configured assertion marks the check non-OK so Two-Tick Alert Hysteresis and `cron_incidents` track it automatically.
+   - Failing any configured assertion marks the check non-OK so Two-Tick Alert Filtering and `cron_incidents` track it automatically.
 3. **Opt-In Guard for Bandwidth Tools (`allow_cron: true`)**:
    - Heavy bandwidth tools (`iperf3_probe`, `wan_speed_test`) are **explicit manual triggers** and are rejected from `watchlist.yaml` and `manage_cron_watchlist` unless `args.allow_cron: true` (boolean) is explicitly configured.
 4. **State-Change Incident Log (`cron_incidents` / `recent_incidents`)**:
-   - Every transition across hysteresis states (e.g., `OK -> WARN`, `WARN -> FAIL`, `WARN -> OK (Recovered)`) is recorded in SQLite **`cron_incidents`** (bounded to `30d` TTL alongside `netutils_jobs.db`), surfaced in `get_cron_status` (`recent_incidents`) and `/web` Watcher's **Incident Log** (`incident_log`), with clickable `job_id` rows opening the Past Run Drawer.
+   - Every transition across alert states (e.g., `OK -> WARN`, `WARN -> FAIL`, `WARN -> OK (Recovered)`) is recorded in SQLite **`cron_incidents`** (bounded to `30d` TTL alongside `netutils_jobs.db`), surfaced in `get_cron_status` (`recent_incidents`) and `/web` Watcher's **Incident Log** (`incident_log`), with clickable `job_id` rows opening the Past Run Drawer.
 
 ## Historical Time-Window Auditing & Trend Summaries (`render_run_digest`)
 
@@ -59,15 +59,16 @@ Use `style: "quick"` (`<= 40` cols) on mobile or `style: "default"` / `"rich"` f
 - **Aggregate `window_summary`**: Computes **pass rate %**, **total matching count**, **`avg`/`min`/`max` duration**, **top failing/warning targets**, and **per-tool breakdown** across **ALL matching rows** in 1 MCP call (even when `limit` caps the row list).
 - **Output & Payload Budgets**: Strictly bounded to **`< 18.5 KB`** in `"json"` mode, **`72c`** (`default`), **`<=40c`** (`quick`), and **`76c`** (`rich`).
 
-## Two-Tick Alert Hysteresis
+## Two-Tick Alert Filtering
 
-To eliminate alert fatigue from single-packet WAN blips or transient container restarts, `mcp-adv-netutils` enforces **Two-Tick Alert Hysteresis**:
+To eliminate alert fatigue from single-packet WAN blips or transient container restarts, `mcp-adv-netutils` enforces **Two-Tick Alert Filtering**:
 
-- **1st non-OK tick**: Recorded as a soft `WARN` / pending anomaly (`consecutive_failures = 1`). **No alert is emitted.**
-- **`>= 2` consecutive non-OK ticks**: Escalates state to `FAIL` / alerting, confirming a persistent condition rather than single-probe jitter.
-- **Recovery**: A subsequent `OK` tick resets the consecutive non-OK counter, clears the alert state, and logs the recovery transition in `cron_incidents`.
+- **Never run yet**: Newly scheduled targets stay in **`Pending`** (`Not run yet`) with blank uptime and 8 empty history segments until their first scheduled run completes.
+- **1st non-OK tick**: Recorded as `1/2 failed` / soft pending anomaly (`consecutive_failures = 1`). **No alert is emitted.**
+- **`>= 2` consecutive non-OK ticks**: Escalates state to **`Alerting`** (`FAIL`), confirming a persistent condition rather than single-probe jitter.
+- **Recovery**: A subsequent `OK` tick resets the consecutive non-OK counter, restores **`Healthy`**, and logs the recovery transition in `cron_incidents`.
 
-When triaging a `WARN` in `get_cron_status`, check whether it is a single-tick blip or an active `>= 2`-tick streak before escalating.
+When triaging a `WARN` in `get_cron_status`, check whether it is a single-tick blip (`1/2 failed`) or an active `Alerting` streak before escalating.
 
 ## Inspecting Detailed Runs (`get_job_report`)
 

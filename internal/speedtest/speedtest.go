@@ -49,7 +49,7 @@ type LatencyStats struct {
 	JitterMS float64 `json:"jitter_ms"`
 }
 
-// SpeedSample captures periodic throughput and simultaneous RTT telemetry during a phase.
+// SpeedSample captures periodic throughput and simultaneous RTT measurements during a phase.
 type SpeedSample struct {
 	ElapsedMS  int64   `json:"elapsed_ms"`
 	Phase      string  `json:"phase"`

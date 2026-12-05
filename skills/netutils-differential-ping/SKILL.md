@@ -1,6 +1,6 @@
 ---
 name: netutils-differential-ping
-description: Triage network outages, packet loss, MTU black holes, regional reachability, throughput, and loaded bufferbloat using recipe_diff_ping, recipe_path_autopsy, mtu_path_probe, traceroute, mtr_path_quality, geo_ping, iperf3_probe, and opt-in wan_speed_test, including 30-hop IP_RECVERR ECMP discovery, protocol (auto|udp|icmp|tcp), ICMP->TCP 443/80->UDP auto-fallback, parallel per-TTL waves, and silent CoPP transit vs destination loss interpretation.
+description: Triage network outages, packet loss, MTU blackhole conditions, regional reachability, throughput, and loaded bufferbloat using recipe_diff_ping, recipe_path_autopsy (Path Quality & MTU), mtu_path_probe, traceroute, mtr_path_quality, geo_ping, iperf3_probe, and opt-in wan_speed_test, including 30-hop IP_RECVERR ECMP discovery, protocol (auto|udp|icmp|tcp), ICMP->TCP 443/80->UDP auto-fallback, parallel per-TTL waves, and ICMP rate-limited transit vs destination loss interpretation.
 ---
 
 # `netutils-differential-ping`
@@ -11,8 +11,8 @@ Operational playbook for isolating *where* a network outage, regional reachabili
 
 | Tool | Purpose |
 | :--- | :--- |
-| `recipe_diff_ping` | 4-stage differential reachability ladder + TCP RST/SYN-ACK + ARP check |
-| `recipe_path_autopsy` | Combined 30-hop quality, ECMP route trace (`protocol: auto\|udp\|icmp\|tcp`), and MTU path diagnosis |
+| `recipe_diff_ping` | 4-stage differential reachability ladder + TCP RST/SYN-ACK + ARP check (`reference_host` optional; legacy `canary` alias supported) |
+| `recipe_path_autopsy` | **Path Quality & MTU** — combined 30-hop quality, ECMP route trace (`protocol: auto\|udp\|icmp\|tcp`), and MTU path diagnosis |
 | `mtu_path_probe` | DF-bit path MTU discovery across `1500`, `1492`, `1420`, and `1280` bytes |
 | `traceroute` | 30-hop `IP_RECVERR` + ECMP parallel per-TTL path discovery with `protocol: auto\|udp\|icmp\|tcp` and `ICMP -> TCP 443/80 -> UDP` auto-fallback |
 | `mtr_path_quality` | 30-hop multi-sample per-hop loss, ECMP responder aggregation, RTT (`min`/`avg`/`max`), jitter, `silent_transit_hops`, and `dest_loss_pct` analysis |
@@ -40,7 +40,7 @@ Plus side-checks:
 | **[2] LAN Gateway** | Switch link flap, bad cable, VLAN mismatch, or ARP failure | Check ARP state; run `recipe_lan_radar` / `snmp_switch_port` |
 | **[3] WireGuard/WAN Peer** | Tunnel handshake expired, ISP modem drop, or tunnel MTU mismatch | Run `mtu_path_probe` (`1420` vs `1500`) and `mtr_path_quality` |
 | **[4] Public DNS OK, Target FAIL** | Remote host down, firewall drop, or target-specific port block | Compare ICMP vs TCP SYN-ACK/RST; run `recipe_path_autopsy` or `geo_ping` |
-| **[4] Public DNS FAIL & Target FAIL** | Upstream ISP transit outage or DNS/egress blockage | Run `mtr_path_quality` toward reference host (`1.1.1.1`) to locate hop drop |
+| **[4] Public DNS FAIL & Target FAIL** | Upstream ISP transit outage or DNS/egress blockage | Run `mtr_path_quality` toward your WAN reference host to locate the hop drop |
 
 ## Interpreting `probe_mode` & `protocol`
 
@@ -57,7 +57,7 @@ Path tools support up to **30 hops** via Linux `IP_RECVERR` error queues and ECM
 - **`"tcp_443"` / `"tcp_80"`**: TCP SYN path probes against port `443` or `80` when ICMP is filtered by intermediate firewalls or NAT edges.
 - **`"udp"`**: Classic high-port UDP probes when both ICMP and TCP path probing are blocked.
 
-## MTU Black-Hole Triage (`mtu_path_probe`)
+## MTU Blackhole Triage (`mtu_path_probe`)
 
 Run `mtu_path_probe` whenever small pings succeed (`64B`) but TLS handshakes, SSH sessions, or large HTTP responses stall:
 
@@ -66,7 +66,7 @@ Run `mtu_path_probe` whenever small pings succeed (`64B`) but TLS handshakes, SS
 - **`1420`**: WireGuard / IPv4 tunnel overhead (`80` bytes).
 - **`1280`**: Minimum IPv6 / conservative VPN fallback.
 
-If `1500` fails with DF set while `1420` or `1280` passes, Path MTU Discovery (PMTUD) / ICMP "Fragmentation Needed" is being blocked along a tunnel or WAN edge.
+If `1500` fails with DF set while `1420` or `1280` passes, this indicates an **MTU blackhole (fragmentation blocked)** along a tunnel or WAN edge.
 
 ## Deep Path Diagnosis (`traceroute`, `mtr_path_quality`, & `recipe_path_autopsy`)
 
@@ -74,10 +74,10 @@ If `1500` fails with DF set while `1420` or `1280` passes, Path MTU Discovery (P
    - `traceroute`, `mtr_path_quality`, and `recipe_path_autopsy` probe up to **30 hops** in parallel per-TTL waves using Linux `IP_RECVERR` unprivileged error queues and **ECMP multi-path responder aggregation**.
    - Each probe uses a **unique per-hop / per-cycle `(ID, Seq)` tuple** for conntrack isolation so NAT gateways and stateful firewalls do not collide or misattribute replies across cycles.
    - In `protocol: "auto"`, probes automatically step down **`ICMP -> TCP 443 -> TCP 80 -> UDP`** (`probe_mode`: `"icmp"`, `"tcp_443"`, `"tcp_80"`, `"udp"`), or operators can pin `"udp"`, `"icmp"`, or `"tcp"` directly.
-2. **Silent CoPP Transit Routers vs Genuine End-to-End Packet Loss**:
-   - Intermediate `*` hops where the destination is still cleanly reached reflect **silent CoPP (Control Plane Policing) / ICMP rate-limiting** transit routers—tracked in **`silent_transit_hops`**—and do **not** indicate downstream packet loss.
+2. **ICMP Rate-Limited Transit Routers vs Genuine End-to-End Packet Loss**:
+   - Intermediate `*` hops where the destination is still cleanly reached reflect **`(ICMP rate-limited)`** transit routers—tracked in **`silent_transit_hops`**—and do **not** indicate downstream packet loss.
    - Evaluate **`dest_loss_pct`** for actual end-to-end health: genuine destination loss **`>= 20%`** triggers **`WARN` / `FAIL`**, while isolated intermediate loss that vanishes at hop `N+1..dst` is benign.
-3. **Consolidated Autopsy**: Run `recipe_path_autopsy` when you need a single consolidated report combining differential stages, 30-hop ECMP hop loss/jitter, and MTU ceiling—use `style: "quick"` (`<= 40` cols) for mobile or `style: "rich"` (`76` cols) for desktop review, or inspect the Hop Ledger & Row Detail Inspector in `/web`.
+3. **Consolidated Path Quality & MTU**: Run `recipe_path_autopsy` when you need a single consolidated report combining differential stages, 30-hop ECMP hop loss/jitter, and MTU ceiling—use `style: "quick"` (`<= 40` cols) for mobile or `style: "rich"` (`76` cols) for desktop review, or inspect the Hop Ledger & Row Detail Inspector in `/web`.
 
 ## Wave 2 Regional Vantage, Throughput & Loaded Bufferbloat
 

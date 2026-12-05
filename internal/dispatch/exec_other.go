@@ -77,7 +77,7 @@ func (d *Dispatcher) runRecipeTool(ctx context.Context, tool string, r *argReade
 	switch tool {
 	case "recipe_diff_ping":
 		target = security.ExtractHostOrIP(r.str("target"))
-		p := recipes.DiffPingParams{Target: target, Gateway: r.str("gateway"), WireGuardPeer: r.str("wireguard_peer"), Canary: r.str("reference_host", "canary"), Count: r.i("count")}
+		p := recipes.DiffPingParams{Target: target, Gateway: r.str("gateway"), WireGuardPeer: r.str("wireguard_peer"), ReferenceHost: r.str("reference_host", "canary"), Count: r.i("count")}
 		if r.err == nil {
 			res, err = recipes.ExecuteDiffPing(ctx, deps, p)
 		}
@@ -256,22 +256,22 @@ func buildARPSweepExec(res *probe.ARPSweepResult, durMS int64) *toolExec {
 	for i := range res.Neighbors {
 		n := &res.Neighbors[i]
 		if n.IsLAA {
-			virt = append(virt, LANHostView{IP: n.IP, Hostname: n.Hostname, MAC: n.MAC, Vendor: n.Vendor, Runtime: "Virtual MAC (Docker / VM)", Segment: "laa"})
+			virt = append(virt, LANHostView{IP: n.IP, Hostname: n.Hostname, MAC: n.MAC, Vendor: n.Vendor, Runtime: "Container / VM MAC", Segment: "laa"})
 		} else {
 			phys = append(phys, LANHostView{IP: n.IP, Hostname: n.Hostname, MAC: n.MAC, Vendor: n.Vendor, Segment: "uaa"})
 		}
 	}
 	for i := range phys {
-		rows = append(rows, ascii.TableRow{Status: statusOK, Cells: []string{"[PHYSICAL - UAA]", phys[i].IP, phys[i].MAC, firstNonEmpty(phys[i].Hostname, phys[i].Vendor)}})
+		rows = append(rows, ascii.TableRow{Status: statusOK, Cells: []string{"[PHYSICAL]", phys[i].IP, phys[i].MAC, firstNonEmpty(phys[i].Hostname, phys[i].Vendor)}})
 	}
 	for i := range virt {
-		rows = append(rows, ascii.TableRow{Status: statusINFO, Cells: []string{"[DOCKER/VM - LAA]", virt[i].IP, virt[i].MAC, firstNonEmpty(virt[i].Hostname, virt[i].Vendor)}})
+		rows = append(rows, ascii.TableRow{Status: statusINFO, Cells: []string{"[CONTAINER/VM]", virt[i].IP, virt[i].MAC, firstNonEmpty(virt[i].Hostname, virt[i].Vendor)}})
 	}
 	target := firstNonEmpty(res.CIDR, "local-arp")
 	return makeExecCard(&cardSpec{
 		tool: "arp_neighbor_sweep", title: "ARP NEIGHBOR SWEEP", subtitle: res.ProbeMode, target: target, status: statusOK, durMS: durMS, raw: res,
 		summary: formatARPSweepSummary(res),
-		metrics: []ascii.MetricKV{{Label: "Physical UAA", Value: strconv.Itoa(res.PhysicalCount)}, {Label: "Virtual LAA", Value: strconv.Itoa(res.VirtualCount)}},
+		metrics: []ascii.MetricKV{{Label: "Physical", Value: strconv.Itoa(res.PhysicalCount)}, {Label: "Container/VM", Value: strconv.Itoa(res.VirtualCount)}},
 		headers: []string{"Group", "IP", "MAC", "Vendor"}, rows: rows,
 		lan: &LANInventoryView{CapturedAt: res.Timestamp, Physical: phys, Virtual: virt}, suppressVisuals: true,
 	})
@@ -341,7 +341,7 @@ func buildMTRExec(res *probe.MTRResult, durMS int64) *toolExec {
 		tool: "mtr_path_quality", title: "MTR PATH QUALITY", subtitle: res.ProbeMode, target: res.Target, status: status, durMS: durMS, raw: res,
 		summary: formatMTRSummary(res, status != statusOK || hasIssue),
 		metrics: []ascii.MetricKV{{Label: "Cycles", Value: strconv.Itoa(res.Cycles)}, {Label: "Hops", Value: strconv.Itoa(len(res.Hops))}, {Label: "Reached", Value: strconv.FormatBool(res.Reached)}},
-		headers: []string{"Hop", "IP", "Loss%", "Avg", "StDev"}, rows: rows, spark: spark, health: health, whiskers: whiskers,
+		headers: []string{"Hop", "IP", "Loss%", "Avg", "Jitter"}, rows: rows, spark: spark, health: health, whiskers: whiskers,
 	})
 }
 
@@ -418,7 +418,7 @@ func buildSNMPExec(res *probe.SNMPResult, durMS int64) *toolExec {
 	return makeExecCard(&cardSpec{
 		tool: "snmp_switch_port", title: "SNMP SWITCH PORT", subtitle: res.SysName, target: res.Target, status: status, durMS: durMS, raw: res,
 		summary: formatSNMPSummary(res),
-		metrics: []ascii.MetricKV{{Label: "UpTime", Value: res.SysUpTime}, {Label: "Ifaces", Value: strconv.Itoa(len(res.Interfaces))}, {Label: "FDB", Value: strconv.Itoa(len(res.FDB))}},
+		metrics: []ascii.MetricKV{{Label: "UpTime", Value: res.SysUpTime}, {Label: "Ifaces", Value: strconv.Itoa(len(res.Interfaces))}, {Label: "MAC Table", Value: strconv.Itoa(len(res.FDB))}},
 		headers: []string{"Idx", "Name", "Oper", "Speed"}, rows: rows, notes: res.Warnings, suppressVisuals: true,
 	})
 }

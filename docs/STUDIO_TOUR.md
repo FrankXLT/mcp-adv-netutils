@@ -8,7 +8,7 @@ This tour walks through each Studio surface, responsive viewport, and terminal c
 
 Network Studio adapts across three calibrated breakpoints without hiding core diagnostic controls:
 
-- **Desktop (`1440px`)**: A pinnable **20-item left rail** organized into five operational groups (**Overview**, **Local Network**, **Path & Ping**, **Ports & Services**, **Web, DNS & Tools**) paired with a **28px sticky bottom telemetry bar** showing live `HOST`, `GATEWAY`, `ACTIVE /24` count, `WAN` exit IP, and active target context.
+- **Desktop (`1440px`)**: A pinnable **20-item left rail** organized into five operational groups (**Overview**, **Local Network**, **Path & Ping**, **Ports & Services**, **Web, DNS & Tools**) paired with a **28px sticky bottom Run Summary bar** showing live `HOST`, `GATEWAY`, `ACTIVE /24` count, `WAN` exit IP, and active target context.
 - **Foldable & Tablet (`900px`)**: The left rail collapses cleanly into a **48px compact icon rail** while preserving full charts, multi-column tables, and inline timing whiskers.
 - **Mobile (`390px`)**: Views stack into single-column cards with a slide-out hamburger drawer, full-width target controls, and touch-friendly pinned chips.
 
@@ -26,7 +26,7 @@ Network Studio adapts across three calibrated breakpoints without hiding core di
 
 </details>
 
-> **Practical action when it shifts:** If the bottom `28px` telemetry bar shows a jump in `GATEWAY` RTT or drops `ACTIVE /24` count unexpectedly, click **Info** in the left rail (or run `network_info`) before debugging upstream hosts.
+> **Practical action when it shifts:** If the bottom `28px` **Run Summary** bar shows a jump in `GATEWAY` RTT or drops `ACTIVE /24` count unexpectedly, click **Info** in the left rail (or run `network_info`) before debugging upstream hosts.
 
 ## 2. Host Info & `/24` LED Occupancy Strip
 
@@ -36,7 +36,7 @@ The **Info** view summarizes local host health in three linked panels:
 
 - **Host Path & Reachability**: Traces `This Host` (`192.0.2.50`) → `Default Gateway` (`192.0.2.1`, interface `eth0`) → `Public WAN` (`203.0.113.200`) with hop RTTs and resolver status dots (`Default Gateway`, `Local DNS`, `External DNS`, `WAN Reachability`).
 - **`/24` Subnet Occupancy Strip**: Renders all `256` addresses of the selected `/24` (`192.0.2.0/24`) as an interactive LED grid color-coded by state (`Available`, `< 1 ms`, `Active`, `Slow`, `Down`) with distinct outlines for `Gateway` and `This Host`.
-- **Interfaces & DNS Table**: Lists active NICs (`eth0`, `docker0`), link status, IP/CIDR, MAC (`UAA` physical vs `02:42:*` `LAA` bridge), MTU, and active DNS servers (`192.0.2.1`, `203.0.113.53`).
+- **Interfaces & DNS Table**: Lists active NICs (`eth0`, `docker0`), link status, IP/CIDR, MAC (`Physical Hardware` vs `02:42:*` `Container / VM` bridge), MTU, and active DNS servers (`192.0.2.1`, `203.0.113.53`).
 
 > **Practical action when it shifts:** When a `/24` LED shifts to **Slow** or **Down**, or `Local DNS` turns amber while `External DNS` stays green, pivot to **Local Network** (`recipe_lan_radar`) for MAC/ARP attribution or **Split DNS** (`recipe_diff_dns`) to isolate local resolver stalls.
 
@@ -57,13 +57,13 @@ Clicking `#targetInput` opens the **Saved & Recent Targets** combobox:
 - **Pinned Bar & `Scan Pinned`**: Top chips (`Core Gateway`, `Public API Health`, `Split DNS Check`, `Public DNS Check`) filter or launch sequential **Scan Pinned** sweeps across critical hosts.
 - **Scoped History**: Lists `★ Saved Destinations` above up to **15** tool-scoped `↺ Recent Hosts & IPs`, automatically separating single hosts from CIDR ranges (`192.0.2.0/24`) on subnet views.
 
-> **Practical action when it shifts:** If **Website and TLS** flags `WARN` (`<= 14d` cert expiry floor) or `HTTP` fails to redirect to `HTTPS`, click **Split DNS** (`recipe_diff_dns`) to confirm both local and `1.1.1.1` resolvers point to the same edge IP, then check **Path Autopsy** if TTFB climbs while TLS stays fast.
+> **Practical action when it shifts:** If **Website and TLS** flags `WARN` (`<= 14d` cert expiry floor) or `HTTP` fails to redirect to `HTTPS`, click **Split DNS** (`recipe_diff_dns`) to confirm both local and external resolvers point to the same edge IP, then check **Path Quality & MTU** (`recipe_path_autopsy`) if TTFB climbs while TLS stays fast.
 
-## 4. Path Autopsy Waterfall & Silent-Hop Folding
+## 4. Path Quality & MTU Waterfall & Silent-Hop Folding
 
-![Network Studio Path Autopsy waterfall and silent-hop view](assets/studio-traceroute-desktop.png)
+![Network Studio Path Quality and MTU waterfall and silent-hop view](assets/studio-traceroute-desktop.png)
 
-**Path Autopsy** (`recipe_path_autopsy`) unifies hop-by-hop MTR (`P1`, `P2`, `P3`, `AVG`, `LOSS`) and Path MTU Discovery into one waterfall table:
+**Path Quality & MTU** (`recipe_path_autopsy`) unifies hop-by-hop MTR (`P1`, `P2`, `P3`, `AVG`, `LOSS`) and Path MTU Discovery into one waterfall table:
 
 - **Silent Transit Folding**: Consecutive non-responding transit routers collapse into a single expandable row (`3 silent transit hops (2–4) — Expand`) so intermediate ICMP rate-limiting never buries the real bottleneck.
 - **Per-Hop Timing Whiskers**: Each row plots probe min/avg/max spread horizontally (`TIMING`), highlighting jitter spikes and loss (`• 5.0%` at Hop 6 `198.51.100.44`) in amber or fault red.
@@ -77,23 +77,23 @@ Clicking `#targetInput` opens the **Saved & Recent Targets** combobox:
 
 **WAN Speed** (`wan_speed_test`) measures throughput and simultaneous unloaded-vs-loaded latency across three sequential phases:
 
-- **Four-Tile Summary Strip**: Reports **Download** (`486.4 Mbps`), **Upload** (`118.9 Mbps`), **Idle Latency** (`14.2 ms`, `P95 17.8 ms`), and **Bufferbloat Grade** (`A`, `+12.3 ms` delta across `24` telemetry samples).
+- **Four-Tile Summary Strip**: Reports **Download** (`486.4 Mbps`), **Upload** (`118.9 Mbps`), **Idle Latency** (`14.2 ms`, `P95 17.8 ms`), and **Bufferbloat Grade** (`A`, `+12.3 ms` delta across `24` probe samples).
 - **Phase Breakdown Table**: Compares `Idle Baseline`, `Download Loaded` (`+7.60 ms`), and `Upload Loaded` (`+12.3 ms`) median/P95 RTTs with inline latency bars.
 - **Dual Synchronized ECharts**: Plots throughput (`Mbps`) above loaded RTT (`ms`) against the dashed `Idle Baseline` across `Idle`, `Download`, and `Upload` windows.
 
 > **Practical action when it shifts:** If **Bufferbloat Grade** drops to **`C`–`F`** (`>+60 ms` loaded bloat) during upload or download saturation, switch to **iPerf3 Probe** (`iperf3_probe`) against a local or edge endpoint to separate LAN Wi-Fi/switch queueing from ISP uplink SQM throttling.
 
-## 6. Watcher 30-Day Timeline & Two-Tick Hysteresis
+## 6. Watcher 30-Day Timeline & Two-Tick Alerting
 
 ![Network Studio Watcher 30-day timeline and node groups](assets/studio-watcher-desktop.png)
 
 **Watcher** turns scheduled `watchlist.yaml` checks and monitored Saved Destinations into a **30-day** availability dashboard:
 
-- **KPI Strip**: Tracks `24h Uptime %`, `Active Problems` (targets currently in `Alerting`), `Saved Destinations` (`4 pinned · 5 monitored`), and `Saved History Size` (`1.8 MB of 256 MB`, `30d limit`).
+- **KPI Strip**: Tracks `24h Uptime %` (`—` until scheduled ticks execute), `Active Problems` (targets currently in `Alerting`), `Saved Destinations` (`4 pinned · 5 monitored`), and `Saved History Size` (`1.8 MB of 256 MB`, dynamic `retention_days` limit).
 - **Response Time & Health Timeline (`24h` / `7d` / `30d`)**: Plots `Average (ms)` vs `Peak (ms)` and `Warn / Fail` markers across 7-day raw ticks and 30-day compacted rollups.
-- **Node-Grouped Watchlist & Assertions**: Groups checks by destination (`192.0.2.1`, `192.0.2.10`, `1.1.1.1`, `api.example.com`), displays assertion badges (`GET`, `HTTP 200-299`, `TLS >=14d`, `Body`), 8-bar uptime strips, and plain-language hysteresis pills (`Healthy`, `1 failed check`, `Alerting`).
+- **Node-Grouped Watchlist & Assertions**: Groups checks by destination (`192.0.2.1`, `192.0.2.10`, `1.1.1.1`, `api.example.com`), displays assertion badges (`GET`, `HTTP 200-299`, `TLS >=14d`, `Body`), 8 real check dots (empty until polled), cadence labels (`Every 5m`, `Every 15m`, `Every 6h`), and plain status pills (`Pending`, `Healthy`, `1/2 failed`, `Alerting`).
 
-> **Practical action when it shifts:** A **`1 failed check`** (`1/2`) pill marks a single transient miss—watch the next 5-minute tick or click the destination chip to re-run immediately. Once a target enters **`Alerting`** (`2/2`), open its node group to read the failing assertion (`TLS >=14d`, `Body`, or `Split DNS`) and trigger `recipe_diff_ping` or `recipe_diff_http` from the left rail.
+> **Practical action when it shifts:** A **`1/2 failed`** pill marks a single transient miss—watch the next scheduled check or click the destination chip to re-run immediately. Once a target enters **`Alerting`**, open its node group to read the failing assertion (`TLS >=14d`, `Body`, or `Split DNS`) and trigger `recipe_diff_ping` or `recipe_diff_http` from the left rail.
 
 ## 7. Three-Tier Terminal Card Anatomy (`default`, `quick`, `rich`)
 

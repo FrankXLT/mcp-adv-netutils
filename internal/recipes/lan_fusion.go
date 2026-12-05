@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	groupLabelRoutedTCP      = "[ROUTED - TCP]"
+	groupLabelRoutedTCP      = "[ROUTED]"
 	defaultLANNetBIOSTimeout = 350 * time.Millisecond
 )
 
@@ -84,14 +84,14 @@ func executeLANRadar(ctx context.Context, deps Dependencies, params LANRadarPara
 		services = discRes.Services
 	}
 	routedCount := countRoutedDevices(devices)
-	summary := fmt.Sprintf("LAN Radar: %d device(s) (%d physical UAA, %d docker/VM LAA, %d routed), %d service(s)", len(devices), len(phys), len(virt), routedCount, len(services))
+	summary := fmt.Sprintf("LAN Radar: %d device(s) (%d physical, %d container/VM, %d routed), %d service(s)", len(devices), len(phys), len(virt), routedCount, len(services))
 
 	res := makeRecipeResult(&cardSpec{
-		ToolName: "lan_radar", Title: "LAN RADAR", Subtitle: "UAA Physical vs LAA Virtual", Target: firstNonEmpty(arpRes.CIDR, "local-arp"),
+		ToolName: "lan_radar", Title: "LAN RADAR", Subtitle: "Physical vs Container / VM", Target: firstNonEmpty(arpRes.CIDR, "local-arp"),
 		Status: status, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
 		Metrics: []ascii.MetricKV{
-			{Label: "Physical UAA", Value: strconv.Itoa(len(phys))},
-			{Label: "Docker/VM LAA", Value: strconv.Itoa(len(virt))},
+			{Label: "Physical", Value: strconv.Itoa(len(phys))},
+			{Label: "Container/VM", Value: strconv.Itoa(len(virt))},
 			{Label: "Routed", Value: strconv.Itoa(routedCount)},
 			{Label: "Devices", Value: strconv.Itoa(len(devices))},
 			{Label: "Services", Value: strconv.Itoa(len(services))},

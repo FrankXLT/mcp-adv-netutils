@@ -23,8 +23,8 @@
   const defaultSetStatusPill = (p, txt, st) => {
     if (!p) return;
     const raw = String(txt || "OK").trim().toUpperCase();
-    const state = st || (/^(FAIL|ERROR|ERR|DOWN|ALERT|FAULT)/.test(raw) ? "fault" : /^(WARN|WARNING|DEGRADED)/.test(raw) ? "warn" : "ok");
-    p.textContent = raw === "OK" ? "Healthy" : raw === "WARN" || raw === "WARNING" ? "Warning" : raw === "FAIL" || raw === "ERROR" ? "Failed" : String(txt || "Healthy");
+    const state = st || (/^(FAIL|ERROR|ERR|DOWN|ALERT|FAULT)/.test(raw) ? "fault" : /^(WARN|WARNING|DEGRADED)/.test(raw) ? "warn" : /^(PENDING|UNPOLLED|READY)/.test(raw) ? "muted" : "ok");
+    p.textContent = raw === "OK" ? "Healthy" : raw === "WARN" || raw === "WARNING" ? "Warning" : raw === "FAIL" || raw === "ERROR" ? "Failed" : raw === "PENDING" || raw === "UNPOLLED" ? "Pending" : String(txt || "Healthy");
     p.setAttribute("data-variant", "status");
     p.setAttribute("data-state", state);
   };
@@ -93,18 +93,22 @@
   }
 
   function classifyNodeHealth(items) {
-    let hasWarn = false;
+    let hasWarn = false, hasChecked = false;
     for (let i = 0; i < items.length; i += 1) {
-      const w = items[i] || {}, h = String(w.health || "OK").toUpperCase(), hys = String(w.hysteresis || "").toLowerCase();
+      const w = items[i] || {}, h = String(w.health || "PENDING").toUpperCase(), hys = String(w.hysteresis || "").toLowerCase();
+      if (h === "PENDING" || h === "UNPOLLED" || hys === "not run yet") continue;
+      hasChecked = true;
       if (/^(FAIL|ERROR|ERR|DOWN|FAULT)/.test(h) || /^2\/2\b/.test(hys) || hys === "alerting" || hys === "alert active") return { text: "Alerting", tone: "fault" };
       if (/^(WARN|WARNING|DEGRADED)/.test(h) || /^1\/2\b/.test(hys) || hys.includes("failed")) hasWarn = true;
     }
+    if (!hasChecked) return { text: "Pending", tone: "muted" };
     return hasWarn ? { text: "Degraded", tone: "warn" } : { text: "Healthy", tone: "ok" };
   }
 
   function buildUptimeCell(w, statusText, plainHys) {
     const wrap = el("div", "uptime-strip-cell"), segs = el("span", "uptime-segments");
-    const rowHist = Array.isArray(w.recent_statuses) && w.recent_statuses.length ? w.recent_statuses.slice(-8) : [statusText];
+    const isPending = statusText === "PENDING" || statusText === "UNPOLLED" || String(w.hysteresis || "").toLowerCase() === "not run yet";
+    const rowHist = Array.isArray(w.recent_statuses) && w.recent_statuses.length ? w.recent_statuses.slice(-8) : [];
     const cnt = 8, pad = Math.max(0, cnt - rowHist.length);
     for (let i = 0; i < cnt; i += 1) {
       const seg = el("span", "uptime-seg");
@@ -115,8 +119,8 @@
       }
       segs.appendChild(seg);
     }
-    const hysTxt = plainHys(w.hysteresis);
-    const metaTxt = w.uptime_pct !== undefined && w.uptime_pct !== null ? (Number(w.uptime_pct).toFixed(1) + "% · " + hysTxt) : hysTxt;
+    const hysTxt = isPending ? "Not run yet" : plainHys(w.hysteresis);
+    const metaTxt = !isPending && w.uptime_pct !== undefined && w.uptime_pct !== null ? (Number(w.uptime_pct).toFixed(1) + "% · " + hysTxt) : hysTxt;
     wrap.append(segs, el("span", "tabular-nums card-meta", metaTxt));
     return wrap;
   }
@@ -129,6 +133,7 @@
     const getLabel = typeof h.getCheckLabel === "function" ? h.getCheckLabel : (k) => String(k || "—");
     const setPill = typeof h.setStatusPill === "function" ? h.setStatusPill : defaultSetStatusPill;
     const plainHys = typeof h.plainHysteresis === "function" ? h.plainHysteresis : defaultPlainHysteresis;
+    const destApi = globalScope.NetUtilsDestinations || globalScope.NetutilsDestinations;
     const groups = new Map();
     list.forEach((w) => {
       if (!w || typeof w !== "object") return;
@@ -151,11 +156,15 @@
       grpTr.appendChild(grpTd);
       frag.appendChild(grpTr);
       items.forEach((w) => {
-        const tr = document.createElement("tr"), statusText = String(w.health || "OK").toUpperCase();
+        const tr = document.createElement("tr"), statusText = String(w.health || "PENDING").toUpperCase();
         const pill = el("span", "va-pill", statusText);
         setPill(pill, pill.textContent);
-        const checkCell = el("div", "");
+        const checkCell = el("div", "dest-name-cell");
         checkCell.appendChild(el("span", "", getLabel(w.check)));
+        if (w.schedule) {
+          const schedTxt = destApi && typeof destApi.formatScheduleLabel === "function" ? destApi.formatScheduleLabel(w.schedule) : w.schedule;
+          checkCell.appendChild(el("span", "dest-sub tabular-nums", schedTxt));
+        }
         const pills = buildAssertionPills(w.assertions);
         if (pills) checkCell.appendChild(pills);
         const avgTxt = w.avg_ms !== undefined && w.avg_ms !== null ? Number(w.avg_ms).toFixed(1) : "—";

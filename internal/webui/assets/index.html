@@ -43,7 +43,7 @@
       <button id="demoBadgeBtn" class="va-pill deadbolt-pill demo-badge-btn" type="button" data-variant="status" data-state="warn" popovertarget="demoModePopover" aria-controls="demoModePopover" aria-expanded="false" hidden>DEMO</button>
       <div id="demoModePopover" class="va-popover demo-mode-popover" popover="auto" aria-label="Sample Mode Information">
         <div class="appearance-section-label">Sample Mode</div>
-        <p id="demoBannerText" class="demo-popover-copy">Offline demo telemetry — sanitized sample data with RFC 5737 documentation targets.</p>
+        <p id="demoBannerText" class="demo-popover-copy">Offline sample mode — sanitized example data with RFC 5737 targets.</p>
         <a id="exitDemoLink" class="va-btn va-btn-primary va-btn-sm" href="./">Return to Live Mode</a>
       </div>
     </div>
@@ -119,7 +119,7 @@
               <button class="rail-nav-btn" type="button" data-tool="ping" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 12 7 12 10 5 14 19 17 12 21 12"></polyline></svg><span class="rail-label">Ping</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
               <button class="rail-nav-btn" type="button" data-tool="multi-ping" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h8"></path><circle cx="19" cy="12" r="2"></circle><circle cx="15" cy="18" r="2"></circle></svg><span class="rail-label">Multi-Point Ping</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
               <button class="rail-nav-btn" type="button" data-tool="traceroute" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="18" r="2.5"></circle><circle cx="12" cy="6" r="2.5"></circle><circle cx="19" cy="18" r="2.5"></circle><path d="M6.8 16L10.5 8M13.5 8l3.7 8"></path></svg><span class="rail-label">Traceroute</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
-              <button class="rail-nav-btn" type="button" data-tool="path-autopsy" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg><span class="rail-label">Path Autopsy</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
+              <button class="rail-nav-btn" type="button" data-tool="path-autopsy" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg><span class="rail-label">Path Quality &amp; MTU</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
               <button class="rail-nav-btn" type="button" data-tool="geo-ping" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><line x1="3" y1="12" x2="21" y2="12"></line><path d="M12 3a13.5 13.5 0 0 1 0 18 13.5 13.5 0 0 1 0-18Z"></path></svg><span class="rail-label">Geo-Ping</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
               <button class="rail-nav-btn" type="button" data-tool="iperf3" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17V5M7 5L4 8M7 5l3 3M17 7v12M17 19l-3-3M17 19l3-3"></path></svg><span class="rail-label">iPerf3 Probe</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
               <button class="rail-nav-btn" type="button" data-tool="wan-speed" aria-current="false"><svg class="rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5a9 9 0 1 1 15 0"></path><line x1="12" y1="13" x2="16.5" y2="8.5"></line><circle cx="12" cy="13" r="1.5"></circle></svg><span class="rail-label">WAN Speed</span><span class="rail-active-dot" hidden aria-hidden="true"></span></button>
@@ -165,7 +165,7 @@
             <div class="command-bar-row">
               <select id="cmdModeSelect" class="va-select command-mode-select" aria-label="Protocol or preset"></select>
               <div id="cmdSchemeGroup" class="va-toolbar-joined va-tb-group va-segmented cmd-scheme-group" role="group" aria-label="Web protocol" hidden><button type="button" class="va-tb-btn va-seg-btn is-active" data-scheme="https" aria-pressed="true">HTTPS</button><button type="button" class="va-tb-btn va-seg-btn" data-scheme="http" aria-pressed="false">HTTP</button></div>
-              <input id="targetInput" name="target" class="va-input command-target-input" type="text" placeholder="1.1.1.1" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" enterkeyhint="go" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="targetSuggestList" aria-label="Destination Host, IP, or URL" aria-describedby="targetHint targetError" aria-invalid="false" data-error="targetError">
+              <input id="targetInput" name="target" class="va-input command-target-input" type="text" placeholder="Hostname, IP, or URL" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" enterkeyhint="go" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="targetSuggestList" aria-label="Destination Host, IP, or URL" aria-describedby="targetHint targetError" aria-invalid="false" data-error="targetError">
               <input id="discoverFilterInput" class="va-input command-target-input discover-filter-input" type="search" placeholder="Filter name, IP, or port…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Filter discovered services" hidden>
               <div class="command-bar-actions">
                 <button id="saveCurrentDestBtn" class="va-btn va-btn-secondary cmd-save-btn" type="button" aria-label="Save destination" title="Save destination"><svg class="cmd-star-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span class="visually-hidden">Save Destination</span></button>
@@ -187,13 +187,13 @@
                   <div class="va-field command-inline-num"><label for="cmdMaxHopsInput" class="va-label">Max Hops</label><input id="cmdMaxHopsInput" name="max_hops" class="va-input" type="number" min="1" max="30" value="30"></div>
                 </div>
                 <div id="wakeMacWrap" class="context-param-group" hidden>
-                  <div class="va-field command-inline-field"><label for="wakeMacInput" class="va-label">Device MAC Address</label><input id="wakeMacInput" name="mac" class="va-input" type="text" placeholder="00:00:5E:00:53:42" autocomplete="off" spellcheck="false" aria-describedby="wakeMacHint wakeMacError" aria-invalid="false" data-error="wakeMacError"><span id="wakeMacHint" class="va-field-hint" hidden>Select a saved device or enter a 6-pair MAC address.</span><span id="wakeMacError" class="va-field-error" role="alert" aria-live="polite"></span></div>
+                  <div class="va-field command-inline-field"><label for="wakeMacInput" class="va-label">Device MAC Address</label><input id="wakeMacInput" name="mac" class="va-input" type="text" placeholder="XX:XX:XX:XX:XX:XX" autocomplete="off" spellcheck="false" aria-describedby="wakeMacHint wakeMacError" aria-invalid="false" data-error="wakeMacError"><span id="wakeMacHint" class="va-field-hint" hidden>Select a saved device or enter a 6-pair MAC address.</span><span id="wakeMacError" class="va-field-error" role="alert" aria-live="polite"></span></div>
                   <div id="wakeMacChips" class="wake-mac-chips" role="group" aria-label="Saved Wake Devices"></div>
                 </div>
                 <div id="ipCalcOptsWrap" class="context-param-group" hidden>
                   <div class="va-field command-inline-num"><label for="ipSplitPrefixInput" class="va-label">Split /Prefix</label><input id="ipSplitPrefixInput" name="split_prefix" class="va-input" type="number" min="1" max="128" placeholder="26"></div>
                   <div class="va-field command-inline-num"><label for="ipSubnetsCountInput" class="va-label">Subnets</label><input id="ipSubnetsCountInput" name="subnets_count" class="va-input" type="number" min="1" max="64" placeholder="4"></div>
-                  <div class="va-field command-inline-field"><label for="ipSupernetInput" class="va-label">Supernet / Aggregate</label><input id="ipSupernetInput" name="supernet_cidrs" class="va-input" type="text" placeholder="192.0.2.0/24, 198.51.100.0/24" autocomplete="off" spellcheck="false"></div>
+                  <div class="va-field command-inline-field"><label for="ipSupernetInput" class="va-label">Supernet / Aggregate</label><input id="ipSupernetInput" name="supernet_cidrs" class="va-input" type="text" placeholder="Comma-separated CIDRs" autocomplete="off" spellcheck="false"></div>
                 </div>
                 <div id="lanOptsWrap" class="context-param-group" hidden>
                   <div class="lan-filter-group"><label for="lanFilterInput" class="va-label">Filter Devices / CIDR</label><input id="lanFilterInput" class="va-input" type="search" placeholder="Filter IP, host, MAC, vendor, or CIDR" autocomplete="off" spellcheck="false"></div>
@@ -211,17 +211,17 @@
                     <button id="diffSnapshotBtn" class="va-btn va-btn-secondary va-btn-sm" type="button">Compare</button>
                   </div>
                 </div>
-                <div id="httpCompareWrap" class="context-param-group" hidden><div id="webEndpointField" class="va-field command-inline-field"><label for="webEndpointInput" class="va-label">Path / Port</label><input id="webEndpointInput" name="web_endpoint" class="va-input" type="text" placeholder=":8080/healthz or /" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div><div id="httpCompareUrlField" class="va-field command-inline-field"><label for="httpCompareInput" class="va-label">Compare Endpoint URL</label><input id="httpCompareInput" name="compare_url" class="va-input" type="text" placeholder="https://example.org" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url"></div></div>
+                <div id="httpCompareWrap" class="context-param-group" hidden><div id="webEndpointField" class="va-field command-inline-field"><label for="webEndpointInput" class="va-label">Path / Port</label><input id="webEndpointInput" name="web_endpoint" class="va-input" type="text" placeholder=":8080/healthz or /" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div><div id="httpCompareUrlField" class="va-field command-inline-field"><label for="httpCompareInput" class="va-label">Compare Endpoint URL</label><input id="httpCompareInput" name="compare_url" class="va-input" type="text" placeholder="https://host/healthz" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url"></div></div>
                 <div id="geoPingOptsWrap" class="context-param-group" hidden><div class="va-field command-inline-field"><label for="geoRegionSelect" class="va-label">Region</label><select id="geoRegionSelect" name="geo_region" class="va-select va-select-compact"><option value="world">All Regions</option><option value="North America">North America</option><option value="Europe">Europe</option><option value="Asia-Pacific">Asia-Pacific</option><option value="South America">South America</option><option value="Oceania">Oceania</option><option value="custom">Custom Filter</option></select></div><div class="va-field command-inline-field"><label for="geoLocationInput" class="va-label">Location Filter</label><input id="geoLocationInput" name="geo_location" class="va-input" type="text" placeholder="US, DE, AS13335" autocomplete="off" autocapitalize="none" spellcheck="false"></div><div class="va-field command-inline-num"><label for="geoLimitInput" class="va-label">Probes</label><input id="geoLimitInput" name="geo_limit" class="va-input" type="number" min="1" max="16" value="6"></div></div>
                 <div id="iperfOptsWrap" class="context-param-group" hidden><div class="va-field command-inline-num"><label for="iperfPortInput" class="va-label">Port</label><input id="iperfPortInput" name="iperf_port" class="va-input" type="number" min="1" max="65535" value="5201"></div><div class="va-field command-inline-num"><label for="iperfDurationInput" class="va-label">Duration (s)</label><input id="iperfDurationInput" name="iperf_duration" class="va-input" type="number" min="1" max="15" value="5"></div><div class="va-field command-inline-num"><label for="iperfParallelInput" class="va-label">Streams</label><input id="iperfParallelInput" name="iperf_parallel" class="va-input" type="number" min="1" max="8" value="1"></div><div class="va-field command-inline-num"><label for="iperfBandwidthInput" class="va-label">UDP Mbps</label><input id="iperfBandwidthInput" name="iperf_bandwidth" class="va-input" type="number" min="1" max="1000" value="10"></div></div>
-                <div id="wanSpeedOptsWrap" class="context-param-group" hidden><div class="va-field command-inline-num"><label for="wanDurationInput" class="va-label">Duration (s)</label><input id="wanDurationInput" name="wan_duration" class="va-input" type="number" min="2" max="12" value="4"></div><div class="va-field command-inline-num"><label for="wanParallelInput" class="va-label">Streams</label><input id="wanParallelInput" name="wan_parallel" class="va-input" type="number" min="1" max="6" value="3"></div><div class="va-field command-inline-field"><label for="wanProbeUrlInput" class="va-label">RTT Probe URL</label><input id="wanProbeUrlInput" name="wan_probe_url" class="va-input" type="text" placeholder="Default (speed.cloudflare.com)" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url"></div></div>
+                <div id="wanSpeedOptsWrap" class="context-param-group" hidden><div class="va-field command-inline-num"><label for="wanDurationInput" class="va-label">Duration (s)</label><input id="wanDurationInput" name="wan_duration" class="va-input" type="number" min="2" max="12" value="4"></div><div class="va-field command-inline-num"><label for="wanParallelInput" class="va-label">Streams</label><input id="wanParallelInput" name="wan_parallel" class="va-input" type="number" min="1" max="6" value="3"></div><div class="va-field command-inline-field"><label for="wanProbeUrlInput" class="va-label">RTT Probe URL</label><input id="wanProbeUrlInput" name="wan_probe_url" class="va-input" type="text" placeholder="Optional HTTPS probe URL" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url"></div></div>
               </div>
             </div>
           </form>
           <div id="runProgressCard" class="run-progress-card command-progress-strip" role="status" aria-live="polite" aria-label="Active check progress" hidden>
             <div class="run-progress-main">
               <progress class="va-spinner" aria-label="Check in progress"></progress>
-              <div class="run-progress-copy"><strong id="runProgressLabel" class="run-progress-title">Running check…</strong><span id="runProgressHint" class="va-field-hint run-progress-hint">Probing destination and collecting telemetry.</span></div>
+              <div class="run-progress-copy"><strong id="runProgressLabel" class="run-progress-title">Running check…</strong><span id="runProgressHint" class="va-field-hint run-progress-hint">Probing destination and measuring results.</span></div>
             </div>
             <div class="run-progress-actions"><span id="runProgressTimer" class="va-pill tabular-nums" data-variant="tag">0.0s</span><button id="runCancelBtn" class="va-btn va-btn-ghost va-btn-sm va-btn-danger-ghost" type="button">Cancel</button></div>
           </div>
@@ -268,11 +268,11 @@
               <span class="kpi-label">Saved Destinations</span><span id="kpiDestinationsVal" class="kpi-value tabular-nums">—</span><span id="kpiDestinationsMeta" class="kpi-meta tabular-nums">0 pinned · 0 monitored</span>
             </button>
             <button id="kpiHistoryCard" type="button" class="va-kpi-card kpi-action-card" aria-label="Saved History Size — jump to Past Check Runs">
-              <span class="kpi-label">Saved History Size</span><span id="kpiHistorySizeVal" class="kpi-value kpi-value-compact tabular-nums">—</span><span id="kpiHistorySizeMeta" class="kpi-meta tabular-nums">0 saved runs (30d limit)</span>
+              <span class="kpi-label">Saved History Size</span><span id="kpiHistorySizeVal" class="kpi-value kpi-value-compact tabular-nums">—</span><span id="kpiHistorySizeMeta" class="kpi-meta tabular-nums">0 saved runs</span>
             </button>
           </div>
           <div id="historyWarmupBanner" class="va-banner warmup-banner" role="status" hidden>
-            <div class="banner-body"><svg class="banner-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg><span id="historyWarmupText">0 check runs saved — enable 5-minute monitoring on any destination for continuous uptime tracking.</span></div>
+            <div class="banner-body"><svg class="banner-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg><span id="historyWarmupText">0 check runs saved — enable scheduled monitoring on any destination for continuous uptime tracking.</span></div>
           </div>
           <div class="hairline-section history-timeline-card">
             <div class="card-header-row">
@@ -291,11 +291,11 @@
             <p id="historyScaleNote" class="va-field-hint history-scale-note" hidden></p>
           </div>
           <div id="cronHealthCard" class="hairline-section cron-health-card" tabindex="-1">
-            <div class="card-header-row"><h2 class="card-title">Scheduled Checks &amp; Destination Uptime</h2><span class="card-meta">5-minute automated monitoring</span></div>
+            <div class="card-header-row"><h2 class="card-title">Scheduled Checks &amp; Destination Uptime</h2><span class="card-meta">Recurring scheduled monitoring</span></div>
             <div id="watchlistEmptyState" class="va-empty-state" data-kind="empty" hidden>
-              <p class="empty-state-title">No automated 5-minute checks enabled yet.</p>
-              <p class="va-field-hint">Enable 5-minute monitoring on any saved destination to track uptime trends and alert after 2 failed checks.</p>
-              <button id="enableMonitoringBtn" class="va-btn va-btn-primary va-btn-sm" type="button">+ Enable 5-Min Monitoring</button>
+              <p class="empty-state-title">No automated scheduled checks enabled yet.</p>
+              <p class="va-field-hint">Enable scheduled monitoring on any saved destination to track uptime trends and alert after 2 failed checks.</p>
+              <button id="enableMonitoringBtn" class="va-btn va-btn-primary va-btn-sm" type="button">+ Enable Scheduled Monitoring</button>
             </div>
             <div id="watchlistTableWrap" class="va-table-scroll va-table-wrap" role="region" aria-label="Scheduled Checks" tabindex="0">
               <table id="watchlistTable" class="va-data-table"><thead><tr><th>Destination</th><th>Check</th><th>Status</th><th>Uptime &amp; Trend</th><th>Avg / Peak Time</th><th>Last Checked</th></tr></thead><tbody id="watchlistBody"></tbody></table>
@@ -389,7 +389,7 @@
           <script type="application/json" id="runExportPayload" class="qe-export-payload">{"markdown":"","tsv":""}</script>
         </article>
 
-        <footer id="telemetryFooter" class="telemetry-footer" aria-label="Workspace Telemetry">
+        <footer id="telemetryFooter" class="telemetry-footer" aria-label="Run Summary">
           <div id="telemetryMetrics" class="telemetry-metrics" role="status" aria-live="polite">
             <span class="telemetry-metric"><span class="telemetry-metric-label">Status</span><span class="telemetry-metric-val">Ready</span></span>
           </div>
@@ -457,14 +457,14 @@
           <input id="destIdInput" type="hidden" value="">
           <div class="va-form-grid">
             <div class="va-field"><label for="destNameInput" class="va-label">Display Name</label><input id="destNameInput" class="va-input" type="text" placeholder="Core Gateway" required aria-describedby="destNameError" aria-invalid="false" data-error="destNameError"><span id="destNameError" class="va-field-error" role="alert" aria-live="polite"></span></div>
-            <div class="va-field"><label for="destTargetInput" class="va-label">Target Host, IP, or URL</label><input id="destTargetInput" class="va-input" type="text" placeholder="192.0.2.1" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" required aria-describedby="destTargetError" aria-invalid="false" data-error="destTargetError"><span id="destTargetError" class="va-field-error" role="alert" aria-live="polite"></span></div>
+            <div class="va-field"><label for="destTargetInput" class="va-label">Target Host, IP, or URL</label><input id="destTargetInput" class="va-input" type="text" placeholder="Hostname, IP, or URL" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" required aria-describedby="destTargetError" aria-invalid="false" data-error="destTargetError"><span id="destTargetError" class="va-field-error" role="alert" aria-live="polite"></span></div>
             <div class="va-field"><label for="destCategorySelect" class="va-label">Category</label><select id="destCategorySelect" class="va-select"><option value="Core">Core</option><option value="Website &amp; API">Website &amp; API</option><option value="LAN">LAN</option><option value="Servers &amp; NAS">Servers &amp; NAS</option><option value="Containers">Containers</option><option value="Remote">Remote</option></select></div>
-            <div class="va-field"><label for="destMacInput" class="va-label">Wake MAC Address (Optional)</label><input id="destMacInput" class="va-input" type="text" placeholder="00:00:5E:00:53:42" aria-describedby="destMacError" aria-invalid="false" data-error="destMacError"><span id="destMacError" class="va-field-error" role="alert" aria-live="polite"></span></div>
+            <div class="va-field"><label for="destMacInput" class="va-label">Wake MAC Address (Optional)</label><input id="destMacInput" class="va-input" type="text" placeholder="XX:XX:XX:XX:XX:XX" aria-describedby="destMacError" aria-invalid="false" data-error="destMacError"><span id="destMacError" class="va-field-error" role="alert" aria-live="polite"></span></div>
           </div>
           <div class="va-field"><label for="destCheckSelect" class="va-label">Default Check</label><select id="destCheckSelect" class="va-select"></select></div>
           <div class="dest-toggles">
             <label class="checkbox-row"><input id="destPinnedCheck" type="checkbox"> <span>Pin to top bar for 1-click checks</span></label>
-            <label class="checkbox-row"><input id="destMonitorCheck" type="checkbox"> <span>Monitor automatically every 5 minutes</span></label>
+            <label class="checkbox-row"><input id="destMonitorCheck" type="checkbox"> <span id="destMonitorLabel">Monitor on recurring schedule</span></label>
           </div>
           <details id="destAssertionsDetails" class="dest-assertions-details">
             <summary>HTTP, TLS &amp; Body Assertions (Optional)</summary>
@@ -484,11 +484,11 @@
       </section>
       <div id="savedDestEmpty" class="va-empty-state" data-kind="empty" hidden>
         <p class="empty-state-title">No saved destinations yet.</p>
-        <p class="va-field-hint">Save frequent targets to pin 1-click checks and schedule automatic 5-minute monitoring.</p>
+        <p class="va-field-hint">Save frequent targets to pin 1-click checks and enable recurring scheduled monitoring.</p>
         <button id="emptyAddDestBtn" class="va-btn va-btn-secondary va-btn-sm" type="button">Add First Destination</button>
       </div>
       <div id="savedDestTableWrap" class="va-table-scroll va-table-wrap" role="region" aria-label="Saved Destinations" tabindex="0">
-        <table id="savedDestTable" class="va-data-table"><thead><tr><th>Destination</th><th>Default Check</th><th>Pinned</th><th>5-Min Monitor</th><th>Actions</th></tr></thead><tbody id="savedDestBody"></tbody></table>
+        <table id="savedDestTable" class="va-data-table"><thead><tr><th>Destination</th><th>Default Check</th><th>Pinned</th><th>Schedule</th><th>Actions</th></tr></thead><tbody id="savedDestBody"></tbody></table>
       </div>
     </div>
   </dialog>

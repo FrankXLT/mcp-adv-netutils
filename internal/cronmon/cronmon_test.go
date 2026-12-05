@@ -392,9 +392,9 @@ func TestBuildCronStatusCardAllPeriods(t *testing.T) {
 		assert.Equal(t, "FAIL", card.Status)
 		assert.NotEmpty(t, card.HealthStates)
 		require.Len(t, card.Rows, 3)
-		assert.Equal(t, "2/2 alert", card.Rows[0].Cells[3])
-		assert.Equal(t, "1/2 warn", card.Rows[1].Cells[3])
-		assert.Equal(t, "0/2 clear", card.Rows[2].Cells[3])
+		assert.Equal(t, "Alerting", card.Rows[0].Cells[3])
+		assert.Equal(t, "1/2 failed", card.Rows[1].Cells[3])
+		assert.Equal(t, "Healthy", card.Rows[2].Cells[3])
 
 		for _, style := range []string{ascii.StyleDefault, ascii.StyleQuick, ascii.StyleRich, ascii.StyleJSON} {
 			rendered, renderErr := ascii.Render(card, style)

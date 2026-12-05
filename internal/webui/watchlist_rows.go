@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,16 +27,16 @@ type dailyKeyAgg struct {
 }
 
 type watchGroup struct {
-	key, target, tool, node string
-	jobKeys                 map[string]struct{}
-	merged                  *store.CronStateRecord
-	assertions              *store.MonitorAssertions
+	key, target, tool, node, schedule string
+	jobKeys                           map[string]struct{}
+	merged                            *store.CronStateRecord
+	assertions                        *store.MonitorAssertions
 }
 
 type watchMergeInput struct {
-	key, target, tool, node string
-	state                   *store.CronStateRecord
-	assertions              *store.MonitorAssertions
+	key, target, tool, node, schedule string
+	state                             *store.CronStateRecord
+	assertions                        *store.MonitorAssertions
 }
 
 func buildStripDays(daily []store.CronDailyStat) []stripDay {
@@ -63,7 +64,7 @@ func buildStripDays(daily []store.CronDailyStat) []stripDay {
 		if a.count > 0 {
 			avg = roundTo(a.sum/float64(a.count), 2)
 		}
-		strip = append(strip, stripDay{Label: day, Status: status, AvgMs: avg, Detail: fmt.Sprintf("%d/%d ticks OK · avg %.1f ms", a.ok, a.count, avg)})
+		strip = append(strip, stripDay{Label: day, Status: status, AvgMs: avg, Detail: fmt.Sprintf("%d/%d checks OK · avg %.1f ms", a.ok, a.count, avg)})
 	}
 	return strip
 }
@@ -83,10 +84,13 @@ func buildWatchlistRows(items []cronmon.WatchItem, cronStatus *store.CronSummary
 			dailyByKey[d.JobKey] = c
 		}
 	}
-	// jobs arrive newest-first from ListJobs; keep up to 8 statuses per pair and reverse to oldest -> newest.
+	// jobs arrive newest-first from ListJobs; keep up to 8 scheduled cron statuses per pair and reverse to oldest -> newest.
 	jobDur, recentByPair := make(map[string]durAgg), make(map[string][]string)
 	for i := range jobs {
 		j := &jobs[i]
+		if !strings.EqualFold(strings.TrimSpace(j.Source), "cron") {
+			continue
+		}
 		pk, d := normalizeWatchPair(j.ToolName, j.Target), float64(j.DurationMS)
 		c := jobDur[pk]
 		c.sum, c.count, c.max = c.sum+d, c.count+1, max(c.max, d)
@@ -114,7 +118,7 @@ func buildWatchlistRows(items []cronmon.WatchItem, cronStatus *store.CronSummary
 			node = it.Assertions.Node
 		}
 		mergeWatchGroup(groups, &order, &watchMergeInput{
-			key: it.Key, target: it.Target, tool: it.Tool, node: node,
+			key: it.Key, target: it.Target, tool: it.Tool, node: node, schedule: it.Schedule,
 			state: st, assertions: it.Assertions,
 		})
 	}
@@ -143,7 +147,7 @@ func mergeWatchGroup(groups map[string]*watchGroup, order *[]string, in *watchMe
 	node := cronmon.DeriveNodeGroup(in.node, in.target)
 	if g == nil {
 		g = &watchGroup{
-			key: in.key, target: in.target, tool: in.tool, node: node,
+			key: in.key, target: in.target, tool: in.tool, node: node, schedule: strings.TrimSpace(in.schedule),
 			jobKeys: map[string]struct{}{in.key: {}}, assertions: cloneMonitorAssertions(in.assertions),
 		}
 		groups[pk] = g
@@ -157,6 +161,9 @@ func mergeWatchGroup(groups map[string]*watchGroup, order *[]string, in *watchMe
 		}
 		if g.node == "" || (!strings.HasPrefix(in.key, "dest_") && strings.TrimSpace(in.node) != "") {
 			g.node = node
+		}
+		if g.schedule == "" || (!strings.HasPrefix(in.key, "dest_") && strings.TrimSpace(in.schedule) != "") {
+			g.schedule = strings.TrimSpace(in.schedule)
 		}
 		if in.assertions != nil && (g.assertions == nil || !strings.HasPrefix(in.key, "dest_")) {
 			g.assertions = cloneMonitorAssertions(in.assertions)
@@ -187,21 +194,6 @@ func mergeWatchGroup(groups map[string]*watchGroup, order *[]string, in *watchMe
 }
 
 func makeWatchlistRow(g *watchGroup, dailyByKey map[string]dailyKeyAgg, jobStat durAgg, recent []string) watchlistRow {
-	health, hyst, lastTick := "OK", "Healthy", ""
-	if g.merged != nil {
-		if s := strings.ToUpper(strings.TrimSpace(g.merged.LastStatus)); s != "" {
-			health = s
-		}
-		switch {
-		case g.merged.ActiveAlert || g.merged.ConsecutiveNonOK >= 2:
-			hyst = "Alerting"
-		case g.merged.ConsecutiveNonOK == 1:
-			hyst = "1 failed check"
-		}
-		if g.merged.LastTickAt > 0 {
-			lastTick = time.Unix(g.merged.LastTickAt, 0).UTC().Format(time.RFC3339)
-		}
-	}
 	var dailySum float64
 	var dailyCount, ok, warn, fail int64
 	for jk := range g.jobKeys {
@@ -209,61 +201,50 @@ func makeWatchlistRow(g *watchGroup, dailyByKey map[string]dailyKeyAgg, jobStat 
 		dailySum, dailyCount = dailySum+a.sum, dailyCount+a.count
 		ok, warn, fail = ok+a.ok, warn+a.warn, fail+a.fail
 	}
-	var avgMS, maxMS float64
+	hasMergedTick := g.merged != nil && (g.merged.LastTickAt > 0 || strings.TrimSpace(g.merged.LastStatus) != "")
+	hasTick := hasMergedTick || (ok+warn+fail) > 0 || len(recent) > 0
+	health, hyst, lastTick := "PENDING", "Not run yet", ""
+	if hasMergedTick {
+		health, hyst = "OK", "Healthy"
+		if s := strings.ToUpper(strings.TrimSpace(g.merged.LastStatus)); s != "" {
+			health = s
+		}
+		switch {
+		case g.merged.ActiveAlert || g.merged.ConsecutiveNonOK >= 2:
+			hyst = "Alerting"
+		case g.merged.ConsecutiveNonOK > 0:
+			hyst = strconv.Itoa(g.merged.ConsecutiveNonOK) + "/2 failed"
+		}
+		if g.merged.LastTickAt > 0 {
+			lastTick = time.Unix(g.merged.LastTickAt, 0).UTC().Format(time.RFC3339)
+		}
+	} else if hasTick {
+		health, hyst = "OK", "Healthy"
+		if len(recent) > 0 {
+			health = recent[len(recent)-1]
+		}
+	}
+	var avgPtr, maxPtr, uptimePtr *float64
 	if dailyCount > 0 {
-		avgMS = roundTo(dailySum/float64(dailyCount), 2)
+		avgPtr = floatPtr(roundTo(dailySum/float64(dailyCount), 2))
+	} else if jobStat.count > 0 {
+		avgPtr = floatPtr(roundTo(jobStat.sum/float64(jobStat.count), 2))
 	}
 	if jobStat.count > 0 {
-		if avgMS == 0 {
-			avgMS = roundTo(jobStat.sum/float64(jobStat.count), 2)
-		}
-		maxMS = roundTo(jobStat.max, 2)
+		maxPtr = floatPtr(roundTo(jobStat.max, 2))
 	}
-	if maxMS == 0 && avgMS > 0 {
-		maxMS = avgMS
+	if total := ok + warn + fail; total > 0 {
+		uptimePtr = floatPtr(roundTo((float64(ok)/float64(total))*100, 1))
 	}
-	if len(recent) == 0 {
-		recent = fallbackRecentStatuses(ok, warn, fail, health, lastTick)
-	}
-	hasTick := g.merged != nil || len(recent) > 0
 	assertionStatus := health
-	if g.merged == nil && len(recent) > 0 {
+	if !hasMergedTick && len(recent) > 0 {
 		assertionStatus = recent[len(recent)-1]
 	}
 	return watchlistRow{
-		Key: g.key, Node: cronmon.DeriveNodeGroup(g.node, g.target),
+		Key: g.key, Node: cronmon.DeriveNodeGroup(g.node, g.target), Schedule: g.schedule,
 		Target: g.target, Check: g.tool, Health: health, Hysteresis: hyst,
-		AvgMS: avgMS, MaxMS: maxMS, LastTick: lastTick, RecentStatuses: recent,
+		AvgMS: avgPtr, MaxMS: maxPtr, UptimePct: uptimePtr,
+		LastTick: lastTick, RecentStatuses: recent,
 		Assertions: toWatchlistAssertionView(g.assertions, hasTick, assertionStatus),
 	}
-}
-
-func fallbackRecentStatuses(ok, warn, fail int64, health, lastTick string) []string {
-	total := ok + warn + fail
-	if total == 0 {
-		if lastTick != "" {
-			return []string{health}
-		}
-		return nil
-	}
-	n := int(min(total, maxRecentStatuses))
-	failSlots := int((fail*int64(n) + total/2) / total)
-	if fail > 0 && failSlots == 0 {
-		failSlots = 1
-	}
-	warnSlots := min(max(0, n-failSlots), int((warn*int64(n)+total/2)/total))
-	if warn > 0 && warnSlots == 0 && failSlots < n {
-		warnSlots = 1
-	}
-	counts := [3]int{n - failSlots - warnSlots, warnSlots, failSlots}
-	labels := [3]string{"OK", "WARN", "FAIL"}
-	out := make([]string, 0, n)
-	for idx := range 3 {
-		i := idx
-		if health == "OK" {
-			i = 2 - idx
-		}
-		out = append(out, slices.Repeat([]string{labels[i]}, counts[i])...)
-	}
-	return out
 }

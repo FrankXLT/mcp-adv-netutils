@@ -10,13 +10,13 @@
     },
     {
       id: "watcher", label: "Watcher", group: "Overview", mcpTool: "render_run_digest",
-      defaultTarget: "", placeholder: "", targetHint: "Scheduled 5-minute monitoring and archived check runs.",
+      defaultTarget: "", placeholder: "", targetHint: "Scheduled monitoring and archived check runs.",
       runButtonLabel: "Refresh History", supportsChart: false, hasCommandBar: false,
       modes: [{ value: "30d", label: "30-Day Digest" }, { value: "7d", label: "7-Day Digest" }, { value: "24h", label: "24-Hour Digest" }]
     },
     {
       id: "local-network", label: "Local Network", group: "Local Network", mcpTool: "recipe_lan_radar",
-      defaultTarget: "198.51.100.0/24", placeholder: "198.51.100.0/24 (optional)",
+      defaultTarget: "", placeholder: "CIDR subnet (optional)",
       targetHint: "Discover physical hardware, routed hosts, containers, and advertised services.",
       runButtonLabel: "Scan Network", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -27,7 +27,7 @@
     },
     {
       id: "subnet-scan", label: "Subnet Scanner", group: "Local Network", mcpTool: "recipe_lan_radar",
-      defaultTarget: "198.51.100.0/24", placeholder: "198.51.100.0/24",
+      defaultTarget: "", placeholder: "CIDR subnet",
       targetHint: "Probe local or cross-VLAN subnets via TCP connect/RST liveness and ARP.",
       runButtonLabel: "Scan Subnet", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -37,7 +37,7 @@
     },
     {
       id: "ping", label: "Ping", group: "Path & Ping", mcpTool: "ping",
-      defaultTarget: "1.1.1.1", placeholder: "1.1.1.1",
+      defaultTarget: "", placeholder: "Hostname or IP",
       targetHint: "Measure round-trip latency, jitter, and packet loss to a destination.",
       runButtonLabel: "Run Ping", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -48,14 +48,14 @@
     },
     {
       id: "multi-ping", label: "Multi-Point Ping", group: "Path & Ping", mcpTool: "recipe_diff_ping",
-      defaultTarget: "1.1.1.1", placeholder: "1.1.1.1",
+      defaultTarget: "", placeholder: "Hostname or IP",
       targetHint: "Compare latency from local adapter, gateway, ISP, and destination.",
       runButtonLabel: "Run Multi-Ping", supportsChart: true, hasCommandBar: true,
       modes: [{ value: "diff_ping", label: "Multi-Point" }]
     },
     {
       id: "traceroute", label: "Traceroute", group: "Path & Ping", mcpTool: "traceroute",
-      defaultTarget: "1.1.1.1", placeholder: "1.1.1.1",
+      defaultTarget: "", placeholder: "Hostname or IP",
       targetHint: "Trace router hops with per-probe RTT badges and ECMP responder details.",
       runButtonLabel: "Trace Route", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -66,15 +66,15 @@
       ]
     },
     {
-      id: "path-autopsy", label: "Path Autopsy", group: "Path & Ping", mcpTool: "recipe_path_autopsy",
-      defaultTarget: "198.51.100.44", placeholder: "198.51.100.44",
+      id: "path-autopsy", label: "Path Quality & MTU", group: "Path & Ping", mcpTool: "recipe_path_autopsy",
+      defaultTarget: "", placeholder: "Hostname or IP",
       targetHint: "Inspect hop-by-hop loss, jitter cycles, and path MTU limit.",
-      runButtonLabel: "Run Autopsy", supportsChart: true, hasCommandBar: true,
-      modes: [{ value: "autopsy", label: "MTR + MTU" }]
+      runButtonLabel: "Check Path", supportsChart: true, hasCommandBar: true,
+      modes: [{ value: "autopsy", label: "MTR + Path MTU" }]
     },
     {
       id: "geo-ping", label: "Geo-Ping", group: "Path & Ping", mcpTool: "geo_ping",
-      defaultTarget: "example.com", placeholder: "example.com",
+      defaultTarget: "", placeholder: "Hostname or domain",
       targetHint: "Measure latency, HTTP, DNS, or routes from global probe vantage points.",
       runButtonLabel: "Run Geo-Ping", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -86,7 +86,7 @@
     },
     {
       id: "iperf3", label: "iPerf3 Probe", group: "Path & Ping", mcpTool: "iperf3_probe",
-      defaultTarget: "192.0.2.20", placeholder: "iPerf3 server host or IP",
+      defaultTarget: "", placeholder: "iPerf3 server host or IP",
       targetHint: "Measure bounded TCP/UDP throughput, jitter, and loss against an iPerf3 server.",
       runButtonLabel: "Run iPerf3", supportsChart: true, hasCommandBar: true, allowSavedDest: false,
       modes: [
@@ -98,7 +98,7 @@
     },
     {
       id: "wan-speed", label: "WAN Speed", group: "Path & Ping", mcpTool: "wan_speed_test",
-      defaultTarget: "", optional: true, placeholder: "speed.cloudflare.com (default)",
+      defaultTarget: "", optional: true, placeholder: "Target host or server (optional)",
       targetHint: "Sweep multi-stream WAN download/upload speed, loaded latency, and bufferbloat.",
       runButtonLabel: "Run Speed Test", supportsChart: true, hasCommandBar: true, allowSavedDest: false,
       modes: [
@@ -109,7 +109,7 @@
     },
     {
       id: "port-scan", label: "Port Scanner", group: "Ports & Services", mcpTool: "tcp_port_scan",
-      defaultTarget: "192.0.2.10", placeholder: "192.0.2.10",
+      defaultTarget: "", placeholder: "Hostname or IP",
       targetHint: "Check which TCP ports accept connections and inspect connect latency.",
       runButtonLabel: "Scan Ports", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -141,7 +141,7 @@
     },
     {
       id: "dns", label: "DNS Lookup", group: "Web, DNS & Tools", mcpTool: "local_dns_query",
-      defaultTarget: "example.com", placeholder: "example.com",
+      defaultTarget: "", placeholder: "Domain name",
       targetHint: "Run parallel record sweeps (A..SOA) or inspect a single DNS record type.",
       runButtonLabel: "Lookup DNS", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -159,7 +159,7 @@
     },
     {
       id: "split-dns", label: "Split DNS", group: "Web, DNS & Tools", mcpTool: "split_dns_audit",
-      defaultTarget: "example.com", placeholder: "example.com",
+      defaultTarget: "", placeholder: "Domain name",
       targetHint: "Compare local router DNS answers against public encrypted resolvers.",
       runButtonLabel: "Audit Split DNS", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -169,7 +169,7 @@
     },
     {
       id: "http-tls", label: "Website and TLS", group: "Web, DNS & Tools", mcpTool: "recipe_diff_http",
-      defaultTarget: "example.com", placeholder: "example.com",
+      defaultTarget: "", placeholder: "Host, IP, or URL",
       targetHint: "Check HTTP-to-HTTPS redirect, phase timing waterfall, and TLS certificate health.",
       runButtonLabel: "Check Site & TLS", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -181,14 +181,14 @@
     },
     {
       id: "whois", label: "Whois", group: "Web, DNS & Tools", mcpTool: "whois_query",
-      defaultTarget: "example.com", placeholder: "example.com",
+      defaultTarget: "", placeholder: "Domain name",
       targetHint: "Retrieve domain registrar, name servers, and expiry dates.",
       runButtonLabel: "Lookup Whois", supportsChart: false, hasCommandBar: true,
       modes: [{ value: "whois", label: "Whois" }]
     },
     {
       id: "wol", label: "Wake on LAN", group: "Web, DNS & Tools", mcpTool: "recipe_wake_verify",
-      defaultTarget: "192.0.2.42", placeholder: "192.0.2.42 (host to verify, MAC in Options)",
+      defaultTarget: "", placeholder: "Target host or IP (MAC in Options)",
       targetHint: "Send a Wake-on-LAN magic packet and verify the device comes online.",
       runButtonLabel: "Send Wake", supportsChart: true, hasCommandBar: true,
       modes: [
@@ -198,7 +198,7 @@
     },
     {
       id: "ip-calc", label: "IP Calculator", group: "Web, DNS & Tools", mcpTool: "ip_subnet_calc",
-      defaultTarget: "192.0.2.0/24", placeholder: "192.0.2.0/24",
+      defaultTarget: "", placeholder: "CIDR subnet or IP",
       targetHint: "Compute CIDR boundaries, split into child subnets, or aggregate supernets.",
       runButtonLabel: "Calculate CIDR", supportsChart: false, hasCommandBar: true,
       modes: [

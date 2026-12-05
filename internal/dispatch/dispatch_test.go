@@ -234,7 +234,7 @@ func TestToolsRoundtripArchiveDigestAndAllStyles(t *testing.T) {
 	assert.Equal(t, ascii.StyleJSON, macOut.Style)
 	assert.Less(t, len(macOut.Output), ascii.MaxJSONBytes)
 	assertASCIIWidths(t, macOut)
-	assert.Contains(t, macOut.ASCII[ascii.StyleDefault], "LAA")
+	assert.Contains(t, macOut.ASCII[ascii.StyleDefault], "CONTAINER/VM")
 
 	var decodedJSON map[string]any
 	require.NoError(t, json.Unmarshal([]byte(macOut.Output), &decodedJSON))

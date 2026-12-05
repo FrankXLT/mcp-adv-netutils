@@ -11,7 +11,7 @@
     avg_dns_time_ms: "Average DNS (ms)", avg_connect_time_ms: "Average Connect (ms)",
     avg_tls_time_ms: "Average TLS (ms)", speed_mbps: "Speed (Mbps)", authenticatedData: "Authenticated Data",
     checkingDisabled: "Checking Disabled", ednsClientSubnet: "EDNS Client Subnet",
-    statusMessage: "Status Message", is_locally_administered: "Locally Administered",
+    statusMessage: "Status Message", is_locally_administered: "Container / VM MAC", physical_uaa: "Physical Hardware", virtual_laa: "Containers & VMs", is_laa: "Container / VM",
     expires_in_days: "Days Remaining", not_before: "Valid From", not_after: "Expires"
   };
 
@@ -20,7 +20,7 @@
     dns: "DNS", dnssec: "DNSSEC", edns: "EDNS", tls: "TLS", http: "HTTP", https: "HTTPS", tcp: "TCP",
     udp: "UDP", ptr: "PTR", url: "URL", uri: "URI", uris: "URIs", rtt: "Round-Trip", ttfb: "TTFB",
     snmp: "SNMP", arp: "ARP", wol: "Wake-on-LAN", cidr: "CIDR", ca: "CA", id: "ID", rx: "RX", tx: "TX",
-    laa: "LAA", uaa: "UAA", wireguard: "WireGuard", mdns: "mDNS", ssdp: "SSDP", mbps: "Mbps", ms: "ms", fdb: "FDB", sys: "System", oper: "Operational"
+    mac_type: "MAC Type", wireguard: "WireGuard", mdns: "mDNS", ssdp: "SSDP", mbps: "Mbps", ms: "ms", fdb: "MAC Table", uaa: "Physical", laa: "Container/VM", sys: "System", oper: "Operational"
   };
 
   const DNS_RCODES = {
@@ -241,7 +241,8 @@
     const summaryFacts = [["Subject", tls.subject || fmtCertName(leaf.subject) || d.domain || run.target || "—"], ["Issuer", tls.issuer || fmtCertName(leaf.issuer) || "—"], ["Protocol", tls.protocol || d.tls_version || "—"], ["Cipher", tls.cipher || d.cipher_suite || "—"], ["Chain Valid", yesNo(chainValid)], ["Days Remaining", daysLeft !== undefined ? String(daysLeft) : "—"]];
     const table = certs.length ? tbl(["Certificate", "Subject", "Issuer", "Expires", "Days Left"], certs.map((c, idx) => [idx === 0 ? "Leaf" : "Intermediate / Root", fmtCertName(c.subject) || "—", fmtCertName(c.issuer) || "—", fmtDateShort(c.not_after), c.is_expired ? "Expired" : (String(c.expires_in_days ?? 0) + " d")])) :
       (run.tls_health ? tbl(["Property", "Value"], [["Subject", tls.subject || "—"], ["Issuer", tls.issuer || "—"], ["Protocol", tls.protocol || "—"], ["Cipher", tls.cipher || "—"], ["Expires", fmtDateShort(tls.not_after)], ["Days Remaining", String(tls.days_remaining ?? "—")], ["Chain Valid", yesNo(Boolean(tls.valid))], ["Hostname Match", yesNo(Boolean(tls.hostname_match))]]) : null);
-    const chart = certs.length ? { title: "Certificate Validity (Days Remaining)", xName: "days", rows: certs.map((c, idx) => { const days = Number(c.expires_in_days ?? 0), expired = Boolean(c.is_expired || days < 0), invalid = (idx === 0 && (d.chain_valid === false || (run.tls_health && tls.valid === false))) || c.valid === false, role = idx === 0 ? "Leaf" : "Intermediate / Root", subj = fmtCertName(c.subject) || role; return barRow(role + ": " + subj, Math.max(0, days), expired ? (days < 0 ? "Expired (" + days + " d)" : "Expired") : (days + " d"), expired || invalid ? "fault" : (days <= 14 ? "warn" : "ok"), [subj, "Role: " + role, "Issuer: " + (fmtCertName(c.issuer) || "—")]); }) } : null;
+    const minDays = Number(tls.min_tls_days || 0);
+    const chart = certs.length ? { title: "Certificate Validity (Days Remaining)", xName: "days", rows: certs.map((c, idx) => { const days = Number(c.expires_in_days ?? 0), expired = Boolean(c.is_expired || days < 0), invalid = (idx === 0 && (d.chain_valid === false || (run.tls_health && tls.valid === false))) || c.valid === false, role = idx === 0 ? "Leaf" : "Intermediate / Root", subj = fmtCertName(c.subject) || role, warnDays = days <= 14 || (idx === 0 && minDays > 0 && days < minDays); return barRow(role + ": " + subj, Math.max(0, days), expired ? (days < 0 ? "Expired (" + days + " d)" : "Expired") : (days + " d"), expired || invalid ? "fault" : (warnDays ? "warn" : "ok"), [subj, "Role: " + role, "Issuer: " + (fmtCertName(c.issuer) || "—")]); }) } : null;
     return view(summaryFacts, table, chart);
   }
 
@@ -323,8 +324,8 @@
     const facts = [["Subnet", subnet], ["Total Devices", String(total)], ["Physical Hardware", String(phys)], ["Virtual / Containers", String(virt)]];
     if (d.probe_mode) facts.push(["Probe Mode", d.probe_mode]);
     if (!nbrs.length) facts.push(["Neighbor Table", total > 0 ? "Summary counts only (no per-host rows)" : "No ARP neighbors discovered"]);
-    const table = nbrs.length ? tbl(["IP Address", "Hostname", "MAC Address", "Vendor", "Segment"], nbrs.map((n) => [n.ip || "—", n.hostname || "—", n.mac || "—", n.vendor || "—", n.is_laa ? "Virtual MAC (Docker / VM)" : "Physical Hardware"])) : null;
-    return view(facts, table, (phys + virt > 0) ? { title: "Discovered Devices by Type", xName: "devices", rows: [barRow("Physical Hardware", phys, phys + " devices", "ok", ["Physical Hardware", phys + " hardware"]), barRow("Virtual / Containers", virt, virt + " devices", "info", ["Virtual / Containers", virt + " virtual"])] } : null);
+      const table = nbrs.length ? tbl(["IP Address", "Hostname", "MAC Address", "Vendor", "Segment"], nbrs.map((n) => [n.ip || "—", n.hostname || "—", n.mac || "—", n.vendor || "—", n.is_laa ? "Container / VM MAC" : "Physical Hardware"])) : null;
+    return view(facts, table, (phys + virt > 0) ? { title: "Discovered Devices by Type", xName: "devices", rows: [barRow("Physical Hardware", phys, phys + " devices", "ok", ["Physical Hardware", phys + " hardware"]), barRow("Containers & VMs", virt, virt + " devices", "info", ["Containers & VMs", virt + " containers/VMs"])] } : null);
   }
 
   function buildSubnetScanView(run, deps) {
@@ -352,7 +353,7 @@
       const table = tbl(["Index", "Port", "Status", "Speed", "Description"], ifcs.map((i) => [String(i.index), i.name || "—", i.oper_status || i.admin_status || "—", (i.speed_mbps ?? 0) + " Mbps", i.alias || i.mac || "—"])) ||
         tbl(["MAC Address", "Bridge Port", "Interface", "Status"], fdb.map((f) => [f.mac || "—", String(f.bridge_port ?? "—"), f.if_name || String(f.if_index ?? "—"), f.status || "—"])) ||
         tbl(["Local Port", "Interface", "Neighbor", "Remote Port"], nbrs.map((n) => [String(n.local_port ?? "—"), n.if_name || "—", n.sys_name || n.chassis_id || "—", n.port_id || n.port_desc || "—"]));
-      return view([["Target", d.target || run.target || "—"], ["System Name", d.sys_name || "—"], ["Uptime", d.sys_uptime || "—"], ["Interfaces", String(ifcs.length)], ["FDB Entries", String(fdb.length)]], table, ifcs.length ? { title: "Switch Port Speeds (Mbps)", xName: "Mbps", rows: ifcs.slice(0, 16).map((i) => barRow(i.name || ("Port " + i.index), Number(i.speed_mbps || 0), (i.speed_mbps || 0) + " Mbps", String(i.oper_status || "").toLowerCase() === "up" ? "ok" : "warn", [i.name || ("Port " + i.index), "Status: " + (i.oper_status || "—")])) } : null);
+      return view([["Target", d.target || run.target || "—"], ["System Name", d.sys_name || "—"], ["Uptime", d.sys_uptime || "—"], ["Interfaces", String(ifcs.length)], ["MAC Table Entries", String(fdb.length)]], table, ifcs.length ? { title: "Switch Port Speeds (Mbps)", xName: "Mbps", rows: ifcs.slice(0, 16).map((i) => barRow(i.name || ("Port " + i.index), Number(i.speed_mbps || 0), (i.speed_mbps || 0) + " Mbps", String(i.oper_status || "").toLowerCase() === "up" ? "ok" : "warn", [i.name || ("Port " + i.index), "Status: " + (i.oper_status || "—")])) } : null);
     }
     const keys = Object.keys(d).filter((k) => d[k] !== undefined && d[k] !== null && d[k] !== "");
     return view([["Switch", run.target || "—"], ["Port", d.port || "—"], ["Link State", d.link || "—"], ["Speed", (d.speed_mbps ?? 0) + " Mbps"]], tbl(["Metric", "Value"], keys.map((k) => [humanizeKey(k), formatValueHuman(d[k])])), null);
@@ -361,13 +362,13 @@
   function formatMacAssignment(d) {
     const src = d && typeof d === "object" ? d : {}, low = String(src.address_type || src.assignment || "").toLowerCase();
     if (low.includes("multicast")) return "Multicast";
-    if (low.includes("laa") || low.includes("locally_administered") || low.includes("virtual") || src.is_locally_administered === true) return "Virtual MAC (Docker / VM)";
+    if (low.includes("laa") || low.includes("locally_administered") || low.includes("virtual") || src.is_locally_administered === true) return "Container / VM MAC";
     if (low.includes("uaa") || low.includes("physical") || src.is_locally_administered === false) return "Physical Hardware";
     return src.address_type || src.assignment || "Unknown";
   }
 
   const buildMacLookupView = (run) => { const d = run.data || {}, facts = [["MAC Address", d.normalized_mac || d.mac || run.target || "—"], ["Vendor", d.vendor || "Unknown"], ["Assignment", formatMacAssignment(d)]]; if (d.oui) facts.push(["OUI Prefix", d.oui]); return view(facts, tbl(["Property", "Value"], facts), null); };
-  const buildWolView = (run) => { const d = run.data || {}, mac = d.normalized_mac || d.mac || run.target || "—", bcast = d.broadcast_ip || "255.255.255.255", port = String(d.port ?? 9), sent = yesNo(d.success !== undefined ? d.success : String(run.status || "OK").toUpperCase() === "OK"); return view([["Target MAC", mac], ["Broadcast IP", bcast], ["UDP Port", port], ["Packet Sent", sent]], tbl(["Property", "Value"], [["Target MAC", mac], ["Broadcast IP", bcast], ["UDP Port", port], ["Packet Sent", sent], ["Outcome", d.message || run.summary || "Magic packet sent"]]), null); };
+  const buildWolView = (run) => { const d = run.data || {}, mac = d.normalized_mac || d.mac || run.target || "—", bcast = d.broadcast_ip || "255.255.255.255", port = String(d.port ?? "—"), sentFlag = d.packet_sent ?? d.success, sent = typeof sentFlag === "boolean" ? yesNo(sentFlag) : "—"; return view([["Target MAC", mac], ["Broadcast IP", bcast], ["UDP Port", port], ["Packet Sent", sent]], tbl(["Property", "Value"], [["Target MAC", mac], ["Broadcast IP", bcast], ["UDP Port", port], ["Packet Sent", sent], ["Outcome", d.message || run.summary || "—"]]), null); };
   const buildDiffHttpView = (run, deps) => { const d = run.data || {}, eps = toArr(d.endpoints).filter((e) => e && typeof e === "object"); return eps.length <= 1 ? view([], null, null) : view([], tbl(["URL", "Status", "DNS", "TCP", "TLS", "First Byte", "Total", "Issuer"], eps.map((e) => [e.url || "—", e.status_text || (e.status_code ? (String(e.status_code) + " " + String(e.status || "OK")) : String(e.status || "Failed")), e.dns_ms > 0 ? fmtMs(e.dns_ms, deps) : "—", e.tcp_ms > 0 ? fmtMs(e.tcp_ms, deps) : "—", e.tls_ms > 0 ? fmtMs(e.tls_ms, deps) : "—", e.ttfb_ms > 0 ? fmtMs(e.ttfb_ms, deps) : "—", e.total_ms > 0 ? fmtMs(e.total_ms, deps) : "—", fmtCertName(e.issuer) || "—"])), null); };
 
   function buildRecipeView(run, deps) {
@@ -460,11 +461,16 @@
     if (t === "watcher" || r.tool === "render_run_digest") { const ws = watcherSummary || {}, hasTgt = Number(ws.total_targets ?? 0) > 0 && ws.cron_health_pct != null && Number.isFinite(Number(ws.cron_health_pct)); return { metrics: [m("UPTIME", hasTgt ? Number(ws.cron_health_pct).toFixed(1) + "%" : "—"), m("PROBLEMS", ws.active_alerts ?? 0), m("TARGETS", ws.saved_destinations ?? 0), m("SAVED", ws.retained_jobs ?? 0)], meta: ws.archive_mb != null ? Number(ws.archive_mb).toFixed(1) + " MB" : "" }; }
     if (t === "traceroute" || t === "path-autopsy" || r.tool === "traceroute" || r.tool === "mtr_path_quality" || r.tool === "recipe_path_autopsy") {
       const hops = toArr(d.hops).length ? toArr(d.hops) : (d.mtr && toArr(d.mtr.hops).length ? toArr(d.mtr.hops) : toArr(d.traceroute && d.traceroute.hops));
-      const probes = hops.reduce((a, h) => a + (toArr(h.probes).length || toArr(h.rtt_ms).length || (h.sent || 3)), 0);
+      let hasProbes = false;
+      const probes = hops.reduce((a, h) => {
+        const cnt = toArr(h.probes).length || toArr(h.rtt_ms).length || (Number(h.sent) > 0 ? Number(h.sent) : 0);
+        if (cnt > 0) hasProbes = true;
+        return a + cnt;
+      }, 0);
       const silent = d.silent_transit_hops ?? hops.filter((h, i) => isSilentHop(h, i, hops, Boolean(d.reached_destination ?? d.reached))).length;
-      return { metrics: [m("HOPS", hops.length), m("PROBES", probes), m("SILENT", silent), m("ERR", hops.filter((h) => h.timed_out || Number(h.loss_pct || 0) >= 100).length), m("TOTAL", formatDuration(dur))], meta: d.probe_mode || "" };
+      return { metrics: [m("HOPS", hops.length), m("PROBES", hasProbes ? probes : "—"), m("SILENT", silent), m("ERR", hops.filter((h) => h.timed_out || Number(h.loss_pct || 0) >= 100).length), m("TOTAL", formatDuration(dur))], meta: d.probe_mode || "" };
     }
-    if (t === "ping" || t === "multi-ping" || r.tool === "ping" || r.tool === "recipe_diff_ping") { const ps = computePingFooterStats(r, d); return { metrics: [m("SENT", ps.sent), m("RECV", ps.recv), m("LOSS", ps.loss), m("MIN", formatDuration(ps.minMs)), m("AVG", formatDuration(ps.avgMs)), m("MAX", formatDuration(ps.maxMs)), m("MDEV", formatDuration(d.stdev_ms))], meta: r.target || "" }; }
+    if (t === "ping" || t === "multi-ping" || r.tool === "ping" || r.tool === "recipe_diff_ping") { const ps = computePingFooterStats(r, d); return { metrics: [m("SENT", ps.sent), m("RECV", ps.recv), m("LOSS", ps.loss), m("MIN", formatDuration(ps.minMs)), m("AVG", formatDuration(ps.avgMs)), m("MAX", formatDuration(ps.maxMs)), m("JITTER", formatDuration(d.jitter_ms ?? d.stdev_ms))], meta: r.target || "" }; }
     if (t === "dns" || t === "split-dns" || r.tool === "local_dns_query" || r.tool === "remote_dns_query" || r.tool === "split_dns_audit") { const ans = toArr(d.answer), types = new Set(ans.map((a) => a.typeName || a.type).filter(Boolean)); return { metrics: [m("ANSWERS", ans.length || toArr(d.comparisons).length), m("TYPES", types.size || toArr(d.record_timings).length), m("TIME", formatDuration(d.query_duration_ms || dur))], meta: d.resolver || "" }; }
     if (t === "port-scan" || r.tool === "tcp_port_scan" || r.tool === "recipe_host_card") { const ports = toArr(d.ports).length ? toArr(d.ports) : toArr(d.open_ports), open = d.open_count ?? ports.filter((p) => String(p.state || "open").toLowerCase() === "open").length; return { metrics: [m("SCANNED", ports.length), m("OPEN", open), m("TIME", formatDuration(dur))], meta: d.ip || r.target || "" }; }
     if (t === "local-network" || t === "subnet-scan" || t === "upnp" || t === "bonjour" || r.tool === "recipe_lan_radar" || r.tool === "arp_neighbor_sweep" || r.tool === "subnet_scan" || r.tool === "mdns_ssdp_discover") {
@@ -475,7 +481,11 @@
     if (t === "ip-calc" || r.tool === "ip_subnet_calc") return { metrics: [m("VERSION", d.version || "IPv4"), m("USABLE", d.usable_hosts || "—"), m("SUBNETS", toArr(d.subnets).length), m("SCOPE", d.scope || "—")], meta: d.canonical_cidr || "" };
     if (t === "http-tls" || r.tool === "http_ping" || r.tool === "recipe_diff_http" || r.tool === "tls_certificate_check") { const tls = r.tls_health || {}, eps = toArr(d.endpoints), pri = eps.find((e) => e && !e.port_closed && e.total_ms > 0) || eps[0] || {}, leaf = toArr(d.peer_certificates)[0], certDays = (tls.days_remaining != null && (tls.subject || tls.not_after || tls.is_expired) ? tls.days_remaining : undefined) ?? (leaf && leaf.expires_in_days) ?? pri.expires_in_days ?? d.tls_expiry_days; return { metrics: [m("STATUS", d.verdict || d.status_code || r.status || "OK"), m("TOTAL", formatDuration(d.avg_total_time_ms || pri.total_ms || dur)), m("CERT DAYS", certDays ?? "—"), m("PROTO", d.protocol_summary || tls.protocol || d.tls_version || "—")], meta: r.target || "" }; }
     if (t === "whois" || r.tool === "whois_query") { const rows = typeof d.result === "string" && d.result.trim() ? parseWhoisLines(d.result) : [], f = (lbl) => { const x = rows.find((y) => y[0] === lbl); return x ? x[1] : ""; }; return { metrics: [m("DOMAIN", d.domain || f("Domain") || r.target || "—"), m("REGISTRAR", d.registrar || f("Registrar") || "—"), m("EXPIRES", fmtDateShort(d.expiry_date || d.expires || f("Registry Expiry Date")))], meta: formatDuration(dur) }; }
-    if (t === "wol" || r.tool === "wol_wake" || r.tool === "recipe_wake_verify") return { metrics: [m("MAC", d.normalized_mac || d.mac || r.target || "—"), m("PORT", d.port ?? 9), m("SENT", yesNo(d.success ?? true))], meta: formatDuration(dur) };
+    if (t === "wol" || r.tool === "wol_wake" || r.tool === "recipe_wake_verify") {
+      const wol = (d.wol && typeof d.wol === "object") ? d.wol : d;
+      const sentFlag = typeof wol.packet_sent === "boolean" ? wol.packet_sent : (typeof wol.success === "boolean" ? wol.success : (typeof d.packet_sent === "boolean" ? d.packet_sent : (typeof d.success === "boolean" ? d.success : undefined)));
+      return { metrics: [m("MAC", wol.normalized_mac || d.normalized_mac || wol.mac || d.mac || r.target || "—"), m("PORT", wol.port ?? d.port ?? "—"), m("SENT", sentFlag == null ? "—" : yesNo(sentFlag))], meta: formatDuration(dur) };
+    }
     return { metrics: [m("STATUS", r.status || "Ready"), m("TARGET", r.target || "—"), m("ELAPSED", formatDuration(dur))], meta: "" };
   }
 

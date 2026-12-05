@@ -19,8 +19,8 @@
   };
 
   const TOOL_HINTS = {
-    mtr_path_quality: "Probing hops in parallel waves (typically 2-5s)...",
-    recipe_path_autopsy: "Probing hops in parallel waves (typically 2-5s)...",
+    mtr_path_quality: "Probing hops in parallel waves...",
+    recipe_path_autopsy: "Probing hops in parallel waves...",
     traceroute: "Tracing route with ICMP/TCP/UDP fallback...",
     recipe_diff_ping: "Measuring round-trip latency and jitter...",
     ping: "Measuring round-trip latency and jitter...",

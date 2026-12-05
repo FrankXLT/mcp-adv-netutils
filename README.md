@@ -19,10 +19,10 @@ Every diagnostic run is automatically persisted to a bounded **30-day SQLite WAL
 
 ## Four Core Design Principles
 
-1. **Host-First & Dual-Vantage Diagnostics**: Enter a bare host or IP once (`api.example.com` or `1.1.1.1`). Recipes probe **HTTP + HTTPS** redirects concurrently, compare local DNS against direct-IP public DoH, walk 4-stage ICMP/TCP ladders, and separate physical `UAA` NICs from ephemeral container `LAA` MACs.
+1. **Host-First & Dual-Vantage Diagnostics**: Enter a bare host or IP once (`api.example.com` or `192.0.2.10`). Recipes probe **HTTP + HTTPS** redirects concurrently, compare local DNS against direct-IP public DoH, walk 4-stage ICMP/TCP ladders, and separate **Physical Hardware** NICs from ephemeral **Containers & VMs**.
 2. **Two-Doorway Isolation & Passphrase Deadbolt**: Separate remote `/{PATH_SECRET}/mcp` + `/web` access from RFC1918-gated `/lan/{LAN_MCP_TOKEN}/mcp` and `/sse`, block link-local metadata CIDRs (`169.254.0.0/16`) via `TargetGuard`, and lock sensitive tools behind a 5-layer SHA-256 Deadbolt (`30m` sliding session TTL).
 3. **Dual-Surface Craft — Network Studio & Three-Tier Terminal Cards**: Inspect interactive ECharts waterfalls, `A+..F` bufferbloat grades, and saved/recent combobox lists in `/web`, or receive crisp zero-clip `default` (`72c`), `quick` (`<=40c`), and `rich` (`76c`) ASCII reports directly inside terminal and AI chat clients.
-4. **Thirty-Day SQLite Archive & Two-Tick Incident Watcher**: Pure-Go `modernc.org/sqlite` retains job history for 30 days under a `256 MB` reaper, suppresses transient 1-tick blips, and logs persistent `2/2` alert transitions alongside per-destination uptime strips.
+4. **Thirty-Day SQLite Archive & Two-Tick Incident Watcher**: Pure-Go `modernc.org/sqlite` retains job history for 30 days under a `256 MB` reaper, suppresses transient 1-tick blips, and logs persistent **`Alerting`** state transitions alongside per-destination uptime strips.
 
 ## Network Studio & Terminal Previews
 

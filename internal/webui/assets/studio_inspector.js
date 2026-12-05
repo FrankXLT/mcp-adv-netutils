@@ -139,11 +139,9 @@
       pre.textContent = JSON.stringify(rawPayload, null, 2);
       frag.appendChild(pre);
     } else {
-      const narrative = tab.id === "overview" ? (tab.narrative || (spec && spec.narrative) || "") : "";
-      if (narrative) frag.appendChild(el("p", "inspector-narrative", narrative));
       if (tab.rows && tab.rows.length) frag.appendChild(renderKvList(tab.rows));
       if (tab.services && tab.services.length) frag.appendChild(renderServicesList(tab.services));
-      if (!narrative && (!tab.rows || !tab.rows.length) && (!tab.services || !tab.services.length)) {
+      if ((!tab.rows || !tab.rows.length) && (!tab.services || !tab.services.length)) {
         frag.appendChild(el("p", "va-field-hint", "No additional fields recorded."));
       }
     }

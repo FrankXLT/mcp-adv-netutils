@@ -156,7 +156,7 @@
       { label: "Auth Mode", value: d.authenticated ? "Token" : "Public", meta: d.status || (outcome && outcome.status) || "" }
     ]);
     if (!probes.length) {
-      ledgerHost.replaceChildren(strip, el("p", "va-field-hint", "No regional probe telemetry recorded."));
+      ledgerHost.replaceChildren(strip, el("p", "va-field-hint", "No regional probe results recorded."));
       return true;
     }
     const scaleMax = maxScale(probes.map((p) => Math.max(posNum(p.max_rtt_ms), posNum(p.avg_rtt_ms), posNum(p.ttfb_ms))));
@@ -200,7 +200,7 @@
         : { label: "Retransmits", value: String(posNum(d.retransmits)), meta: d.server_version ? "iPerf3 " + d.server_version : "" }
     ]);
     if (!intervals.length) {
-      ledgerHost.replaceChildren(strip, el("p", "va-field-hint", "No iPerf3 interval telemetry recorded."));
+      ledgerHost.replaceChildren(strip, el("p", "va-field-hint", "No iPerf3 interval data recorded."));
       return true;
     }
     const scaleMax = maxScale(intervals.map((iv) => posNum(iv && iv.mbps)));
@@ -251,7 +251,7 @@
       { label: "Download", value: posNum(d.download_mbps) > 0 ? posNum(d.download_mbps).toFixed(1) + " Mbps" : "—", meta: d.download_bytes ? fmtBytes(d.download_bytes) : "" },
       { label: "Upload", value: posNum(d.upload_mbps) > 0 ? posNum(d.upload_mbps).toFixed(1) + " Mbps" : "—", meta: d.upload_bytes ? fmtBytes(d.upload_bytes) : "" },
       { label: "Idle Latency", value: fmtMs(idle.median_ms ?? idle.avg_ms), meta: posNum(idle.p95_ms) > 0 ? "P95 " + fmtMs(idle.p95_ms) : "" },
-      { label: "Bufferbloat Grade", valueNode: gradeWrap, meta: (d.samples && d.samples.length ? d.samples.length + " telemetry samples" : "") }
+      { label: "Bufferbloat Grade", valueNode: gradeWrap, meta: (d.samples && d.samples.length ? d.samples.length + " samples" : "") }
     ]);
     const phases = [
       { name: "Idle Baseline", isIdle: true, mbps: 0, stats: idle, bloat: 0 },
@@ -262,7 +262,8 @@
     const tbody = document.createElement("tbody");
     phases.forEach((ph) => {
       const st = ph.stats || {}, med = posNum(st.median_ms) || posNum(st.avg_ms), p95 = posNum(st.p95_ms) || posNum(st.max_ms);
-      const bTone = ph.isIdle ? "muted" : (ph.bloat >= 100 ? "fault" : (ph.bloat >= 30 ? "warn" : "ok"));
+      const samples = Number(st.samples ?? 0), isFault = samples === 0 || (!ph.isIdle && !(posNum(ph.mbps) > 0)) || ph.bloat >= 400;
+      const bTone = isFault ? "fault" : (ph.bloat >= 60 ? "warn" : (ph.isIdle ? "muted" : "ok"));
       const tr = makeClickableRow(() => inspectSpec({
         kind: "wan-phase", title: ph.name, subtitle: (outcome && outcome.target) || d.target || "WAN Speed & Bufferbloat",
         overviewRows: [
