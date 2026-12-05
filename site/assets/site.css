@@ -302,11 +302,22 @@
     border-inline-start: 3px solid var(--accent-primary); border-radius: var(--radius-sm);
     background: var(--bg-elevated); color: var(--text-secondary); font-size: var(--ts-base); line-height: 1.6;
   }
-  .doc-table-wrap, .va-table-wrap { container-type: inline-size; container-name: doc-table; margin-block: 1.1rem; }
+  .doc-table-wrap, .va-table-wrap { container-type: inline-size; container-name: doc-table; margin-block: 1.1rem; max-inline-size: 100%; overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-surface); }
+  .ov-doc-map-table { inline-size: 100%; border-collapse: collapse; font-size: var(--ts-sm); line-height: 1.5; }
+  .ov-doc-map-table :is(th, td) { padding: 0.65rem 0.9rem; border-block-end: 1px solid var(--border-subtle); text-align: start; }
+  .ov-doc-map-table thead th { background: var(--bg-subtle); font-family: var(--font-mono); font-size: var(--ts-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+  .ov-doc-map-table tbody tr:last-child td { border-block-end: 0; }
+  .ov-doc-map-table a { color: var(--accent-primary); font-weight: 600; }
   @container doc-table (max-width: 520px) {
     .doc-table-wrap table, .va-table-wrap table, .doc-table-wrap :is(td, th) code, .va-table-wrap :is(td, th) code { font-size: var(--ts-xs); }
     .doc-table-wrap th, .doc-table-wrap td, .va-table-wrap th, .va-table-wrap td { padding: 0.42rem 0.55rem; white-space: normal; }
   }
+  .doc-details { border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-surface); overflow: hidden; }
+  .doc-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.85rem 1rem; min-block-size: 44px; cursor: pointer; font-size: var(--ts-sm); font-weight: 600; color: var(--text-primary); background: var(--bg-elevated); list-style: none; }
+  .doc-details > summary::-webkit-details-marker { display: none; }
+  .doc-details > summary::after { content: "+"; font-family: var(--font-mono); font-weight: 700; color: var(--accent-primary); }
+  .doc-details[open] > summary::after { content: "−"; }
+  .doc-details-body { padding: 1rem; border-block-start: 1px solid var(--border-subtle); }
 
   /* Minimal Borderless Footer */
   .site-footer { margin-block-start: 1rem; padding-block: 1.5rem 2.25rem; background: var(--bg-elevated); color: var(--text-secondary); font-size: var(--ts-sm); }

@@ -4,7 +4,7 @@ scripts/site_search_index.py — Scoped-First Search Index Builder.
 
 Builds `search-index.json` compatible with both local `oaw_search.js` and the
 OAW hub `FrankXLT.github.io`, indexing Overview sections, all 20 Demo views,
-all 10 Docs chapters + subsections, all 8 Workflows, and all 38 MCP tools.
+all 9 Four-Layer Docs guides + subsections, and all 38 MCP tools.
 """
 from __future__ import annotations
 
@@ -154,7 +154,7 @@ def _index_demo_views(studio_views: list[dict[str, Any]]) -> list[dict[str, Any]
 
 
 def _subsection_snippets(ch_html: str) -> dict[str, str]:
-    matches = list(re.finditer(r'<h2\s+id="([^"]+)">([\s\S]*?)</h2>', ch_html))
+    matches = list(re.finditer(r'<h2\s+id="([^"]+)"[^>]*>([\s\S]*?)</h2>', ch_html))
     snippets: dict[str, str] = {}
     for idx, m in enumerate(matches):
         end = matches[idx + 1].start() if idx + 1 < len(matches) else len(ch_html)
@@ -205,10 +205,10 @@ def _index_mcp_tools(mcp_tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
             name,
             "Docs",
             cat,
-            "./docs/#ch-tools",
+            "./docs/#doc-reference",
             desc,
             kw,
-            chapter_id="ch-tools",
+            chapter_id="doc-reference",
             tool_id=name,
             tool_name=name,
         ))

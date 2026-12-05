@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/site_docs_compiler.py — Unified 10-Chapter OAW Docs Compiler."""
+"""scripts/site_docs_compiler.py — Four-Layer 9-Guide OAW Docs Compiler (v2.5.0)."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -7,9 +7,71 @@ import html
 import json
 from pathlib import Path
 import re
+import struct
 from typing import Any
 
-GROUPS = ["Getting Started", "Architecture and Studio", "Tools and Operations", "Workflows and Releases"]
+GROUPS = ["Why & First Run", "Workflows", "Architecture", "Reference"]
+
+CHAPTER_SPECS: list[tuple[str, int, str, str, str, str, list[str]]] = [
+    ("doc-overview", 1, GROUPS[0], "docs/OVERVIEW.md", "Overview",
+     "Problem space, two-surface diagnostic model, and core v2.5.0 capabilities.",
+     ["overview", "v2.5.0", "studio", "recipes", "38 tools", "mcp"]),
+    ("doc-concepts", 2, GROUPS[0], "docs/CONCEPTS.md", "Use Cases & Concepts",
+     "Host-first resolution, Auto (HTTP + HTTPS), Three-Tier ASCII, Saved Destinations & Deadbolt.",
+     ["concepts", "host-first", "auto", "ascii", "saved destinations", "deadbolt", "watcher"]),
+    ("doc-quickstart", 3, GROUPS[0], "docs/QUICKSTART.md", "Quickstart & Clients",
+     "Run a container or pure-Go binary in two minutes and wire Claude, Gemini, Cursor, or VS Code.",
+     ["quickstart", "docker", "stdio", "claude", "gemini", "cursor", "vscode", "pass_hash"]),
+    ("doc-everyday-workflows", 4, GROUPS[1], "docs/EVERYDAY_WORKFLOWS.md", "Everyday Workflows",
+     "Website/TLS redirects, Split-DNS audits, 4-stage ping ladders, LAN Radar, WAN bloat & Watcher.",
+     ["workflows", "diff_http", "diff_dns", "diff_ping", "lan_radar", "wan_speed", "cron"]),
+    ("doc-studio-tour", 5, GROUPS[1], "docs/STUDIO_TOUR.md", "Studio & Card Guide",
+     "Annotated 1440px, 900px, and 390px Studio captures, ASCII tiers, and practical metric callouts.",
+     ["studio", "screenshots", "foldable", "mobile", "practical action", "echart", "combobox"]),
+    ("doc-architecture", 6, GROUPS[2], "docs/ARCHITECTURE.md", "Architecture & Security",
+     "Two-Doorway transport isolation, 5-layer Deadbolt FSM, SSRF TargetGuard, WAL store & Go layout.",
+     ["architecture", "security", "two-doorway", "deadbolt", "targetguard", "sqlite", "svg"]),
+    ("doc-deployment", 7, GROUPS[3], "docs/DEPLOYMENT.md", "Deployment & Watcher",
+     "Hardened Compose, reverse proxy routing, setcap binary, watchlist.yaml assertions & triage.",
+     ["deployment", "compose", "synology", "nginx", "watchlist", "assertions", "troubleshooting"]),
+    ("doc-reference", 8, GROUPS[3], "docs/REFERENCE.md", "Tools & Reference",
+     "Complete 38-tool MCP catalog, Three-Tier ASCII limits, CLI flags, env vars, ports & 5 skills.",
+     ["reference", "38 tools", "flags", "env", "ports", "skills", "roadmap", "wave 4"]),
+    ("doc-changelog", 9, GROUPS[3], "CHANGELOG.md", "Changelog",
+     "Release history from v2.0.0 through v2.5.0 documenting ASCII v2.5, Studio & 38 MCP tools.",
+     ["changelog", "releases", "2.5.0", "2.4.0", "2.3.0", "2.2.1", "2.2.0", "2.1.0", "2.0.0"]),
+]
+
+ALIASES: dict[str, str] = {
+    "ch-overview": "doc-overview", "overview": "doc-overview",
+    "ch-concepts": "doc-concepts", "ch-glossary": "doc-concepts", "concepts": "doc-concepts",
+    "ch-quickstart": "doc-quickstart", "quickstart": "doc-quickstart",
+    "ch-workflows": "doc-everyday-workflows", "ch-everyday-workflows": "doc-everyday-workflows",
+    "ch-studio": "doc-studio-tour", "ch-studio-tour": "doc-studio-tour",
+    "ch-architecture": "doc-architecture", "ch-security": "doc-architecture",
+    "ch-deployment": "doc-deployment", "ch-watcher": "doc-deployment",
+    "ch-tools": "doc-reference", "ch-reference": "doc-reference",
+    "ch-changelog": "doc-changelog",
+}
+
+DEMO_HASH_MAP = {
+    "studio-info-desktop.png": "../demo/#tool=info",
+    "studio-http-auto-desktop.png": "../demo/#tool=http-tls",
+    "studio-combobox-desktop.png": "../demo/#tool=http-tls",
+    "studio-traceroute-desktop.png": "../demo/#tool=path-autopsy",
+    "studio-wanspeed-desktop.png": "../demo/#tool=wan-speed",
+    "studio-watcher-desktop.png": "../demo/#tool=watcher",
+    "studio-foldable-900.png": "../demo/#tool=watcher",
+    "studio-mobile-390.png": "../demo/#tool=http-tls",
+}
+
+DOC_FILE_TO_ID = {
+    "OVERVIEW.md": "doc-overview", "CONCEPTS.md": "doc-concepts", "QUICKSTART.md": "doc-quickstart",
+    "EVERYDAY_WORKFLOWS.md": "doc-everyday-workflows", "STUDIO_TOUR.md": "doc-studio-tour",
+    "ARCHITECTURE.md": "doc-architecture", "DEPLOYMENT.md": "doc-deployment",
+    "REFERENCE.md": "doc-reference", "CHANGELOG.md": "doc-changelog",
+}
+
 _CORE_TOOLS = frozenset({
     "local_dns_query", "remote_dns_query", "whois_query", "resolve_hostname", "mac_vendor_lookup",
     "dns_reverse_batch", "ip_subnet_calc", "ping", "tls_certificate_check", "http_ping",
@@ -37,18 +99,14 @@ _TOOL_LAYERS = {
     "mtu_path_probe": "L3", "mtr_path_quality": "L3", "geo_ping": "L3/L7",
     "tcp_port_scan": "L4", "iperf3_probe": "L4", "wan_speed_test": "L4/L7",
 }
-_HEADING_RE = re.compile(r"^(#{1,4})\s+(.*?)\s*#*\s*$")
-_FENCE_RE = re.compile(r"^```([A-Za-z0-9_+-]*)\s*$")
-_UL_RE = re.compile(r"^(\s*)[-*+]\s+(.*)$")
-_OL_RE = re.compile(r"^(\s*)\d+\.\s+(.*)$")
-_CALLOUT_RE = re.compile(r"^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$", re.I)
 _RFC1918_RE = re.compile(r"\b(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?:/\d{1,2})?\b")
 _LAN_RE = re.compile(r"(?<![a-z0-9-])([a-z0-9-]*)\.lan(?!\.example\b)\b", re.I)
+_HEX_SVG_RE = re.compile(r"#[0-9a-fA-F]{3,8}\b")
+_GITHUB_BLOB = "https://github.com/FrankXLT/mcp-adv-netutils/blob/main"
+
 
 def _sanitize_public_text(text: str) -> str:
-    """Scrub private LAN ranges, .lan hostnames, personal domains, and disallowed labels."""
-    out = (text or "").replace("192.168.1.0/24", "192.0.2.0/24").replace("192.168.1.105", "192.0.2.105")
-    out = out.replace("192.168.1.1", "192.0.2.1").replace("192.168.0.0/16", "RFC1918 private subnets")
+    out = (text or "").replace("192.168.0.0/16", "RFC1918 private subnets")
     out = out.replace("10.0.0.0/8", "RFC1918 Class-A subnets").replace("172.16.0.0/12", "RFC1918 Class-B subnets")
     out = _RFC1918_RE.sub("198.51.100.1", out)
     out = _LAN_RE.sub(lambda m: f"{m.group(1)}.internal" if m.group(1) else "local-only", out)
@@ -57,120 +115,248 @@ def _sanitize_public_text(text: str) -> str:
     out = re.sub(r"\bOperator\s+Studio\b", "Network Studio", out)
     return re.sub(r"\bplain[\s-]+english\b", "everyday", out, flags=re.I)
 
-def _esc(text: str, quote: bool = False) -> str:
-    return html.escape(_sanitize_public_text(text), quote=quote)
 
 def _strip_html(raw_html: str) -> str:
     no_svg = re.sub(r"<svg[\s\S]*?</svg>", " ", raw_html or "")
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", no_svg))).strip()
 
-def _slugify(text: str, used_ids: set[str]) -> str:
-    clean = re.sub(r"`([^`]*)`", r"\1", re.sub(r"<[^>]+>", "", text))
-    base = re.sub(r"[^a-z0-9]+", "-", clean.lower()).strip("-") or "section"
+
+def _slugify(text: str, used: set[str]) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "section"
     cand, idx = base, 2
-    while cand in used_ids:
-        cand, idx = f"{base}-{idx}", idx + 1
-    used_ids.add(cand)
+    while cand in used:
+        cand = f"{base}-{idx}"
+        idx += 1
+    used.add(cand)
     return cand
 
+
+def _read_png_dims(assets_dir: Path, rel_name: str) -> tuple[int, int] | None:
+    p = assets_dir / Path(rel_name).name
+    if not p.is_file():
+        return None
+    data = p.read_bytes()[:24]
+    if len(data) == 24 and data.startswith(b"\x89PNG\r\n\x1a\n") and data[12:16] == b"IHDR":
+        return tuple(int(v) for v in struct.unpack(">II", data[16:24]))  # type: ignore[return-value]
+    return None
+
+
+def _rewrite_href(raw_url: str) -> tuple[str, bool]:
+    u = raw_url.strip()
+    if u.startswith(("http://", "https://", "mailto:", "#")):
+        return u, u.startswith("http")
+    clean = u.lstrip("./")
+    if clean.startswith("docs/"):
+        clean = clean[5:]
+    base_part, _, frag = clean.partition("#")
+    fname = Path(base_part).name
+    if fname in DOC_FILE_TO_ID:
+        return f"#{DOC_FILE_TO_ID[fname]}", False
+    if clean in ("LICENSE", "ROADMAP.md", "SECURITY.md", "WORKFLOWS.md", "watchlist.yaml"):
+        sub = f"docs/{clean}" if clean == "WORKFLOWS.md" else clean
+        return f"{_GITHUB_BLOB}/{sub}" + (f"#{frag}" if frag else ""), True
+    if base_part.startswith("skills/"):
+        return f"{_GITHUB_BLOB}/{base_part}", True
+    return u, False
+
+
 def _render_inline(text: str) -> str:
-    """Render inline Markdown code, links, and emphasis without raw HTML passthrough."""
-    codes, links = [], []
-    safe = _sanitize_public_text(text)
-    safe = re.sub(r"`([^`\n]+)`", lambda m: codes.append(f"<code>{html.escape(m.group(1), quote=False)}</code>") or f"\x00C{len(codes)-1}\x00", safe)
-    safe = html.escape(safe, quote=False)
-    emph = lambda s: re.sub(r"(?<!\*)\*([^\n*]+?)\*(?!\*)", r"<em>\1</em>", re.sub(r"\*\*([^\n*]+?)\*\*", r"<strong>\1</strong>", s))
+    stashed: list[str] = []
 
-    def _link(m: re.Match[str]) -> str:
-        href = html.unescape(m.group(2)).strip()
-        href = {"SECURITY.md": "#ch-security", "./SECURITY.md": "#ch-security", "docs/WORKFLOWS.md": "#ch-workflows",
-                "./docs/WORKFLOWS.md": "#ch-workflows", "README.md": "#ch-overview", "./README.md": "#ch-overview"}.get(href, href)
-        if href.startswith(("skills/", "LICENSE", "ROADMAP.md", "watchlist.yaml")):
-            href = f"https://github.com/FrankXLT/mcp-adv-netutils/blob/main/{href}"
-        ext = ' rel="noopener noreferrer"' if href.startswith("http") else ""
-        links.append(f'<a href="{html.escape(href, quote=True)}"{ext}>{emph(m.group(1))}</a>')
-        return f"\x00L{len(links)-1}\x00"
+    def _stash_code(m: re.Match[str]) -> str:
+        stashed.append(f"<code>{html.escape(m.group(1), quote=False)}</code>")
+        return f"\x00CODE{len(stashed) - 1}\x00"
 
-    safe = emph(re.sub(r"\[([^\]]+)\]\(([^)]+)\)", _link, safe))
-    safe = re.sub(r"\x00L(\d+)\x00", lambda m: links[int(m.group(1))], safe)
-    return re.sub(r"\x00C(\d+)\x00", lambda m: codes[int(m.group(1))], safe)
+    seg = html.escape(re.sub(r"`([^`]+)`", _stash_code, text), quote=False)
+    seg = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", lambda m: _format_link(m.group(1), m.group(2)), seg)
+    seg = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", seg)
+    seg = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<em>\1</em>", seg)
+    for idx, code_html in enumerate(stashed):
+        seg = seg.replace(f"\x00CODE{idx}\x00", code_html)
+    return seg
 
-def _split_row(line: str) -> list[str]:
-    return [c.replace(r"\|", "|").strip() for c in re.split(r"(?<!\\)\|", line.strip().removeprefix("|").removesuffix("|"))]
 
-def _is_table_sep(line: str) -> bool:
-    cells = _split_row(line)
-    return bool(cells) and all(re.fullmatch(r":?-{3,}:?", c.strip()) for c in cells)
+def _format_link(label_html: str, raw_href: str) -> str:
+    href, ext = _rewrite_href(html.unescape(raw_href))
+    extra = ' target="_blank" rel="noopener noreferrer"' if ext else ""
+    return f'<a href="{html.escape(href, quote=True)}"{extra}>{label_html}</a>'
 
-def _parse_list(lines: list[str], i: int) -> tuple[str, int]:
-    """Parse ordered/unordered lists, keeping nested sub-lists and indented continuations inside <li>."""
-    ordered = _OL_RE.match(lines[i]) is not None
-    pat, indent, items = (_OL_RE if ordered else _UL_RE), len(lines[i]) - len(lines[i].lstrip()), []
-    while i < len(lines) and (m := pat.match(lines[i])) and len(m.group(1)) == indent:
-        body, i = [_render_inline(m.group(2))], i + 1
-        while i < len(lines):
-            if (sm := _UL_RE.match(lines[i]) or _OL_RE.match(lines[i])) and len(sm.group(1)) > indent:
-                sub, i = _parse_list(lines, i)
-                body.append(sub)
-            elif re.match(r"^\s{2,}\S", lines[i]) and not lines[i].lstrip().startswith((">", "#", "```")):
-                body, i = [*body, " ", _render_inline(lines[i].strip())], i + 1
-            else:
+
+def _render_figure(assets_dir: Path, src: str, alt: str) -> str:
+    name = Path(src.strip()).name
+    dims = _read_png_dims(assets_dir, name)
+    wh = f' width="{dims[0]}" height="{dims[1]}"' if dims else ""
+    demo_link = DEMO_HASH_MAP.get(name, "../demo/")
+    alt_esc = html.escape(alt.strip(), quote=True)
+    return (
+        '<figure class="doc-figure-card">'
+        f'<img src="../assets/{html.escape(name, quote=True)}" alt="{alt_esc}"{wh} loading="lazy" />'
+        f'<figcaption><span>{alt_esc}</span>'
+        f'<a href="{html.escape(demo_link, quote=True)}">Open in Live Demo</a></figcaption></figure>'
+    )
+
+
+def _parse_svg_block(lines: list[str], start: int) -> tuple[str, int]:
+    buf, idx = [lines[start]], start + 1
+    while idx < len(lines) and "</svg>" not in lines[idx - 1]:
+        buf.append(lines[idx])
+        idx += 1
+    raw_svg = "\n".join(buf)
+    if _HEX_SVG_RE.search(raw_svg):
+        raise ValueError(f"Raw hex literal forbidden inside SVG diagram near line {start + 1}")
+    label_m = re.search(r'aria-label="([^"]+)"', raw_svg)
+    cap = html.escape(label_m.group(1), quote=False) if label_m else "Architecture schematic"
+    if 'class="' not in raw_svg:
+        raw_svg = raw_svg.replace("<svg ", '<svg class="doc-arch-svg" ', 1)
+    frame = (
+        '<figure class="doc-diagram-frame">'
+        f'<div class="doc-diagram-scroll" role="region" tabindex="0" aria-label="{html.escape(cap, quote=True)}">{raw_svg}</div>'
+        f'<figcaption>{cap}</figcaption></figure>'
+    )
+    return frame, idx
+
+
+def _parse_details_block(lines: list[str], start: int, used_ids: set[str], assets_dir: Path) -> tuple[str, int]:
+    inner, idx, depth, summary_text = [], start + 1, 1, "Details"
+    while idx < len(lines):
+        stripped = lines[idx].strip()
+        if stripped.startswith("<details"):
+            depth += 1
+        elif stripped.startswith("</details>"):
+            depth -= 1
+            idx += 1
+            if depth == 0:
                 break
-        items.append(f"<li>{''.join(body)}</li>")
-    return f"<{'ol' if ordered else 'ul'}>{''.join(items)}</{'ol' if ordered else 'ul'}>", i
+        elif stripped.startswith("<summary>") and stripped.endswith("</summary>") and not inner:
+            summary_text = re.sub(r"</?h[1-6][^>]*>", "", stripped[9:-10]).strip()
+            idx += 1
+            continue
+        inner.append(lines[idx])
+        idx += 1
+    body_html = _markdown_to_html("\n".join(inner), used_ids, assets_dir, drop_first_h1=False)
+    return f'<details class="doc-details"><summary>{_render_inline(summary_text)}</summary><div class="doc-details-body">{body_html}</div></details>', idx
 
-def _md_to_html(md_text: str, used_ids: set[str], heading_shift: int = 0) -> str:
-    """Compile GFM subset (headings, lists, tables, code, blockquotes) with zero <hr> tags."""
-    lines = re.sub(r"<!--[\s\S]*?-->", "", md_text.replace("\r\n", "\n")).splitlines()
-    out, i = [], 0
-    while i < len(lines):
-        raw, s = lines[i], lines[i].strip()
-        if not s or re.fullmatch(r"[-*_]{3,}", s):
-            i += 1
-        elif (fm := _FENCE_RE.match(s)):
-            lang, buf, i = fm.group(1), [], i + 1
-            while i < len(lines) and lines[i].strip() != "```":
-                buf.append(lines[i])
-                i += 1
-            i += 1
-            cls = f' class="language-{_esc(lang, True)}"' if lang else ""
-            out.append(f"<pre><code{cls}>{_esc(chr(10).join(buf))}</code></pre>")
-        elif (hm := _HEADING_RE.match(raw)):
-            lvl = max(2, min(4, len(hm.group(1)) + heading_shift))
-            out.append(f'<h{lvl} id="{_slugify(hm.group(2), used_ids)}">{_render_inline(hm.group(2))}</h{lvl}>')
-            i += 1
-        elif i + 1 < len(lines) and "|" in raw and _is_table_sep(lines[i + 1]):
-            headers, rows, i = _split_row(raw), [], i + 2
-            while i < len(lines) and "|" in lines[i] and lines[i].strip():
-                rows.append(_split_row(lines[i]))
-                i += 1
-            ths = "".join(f"<th>{_render_inline(h)}</th>" for h in headers)
-            trs = ["<tr>" + "".join(f"<td>{_render_inline(c)}</td>" for c in (r + [""] * len(headers))[:len(headers)]) + "</tr>" for r in rows]
-            out.append(f'<div class="doc-table-wrap"><table><thead><tr>{ths}</tr></thead><tbody>{"".join(trs)}</tbody></table></div>')
-        elif raw.lstrip().startswith(">"):
-            ql = []
-            while i < len(lines) and lines[i].lstrip().startswith(">"):
-                ql.append(re.sub(r"^\s*>\s?", "", lines[i]))
-                i += 1
-            tone = ""
-            if ql and (cm := _CALLOUT_RE.match(ql[0].strip())):
-                tone, ql[0] = f' class="docs-callout" data-tone="{cm.group(1).lower()}"', cm.group(2).strip()
-            out.append(f"<blockquote{tone}>{''.join(f'<p>{_render_inline(p)}</p>' for p in chr(10).join(ql).split(chr(10)*2) if p.strip())}</blockquote>")
-        elif _UL_RE.match(raw) or _OL_RE.match(raw):
-            list_html, i = _parse_list(lines, i)
-            out.append(list_html)
+
+def _parse_table(lines: list[str], start: int) -> tuple[str, int]:
+    def _split_row(row: str) -> list[str]:
+        inner = row.strip()
+        if inner.startswith("|"):
+            inner = inner[1:]
+        if inner.endswith("|") and not inner.endswith("\\|"):
+            inner = inner[:-1]
+        return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", inner)]
+
+    hdr, idx, rows = _split_row(lines[start]), start + 2, []
+    while idx < len(lines) and lines[idx].strip().startswith("|"):
+        rows.append(_split_row(lines[idx]))
+        idx += 1
+    ths = "".join(f"<th>{_render_inline(c)}</th>" for c in hdr)
+    trs = "".join("<tr>" + "".join(f"<td>{_render_inline(c)}</td>" for c in (r + [""] * len(hdr))[:len(hdr)]) + "</tr>" for r in rows)
+    return f'<div class="doc-table-wrap" role="region" tabindex="0" aria-label="Reference table"><table><thead><tr>{ths}</tr></thead><tbody>{trs}</tbody></table></div>', idx
+
+
+def _parse_list(lines: list[str], start: int, ordered: bool) -> tuple[str, int]:
+    tag, pat = ("ol", re.compile(r"^\s*\d+\.\s+(.*)$")) if ordered else ("ul", re.compile(r"^\s*[-*]\s+(.*)$"))
+    items, idx = [], start
+    while idx < len(lines):
+        m = pat.match(lines[idx])
+        if not m:
+            break
+        buf, idx = [m.group(1).strip()], idx + 1
+        while idx < len(lines) and lines[idx].startswith("  ") and not pat.match(lines[idx]):
+            buf.append(lines[idx].strip())
+            idx += 1
+        items.append(f"<li>{_render_inline(' '.join(buf))}</li>")
+    return f"<{tag}>{''.join(items)}</{tag}>", idx
+
+
+def _parse_blockquote(lines: list[str], start: int) -> tuple[str, int]:
+    buf, idx = [], start
+    while idx < len(lines) and lines[idx].lstrip().startswith(">"):
+        buf.append(lines[idx].lstrip()[1:].lstrip())
+        idx += 1
+    raw = " ".join(buf).strip()
+    is_action = "Practical action when it shifts:" in raw or raw.startswith("**Practical action")
+    cls = "doc-callout is-action" if is_action else "doc-callout"
+    return f'<aside class="{cls}"><p>{_render_inline(raw)}</p></aside>', idx
+
+
+def _parse_fenced_code(lines: list[str], start: int) -> tuple[str, int]:
+    lang = lines[start].strip()[3:].strip() or "text"
+    idx, code_lines = start + 1, []
+    while idx < len(lines) and not lines[idx].strip().startswith("```"):
+        code_lines.append(lines[idx])
+        idx += 1
+    if idx < len(lines):
+        idx += 1
+    aria = "Terminal output card" if lang == "text" else f"{lang} snippet"
+    escaped = html.escape("\n".join(code_lines), quote=False)
+    return f'<pre class="doc-pre" role="region" tabindex="0" aria-label="{html.escape(aria, quote=True)}"><code class="language-{html.escape(lang, quote=True)}">{escaped}</code></pre>', idx
+
+
+def _markdown_to_html(md_text: str, used_ids: set[str], assets_dir: Path, drop_first_h1: bool = True) -> str:
+    lines, out, idx, seen_h1 = md_text.replace("\r\n", "\n").splitlines(), [], 0, False
+    while idx < len(lines):
+        line = lines[idx]
+        s = line.strip()
+        if not s or re.match(r"^(?:-{3,}|\*{3,}|_{3,}|<hr\s*/?>)$", s, re.I):
+            idx += 1
+            continue
+        if s.startswith("<!--"):
+            while idx < len(lines) and "-->" not in lines[idx]:
+                idx += 1
+            idx += 1
+            continue
+        if s.startswith("```"):
+            blk, idx = _parse_fenced_code(lines, idx)
+            out.append(blk)
+        elif s.startswith("<svg"):
+            blk, idx = _parse_svg_block(lines, idx)
+            out.append(blk)
+        elif s.startswith("<details"):
+            blk, idx = _parse_details_block(lines, idx, used_ids, assets_dir)
+            out.append(blk)
+        elif (im := re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", s)):
+            out.append(_render_figure(assets_dir, im.group(2), im.group(1)))
+            idx += 1
+        elif s.startswith("<"):
+            for src, alt in re.findall(r'<img[^>]+src="([^"]+)"[^>]*alt="([^"]*)"', s):
+                out.append(_render_figure(assets_dir, src, alt))
+            idx += 1
+        elif (hm := re.match(r"^(#{1,4})\s+(.*?)\s*#*\s*$", line)):
+            lvl, raw_title = len(hm.group(1)), hm.group(2).strip()
+            if lvl == 1 and drop_first_h1 and not seen_h1:
+                seen_h1, idx = True, idx + 1
+                continue
+            lvl = max(2, min(4, lvl))
+            hid = _slugify(raw_title, used_ids)
+            out.append(f'<h{lvl} id="{hid}">{_render_inline(raw_title)}</h{lvl}>')
+            idx += 1
+        elif line.lstrip().startswith(">"):
+            blk, idx = _parse_blockquote(lines, idx)
+            out.append(blk)
+        elif s.startswith("|") and idx + 1 < len(lines) and re.fullmatch(r"\|[\s:\-|]+\|", lines[idx + 1].strip()):
+            blk, idx = _parse_table(lines, idx)
+            out.append(blk)
+        elif re.match(r"^\s*\d+\.\s+", line):
+            blk, idx = _parse_list(lines, idx, True)
+            out.append(blk)
+        elif re.match(r"^\s*[-*]\s+", line):
+            blk, idx = _parse_list(lines, idx, False)
+            out.append(blk)
         else:
-            pl, i = [s], i + 1
-            while i < len(lines) and lines[i].strip() and not _HEADING_RE.match(lines[i]) and not _FENCE_RE.match(lines[i].strip()) and not _UL_RE.match(lines[i]) and not _OL_RE.match(lines[i]) and not re.fullmatch(r"[-*_]{3,}", lines[i].strip()):
-                if i + 1 < len(lines) and "|" in lines[i] and _is_table_sep(lines[i + 1]):
+            para, idx = [s], idx + 1
+            while idx < len(lines):
+                nxt = lines[idx].strip()
+                if not nxt or nxt.startswith(("#", "```", "<", ">", "|")) or re.match(r"^(?:-{3,}|\*{3,})$", nxt) or re.match(r"^\s*(?:\d+\.|[-*])\s+", lines[idx]):
                     break
-                pl.append(lines[i].strip())
-                i += 1
-            out.append(f"<p>{_render_inline(' '.join(pl))}</p>")
+                para.append(nxt)
+                idx += 1
+            out.append(f"<p>{_render_inline(' '.join(para))}</p>")
     return "\n".join(out)
 
+
 def extract_studio_views(repo_root: Path) -> list[dict[str, Any]]:
-    """Parse `internal/webui/assets/studio_rail.js` for the 20 Studio views across 5 groups."""
     js_path = repo_root / "internal" / "webui" / "assets" / "studio_rail.js"
     m = re.search(r"const\s+TOOLS\s*=\s*\[([\s\S]*?)\];", js_path.read_text(encoding="utf-8"))
     if not m:
@@ -186,296 +372,84 @@ def extract_studio_views(repo_root: Path) -> list[dict[str, Any]]:
         })
     return views
 
-def _tool_category(name: str) -> tuple[str, str]:
-    if name in _CORE_TOOLS:
-        return "Core & Utility", "core"
-    if name in _PROBE_TOOLS:
-        return "Active Probes", "probes"
-    if name in _RECIPE_TOOLS:
-        return "Diagnostic Recipes", "recipes"
-    return ("Digest, Cron, Destinations & Deadbolt", "manage") if name in _MANAGE_TOOLS else ("Core & Utility", "core")
 
 def extract_mcp_tools(repo_root: Path) -> list[dict[str, Any]]:
-    """Parse `internal/server/toolspecs.go` for all 38 MCP tools, categories, and readOnly flags."""
     src = (repo_root / "internal" / "server" / "toolspecs.go").read_text(encoding="utf-8")
-    tools: list[dict[str, Any]] = []
     gated = {"iperf3_probe", "wan_speed_test", "manage_cron_watchlist", "manage_saved_destinations", "wol_wake", "recipe_wake_verify"}
+    tools: list[dict[str, Any]] = []
     for name, desc in re.findall(r'new(?:DNSQuery)?Tool\(\s*"([^"]+)"\s*,\s*"([^"]+)"', src):
-        category, slug = _tool_category(name)
+        if name in _CORE_TOOLS:
+            cat, slug = "Core & Utility", "core"
+        elif name in _PROBE_TOOLS:
+            cat, slug = "Active Probes", "probes"
+        elif name in _RECIPE_TOOLS:
+            cat, slug = "Diagnostic Recipes", "recipes"
+        else:
+            cat, slug = ("Digest, Cron, Destinations & Deadbolt", "manage") if name in _MANAGE_TOOLS else ("Core & Utility", "core")
         tools.append({
-            "name": name, "description": _sanitize_public_text(desc), "category": category, "groupSlug": slug,
+            "name": name, "description": _sanitize_public_text(desc), "category": cat, "groupSlug": slug,
             "layer": _TOOL_LAYERS.get(name, "Control" if slug == "manage" else "L7"),
             "readOnly": name not in _NON_READONLY, "deadboltGated": name in gated,
         })
     return tools
 
-def _make_chapter(
-    cid: str, num: int, group: str, title: str, short_title: str,
-    summary: str, html_str: str, keywords: list[str],
+
+def compile_docs_payload(
+    repo_root: Path,
+    studio_views: list[dict[str, Any]] | None = None,
+    mcp_tools: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    clean_html = _sanitize_public_text(html_str)
-    subs = [{"id": m.group(1), "title": t} for m in re.finditer(r'<h2\s+id="([^"]+)">([\s\S]*?)</h2>', clean_html) if (t := _strip_html(m.group(2)))]
-    return {
-        "id": cid, "num": num, "group": group, "title": title, "shortTitle": short_title,
-        "kicker": f"{num:02d} · {group}", "summary": _sanitize_public_text(summary),
-        "subsections": subs, "html": clean_html, "keywords": keywords, "searchText": _strip_html(clean_html),
-    }
-
-def _md_section(md: str, heading_prefix: str) -> str:
-    m = re.search(rf"(?m)^{re.escape(heading_prefix)}[^\n]*\n([\s\S]*?)(?=^## |\Z)", md)
-    return m.group(1).strip() if m else ""
-
-def _build_overview_chapter(readme: str, counts: dict[str, int], used_ids: set[str]) -> dict[str, Any]:
-    cards = (
-        f'<div class="doc-cards">'
-        f'<div class="doc-card"><strong>{counts["mcpTools"]} MCP Tools</strong><span>Core, Active Probes, Recipes, and Cron/Deadbolt controls</span></div>'
-        f'<div class="doc-card"><strong>{counts["studioViews"]} Studio Views</strong><span>Adaptive Left Tool Rail across 5 operational groups</span></div>'
-        f'<div class="doc-card"><strong>{counts["diagnosticRecipes"]} Diagnostic Recipes</strong><span>Multi-probe differential ladders and host dossiers</span></div>'
-        f'<div class="doc-card"><strong>{counts["bundledSkills"]} Bundled Skills</strong><span>Ready-to-use agent playbooks in skills/</span></div></div>'
-    )
-    body = (
-        '<h2 id="ov-capabilities">Platform Capabilities</h2>'
-        '<p><strong>Advanced Network Utilities</strong> (<code>mcp-adv-netutils</code>) is a pure-Go (<code>CGO_ENABLED=0</code>) '
-        'Model Context Protocol (MCP) server, scheduled cron monitor, and embedded 4-theme Network Studio (<code>/web</code>) '
-        'engineered for Layer 1–Layer 7 diagnostics across home labs, multi-VLAN infrastructure, and container hosts.</p>'
-        f'{cards}<h2 id="ov-highlights">v2.4.0 Highlights</h2>{_md_to_html(_md_section(readme, "## What\'s New in v2.4.0"), used_ids)}'
-    )
-    return _make_chapter(
-        "ch-overview", 1, GROUPS[0], "Project Overview", "Overview",
-        "Capabilities summary, key platform metrics, and v2.4.0 highlights across MCP, Cron Watcher, and Network Studio.",
-        body, ["overview", "v2.4.0", "geo_ping", "iperf3_probe", "wan_speed_test", "studio", "38 tools"],
-    )
-
-def _build_quickstart_chapter(readme: str, used_ids: set[str]) -> dict[str, Any]:
-    clients_md = (
-        "### Client Setup (Gemini CLI, Antigravity, Claude Desktop / Code)\n\n"
-        "- **Gemini CLI & Antigravity (`settings.json` / `mcp_config.json`)**: Connect via local `--stdio` or LAN Streamable HTTP (`/lan/{LAN_MCP_TOKEN}/mcp`).\n"
-        "- **Claude Desktop / Claude Code**: Configure `command: \"docker\"` with `run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio`, or point remote clients to `/{PATH_SECRET}/mcp`.\n"
-        "- **Binary Build**: `CGO_ENABLED=0 go build -ldflags=\"-s -w\" -o mcp-adv-netutils .`\n"
-    )
-    body = _md_to_html(_md_section(readme, "## Deployment & Setup") + "\n\n" + clients_md, used_ids, heading_shift=-1)
-    return _make_chapter(
-        "ch-quickstart", 2, GROUPS[0], "Quickstart and Setup Guide", "Quickstart & Setup",
-        "Docker Compose and Go binary installation, stdio vs Streamable HTTP/SSE doorways, and MCP client configuration.",
-        body, ["quickstart", "docker", "compose", "stdio", "http", "sse", "gemini", "antigravity", "claude"],
-    )
-
-def _build_glossary_chapter(workflows_md: str) -> dict[str, Any]:
-    raw = _md_section(workflows_md, "## Common Terms Glossary")
-    cards = [f'<div class="doc-card"><dt>{_render_inline(m.group(1).strip())}</dt><dd>{_render_inline(m.group(2).strip())}</dd></div>'
-             for m in re.finditer(r"^\s*-\s+\*\*([^*]+)\*\*:\s*(.+)$", raw, re.M)]
-    return _make_chapter(
-        "ch-glossary", 3, GROUPS[0], "Common Terms", "Common Terms",
-        "Shared definitions for Diagnostic Recipes, Three-Tier ASCII Styles, Saved Destinations, Deadbolt, and Network Studio.",
-        f'<h2 id="glossary-terms">Operational Terminology</h2><dl class="doc-cards">{"".join(cards)}</dl>',
-        ["glossary", "terms", "deadbolt", "two-doorway", "saved destinations", "hysteresis", "studio"],
-    )
-
-def _build_arch_svg() -> str:
-    boxes = [
-        (18, 52, 178, 110, "--bg-elevated", "--border-strong", "Client & Operator", ["Remote Browser /web", "IDE & CLI (--stdio)", "LAN /sse & /lan/..."]),
-        (18, 184, 178, 110, "--bg-elevated", "--status-ok", "Cron & Watchlist", ["watchlist.yaml", "robfig/cron/v3", "2-Tick Hysteresis"]),
-        (226, 52, 186, 110, "--bg-surface", "--accent-primary", "Two-Doorway Router", ["/{PATH_SECRET}/mcp", "/lan/{TOKEN}/mcp", "Origin & Host Guard"]),
-        (226, 184, 186, 110, "--bg-surface", "--status-warn", "Deadbolt & Guard", ["PASS_HASH (30m TTL)", "TargetGuard CIDR", "169.254/16 Block"]),
-        (442, 52, 196, 242, "--bg-elevated", "--accent-primary", "38 Probe Engines", ["15 Core & Utility", "8 Active L2-L7 Probes", "8 Diagnostic Recipes", "7 Cron / Dest / Auth", "3-Tier ASCII + ECharts"]),
-        (668, 52, 194, 242, "--bg-surface", "--status-ok", "WAL SQLite Archive", ["netutils_jobs.db", "30-Day Job Retention", "lan_devices Ledger", "cron_incidents Log", "saved_destinations"]),
-    ]
-    arrows = [(196, 107, 224, 107, "p"), (319, 162, 319, 182, "w"), (196, 239, 224, 239, "ok"), (412, 107, 440, 107, "p"), (412, 239, 440, 239, "w"), (638, 173, 666, 173, "ok")]
-    cmap = {"p": "--accent-primary", "ok": "--status-ok", "w": "--status-warn"}
-    defs = "".join(f'<marker id="arch-{k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9 z" fill="var({v})" /></marker>' for k, v in cmap.items())
-    parts = [
-        '<svg class="doc-arch-svg" viewBox="0 0 880 330" width="100%" role="img" aria-label="Client and Operator through Two-Doorway Router, Deadbolt and TargetGuard, 38 Probe Engines, to WAL SQLite netutils_jobs.db and Cron Watchlist" xmlns="http://www.w3.org/2000/svg">',
-        f'<defs>{defs}</defs><rect x="2" y="2" width="876" height="326" rx="10" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.5" />',
-        '<rect x="2" y="2" width="876" height="4" rx="2" fill="var(--accent-primary)" />',
-        '<text class="arch-title" x="20" y="32" font-family="sans-serif" font-size="13" font-weight="700" fill="var(--text-primary)">Advanced Network Utilities — Request, Guard, Probe &amp; Archive Flow</text>',
-    ]
-    for x, y, w, h, fv, sv, title, lines in boxes:
-        parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="var({fv})" stroke="var({sv})" stroke-width="1.5" />')
-        parts.append(f'<text class="arch-title" x="{x+14}" y="{y+24}" font-family="sans-serif" font-size="12" font-weight="700" fill="var(--text-primary)">{_esc(title)}</text>')
-        parts.extend(f'<text class="arch-sub" x="{x+14}" y="{y+46+idx*22}" font-family="monospace" font-size="10.5" fill="var(--text-secondary)">{_esc(ln)}</text>' for idx, ln in enumerate(lines))
-    parts.extend(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="var({cmap[k]})" stroke-width="1.8" marker-end="url(#arch-{k})" />' for x1, y1, x2, y2, k in arrows)
-    return "".join(parts) + "</svg>"
-
-def _build_architecture_chapter() -> dict[str, Any]:
-    html_str = "\n".join([
-        '<h2 id="arch-doorways">Two-Doorway Server</h2>',
-        '<p>Transport listeners split remote browser/MCP traffic from local LAN traffic: remote callers connect via <code>/{PATH_SECRET}/mcp</code> and <code>/web</code>, while local IDE and LAN clients use <code>/lan/{LAN_MCP_TOKEN}/mcp</code>, legacy <code>/sse</code>, or container <code>--stdio</code>.</p>',
-        '<h2 id="arch-deadbolt">Thirty-Minute Passphrase Deadbolt &amp; TargetGuard</h2>',
-        '<p>State-changing tools and high-load probes (<code>iperf3_probe</code>, <code>wan_speed_test</code>) fail closed until unlocked for 30 minutes via voice-normalized SHA-256 <code>PASS_HASH</code> verification using <code>crypto/subtle.ConstantTimeCompare</code>. Every hostname and IP passes through central <code>TargetGuard</code> CIDR filtering with an unconditional <code>169.254.0.0/16</code> metadata block.</p>',
-        '<h2 id="arch-sqlite">WAL SQLite &amp; Cron Watchlist</h2>',
-        '<p>Pure-Go <code>modernc.org/sqlite</code> persists every job run, <code>lan_devices</code> discovery timestamp, <code>saved_destinations</code> bookmark, and <code>cron_incidents</code> state transition in <code>netutils_jobs.db</code> with 30-day TTL pruning and <code>robfig/cron/v3</code> watchlist execution.</p>',
-        '<h2 id="arch-diagram">Architecture Diagram</h2>',
-        f'<figure class="doc-diagram-frame"><div class="doc-diagram-scroll">{_build_arch_svg()}</div><figcaption>Client/Operator &rarr; Doorways &rarr; Deadbolt/TargetGuard &rarr; 38 Probe Engines &rarr; WAL SQLite Archive &amp; Cron Watchlist</figcaption></figure>',
-    ])
-    return _make_chapter(
-        "ch-architecture", 4, GROUPS[1], "Architecture and Data Flow", "Architecture",
-        "Two-Doorway transport isolation, 30-minute Passphrase Deadbolt, TargetGuard CIDR filtering, and WAL SQLite pipeline.",
-        html_str, ["architecture", "doorways", "deadbolt", "targetguard", "sqlite", "wal", "watchlist", "svg"],
-    )
-
-def _build_studio_chapter(studio_views: list[dict[str, Any]]) -> dict[str, Any]:
-    grouped: dict[str, list[dict[str, Any]]] = {}
-    for v in studio_views:
-        grouped.setdefault(v["group"], []).append(v)
-    rows = [
-        f"<tr><td><strong>{_esc(grp)}</strong></td><td>{_esc(v['label'])} (<code>{_esc(v['id'])}</code>)</td>"
-        f"<td><code>{_esc(v['mcpTool'])}</code></td><td>{_esc(', '.join(m['label'] for m in v['modes']))}</td><td>{_esc(v['targetHint'])}</td></tr>"
-        for grp, items in grouped.items() for v in items
-    ]
-    shots = [
-        ("../assets/studio-info-desktop.png", 2880, 1800, "1440x900@2x Info 32x8 tonal LED strip + vector path", "../demo/#tool=info"),
-        ("../assets/studio-speed-trace-composite.png", 2880, 2232, "1440px WAN Speed bufferbloat + Traceroute inline whiskers", "../demo/#tool=wan-speed"),
-        ("../assets/studio-foldable-mobile.png", 1362, 1086, "900px foldable Watcher + 390px mobile Info views", "../demo/#tool=watcher"),
-    ]
-    figs = "".join(
-        f'<figure class="doc-figure-card"><a href="{_esc(href, True)}"><img src="{_esc(src, True)}" width="{w}" height="{h}" alt="{_esc(cap, True)}" loading="lazy" decoding="async" /></a>'
-        f'<figcaption>{_esc(cap)} <a href="{_esc(href, True)}">Open Interactive View</a></figcaption></figure>'
-        for src, w, h, cap, href in shots
-    )
-    html_str = (
-        '<h2 id="studio-themes">OAW Themes &amp; Density</h2>'
-        '<p>Network Studio (<code>/web</code>) ships with 4 synchronized design themes (<code>Pure White</code>, <code>Warm Paper</code>, <code>Dark</code>, <code>Dark Paper</code>) and <code>D2</code> Comfortable / <code>D3</code> Compact density modes inside a <code>100dvh</code> Master-Detail Split workbench.</p>'
-        f'<h2 id="studio-views">All {len(studio_views)} Studio Views Across {len(grouped)} Rail Groups</h2>'
-        f'<div class="doc-table-wrap"><table><thead><tr><th>Group</th><th>View</th><th>MCP Tool</th><th>Modes</th><th>Purpose</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
-        f'<h2 id="studio-screenshots">Studio Viewport Captures</h2><div class="doc-section">{figs}</div>'
-    )
-    return _make_chapter(
-        "ch-studio", 5, GROUPS[1], "Network Studio and Visuals", "Network Studio",
-        "Complete guide to the 20-view Left Tool Rail, 4 synchronized design themes, D2/D3 density, ECharts waveforms, and viewport captures.",
-        html_str, ["studio", "web", "themes", "d2", "d3", "echarts", "info", "watcher", "wan-speed", "screenshots"],
-    )
-
-def _parse_skills(repo_root: Path) -> list[dict[str, str]]:
-    skills = []
-    for sk_path in sorted((repo_root / "skills").glob("*/SKILL.md")):
-        raw = sk_path.read_text(encoding="utf-8")
-        fm = re.match(r"^---\s*\n([\s\S]*?)\n---\s*\n", raw)
-        meta = {k.strip(): v.strip().strip("\"'") for line in (fm.group(1).splitlines() if fm else []) if ":" in line for k, v in [line.split(":", 1)]}
-        skills.append({
-            "name": meta.get("name", sk_path.parent.name),
-            "description": _sanitize_public_text(meta.get("description", "")),
-            "path": sk_path.relative_to(repo_root).as_posix(),
-        })
-    return skills
-
-def _build_tools_chapter(mcp_tools: list[dict[str, Any]], repo_root: Path) -> dict[str, Any]:
-    tool_cards = [
-        f'<article class="doc-tool-card" data-tool-group="{_esc(t["groupSlug"], True)}" data-tool-name="{_esc(t["name"], True)}">'
-        f'<h3><code>{_esc(t["name"])}</code></h3><p class="doc-tool-meta"><span>{_esc(t["category"])}</span> &middot; <span>{_esc(t["layer"])}</span> &middot; '
-        f'<span>{"Read-only" if t["readOnly"] else "Deadbolt / Action"}</span></p><p>{_esc(t["description"])}</p></article>'
-        for t in mcp_tools
-    ]
-    recipe_rows = "".join(f'<tr><td><code>{_esc(t["name"])}</code></td><td>{_esc(t["description"])}</td></tr>' for t in mcp_tools if t["groupSlug"] == "recipes")
-    skills_rows = "".join(f'<tr><td><code>{_esc(s["name"])}</code></td><td>{_esc(s["description"])}</td><td><code>{_esc(s["path"])}</code></td></tr>' for s in _parse_skills(repo_root))
-    html_str = (
-        '<h2 id="tools-catalog">Interactive 38-Tool Catalog</h2><div id="docsToolFilterBar"></div>'
-        f'<div id="docsToolGrid" class="doc-tool-grid">{"".join(tool_cards)}</div>'
-        '<h2 id="tools-ascii-styles">Three-Tier ASCII Styles</h2>'
-        '<div class="doc-table-wrap"><table><thead><tr><th>Style</th><th>Width / Budget</th><th>Best For</th></tr></thead><tbody>'
-        '<tr><td><code>default</code></td><td>72 columns exact</td><td>Desktop chat, IDE terminals, and unfolded tablets</td></tr>'
-        '<tr><td><code>quick</code> / <code>compact</code></td><td>&le; 40 columns (compact 30-col mobile tier)</td><td>Folded phones (390px) with zero line wrapping</td></tr>'
-        '<tr><td><code>rich</code></td><td>76 columns boxed TUI</td><td>Wide terminals with hop ladders and sparklines</td></tr>'
-        '<tr><td><code>json</code> (<code>summary</code>)</td><td>&lt; 18.5 KB wire cap</td><td>Structured diffs with FAIL/WARN rows sorted first</td></tr></tbody></table></div>'
-        f'<h2 id="tools-recipes">Diagnostic Recipes</h2><div class="doc-table-wrap"><table><thead><tr><th>Recipe</th><th>Coordinated Diagnostic Scope</th></tr></thead><tbody>{recipe_rows}</tbody></table></div>'
-        f'<h2 id="tools-skills">Bundled Agent Skills</h2><div class="doc-table-wrap"><table><thead><tr><th>Skill</th><th>Operational Focus</th><th>Source</th></tr></thead><tbody>{skills_rows}</tbody></table></div>'
-    )
-    return _make_chapter(
-        "ch-tools", 6, GROUPS[2], "All 38 Diagnostic Tools, Recipes and Bundled Skills", "38 Tools & Skills",
-        "Filterable catalog of all 38 MCP tools, Three-Tier ASCII formatting tiers, 8 Diagnostic Recipes, and 5 bundled skills.",
-        html_str, ["tools", "38", "recipes", "skills", "ascii", "default", "compact", "summary", "json"],
-    )
-
-def _build_watcher_chapter() -> dict[str, Any]:
-    html_str = "\n".join([
-        '<h2 id="watcher-grouping">Node-Grouped Watchlist &amp; Assertions</h2>',
-        '<p><code>watchlist.yaml</code> entries and synced <code>saved_destinations</code> (<code>dest_&lt;id&gt;</code>) group checks by server or site <code>node</code>. HTTP targets support strict assertions: <code>http_method</code>, <code>expected_status</code>, <code>min_tls_days</code>, <code>body_contains</code>, and <code>body_regex</code>, plus latency tracking across <code>24h</code>, <code>7d</code>, and <code>30d</code> timelines. Heavy bandwidth checks (<code>iperf3_probe</code>, <code>wan_speed_test</code>) are rejected from cron unless <code>allow_cron: true</code> is set.</p>',
-        '<h2 id="watcher-hysteresis">Alerts After 2 Failed Checks</h2>',
-        '<p>Alert hysteresis requires at least <code>2</code> consecutive non-OK ticks before flipping alert states, preventing transient single-packet jitter from firing false alarms. Every state transition (<code>OK &rarr; WARN</code>, <code>WARN &rarr; OK (Recovered)</code>) is recorded in SQLite <code>cron_incidents</code> and surfaced in <code>get_cron_status</code> and Watcher&apos;s Incident Log.</p>',
-        '<h2 id="watcher-archive">30-Day Retained Archive &amp; LAN Device Ledger</h2>',
-        '<p><code>netutils_jobs.db</code> opens readers with <code>?mode=ro</code> under WAL mode, retains manual and incident runs for <code>30d</code> (re-pullable via <code>get_job_report</code> and <code>render_run_digest</code>), down-ages healthy <code>*/5m</code> ticks across <code>7d &rarr; 30d</code>, reclaims space via an hourly TTL reaper + <code>PRAGMA incremental_vacuum</code> (capped by <code>--max-store-mb 256</code>), and tracks persistent <code>first_seen</code> / <code>last_seen</code> endpoints in the <code>lan_devices</code> LAN Device Ledger.</p>',
-    ])
-    return _make_chapter(
-        "ch-watcher", 7, GROUPS[2], "Node-Grouped Watcher, HTTP Assertions and 30-Day Archive", "Watcher & Archive",
-        "Watchlist node grouping, HTTP/TLS/body assertions, 2-check hysteresis, cron_incidents, and 30-day SQLite retention.",
-        html_str, ["watcher", "watchlist.yaml", "assertions", "hysteresis", "archive", "sqlite", "lan_devices", "30-day"],
-    )
-
-def _build_security_chapter(repo_root: Path, used_ids: set[str]) -> dict[str, Any]:
-    sec_path = repo_root / "SECURITY.md"
-    sec_md = re.sub(r"^#\s+[^\n]+\n+", "", sec_path.read_text(encoding="utf-8")) if sec_path.is_file() else ""
-    bind_html = (
-        '<h2 id="sec-bind-modes">Bind Modes &amp; Runtime Hardening</h2>'
-        '<p>Configure listener exposure via bind flags (<code>local</code>, <code>lan</code>, or <code>all</code> via <code>--http-addr</code>) paired with <code>PATH_SECRET</code>, <code>LAN_MCP_TOKEN</code>, and <code>PASS_HASH</code>. Container images run as unprivileged <code>USER netutils</code> with minimal <code>cap_net_raw+ep</code> set via <code>RUN --mount=type=bind</code> and external <code>GET /healthz</code> probes.</p>'
-    )
-    return _make_chapter(
-        "ch-security", 8, GROUPS[2], "Deployment and Two-Doorway Security", "Security & Deploy",
-        "Bind modes, 30-minute Passphrase Deadbolt, Two-Doorway isolation, TargetGuard SSRF protection, and container hardening.",
-        bind_html + "\n" + (_md_to_html(sec_md, used_ids) if sec_md else ""),
-        ["security", "bind", "deadbolt", "pass_hash", "targetguard", "ssrf", "csrf", "dns rebinding", "cap_net_raw"],
-    )
-
-def _build_workflows_chapter(workflows_md: str, used_ids: set[str]) -> dict[str, Any]:
-    matches = list(re.finditer(r"(?m)^##\s+Workflow\s+(\d+):\s*(.+)$", workflows_md))
-    parts: list[str] = []
-    for idx, m in enumerate(matches):
-        wf_id = f"wf-{int(m.group(1)):02d}"
-        used_ids.add(wf_id)
-        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(workflows_md)
-        parts.extend([f'<h2 id="{wf_id}">{_render_inline(m.group(2).strip())}</h2>', _md_to_html(workflows_md[m.end():end].strip(), used_ids, heading_shift=1)])
-    return _make_chapter(
-        "ch-workflows", 9, GROUPS[3], "Workflows and Operational Baseline", "Workflows",
-        "End-to-end operational workflows WF-01 through WF-08 covering triage, LAN radar, Network Studio, cron, and skills.",
-        "\n".join(parts), ["workflows", "wf-01", "wf-02", "wf-03", "wf-04", "wf-05", "wf-06", "wf-07", "wf-08"],
-    )
-
-def _build_changelog_chapter(changelog_md: str, readme_md: str, used_ids: set[str]) -> dict[str, Any]:
-    parts: list[str] = []
-    if "[2.4.0]" not in changelog_md:
-        used_ids.add("rel-2-4-0")
-        parts.extend(['<h2 id="rel-2-4-0">v2.4.0</h2>', _md_to_html(_md_section(readme_md, "## What's New in v2.4.0"), used_ids, heading_shift=1)])
-    matches = list(re.finditer(r"(?m)^##\s+\[([^\]]+)\](.*)$", changelog_md))
-    for idx, m in enumerate(matches):
-        ver, rest = m.group(1).strip(), m.group(2).strip()
-        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(changelog_md)
-        body = re.sub(r"(?m)^\[[^\]]+\]:\s*https?://.*$", "", changelog_md[m.end():end]).strip()
-        if ver.lower() == "unreleased" and not body:
-            continue
-        rel_id = "rel-" + re.sub(r"[^a-z0-9]+", "-", ver.lower()).strip("-")
-        used_ids.add(rel_id)
-        heading = ver if ver.lower() == "unreleased" else f"v{ver} {rest}".strip()
-        parts.extend([f'<h2 id="{rel_id}">{_esc(heading)}</h2>', _md_to_html(body, used_ids, heading_shift=1)])
-    return _make_chapter(
-        "ch-changelog", 10, GROUPS[3], "Changelog and Release History", "Changelog",
-        "Release history from v2.0.0 through v2.4.0 documenting Auto HTTP+HTTPS, Host-First Combobox, Wave 2 diagnostics, and Network Studio.",
-        "\n".join(parts), ["changelog", "releases", "2.4.0", "2.3.0", "2.2.1", "2.2.0", "2.1.0", "2.0.0"],
-    )
-
-def compile_docs_payload(repo_root: Path, studio_views: list[dict[str, Any]] | None = None, mcp_tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Compile the unified 10-chapter grouped OAW Docs payload from repository sources."""
     views = studio_views if studio_views is not None else extract_studio_views(repo_root)
     tools = mcp_tools if mcp_tools is not None else extract_mcp_tools(repo_root)
-    readme = (repo_root / "README.md").read_text(encoding="utf-8")
-    workflows = (repo_root / "docs" / "WORKFLOWS.md").read_text(encoding="utf-8")
-    changelog = (repo_root / "CHANGELOG.md").read_text(encoding="utf-8")
-    vm = re.search(r"v(\d+\.\d+\.\d+)", readme.splitlines()[0])
+    assets_dir = repo_root / "site" / "assets"
+    main_go = (repo_root / "main.go").read_text(encoding="utf-8")
+    vm = re.search(r'defaultVersion\s*=\s*"([^"]+)"', main_go)
+    version = vm.group(1) if vm else "2.5.0"
+
+    chapters: list[dict[str, Any]] = []
+    for cid, num, group, rel_src, short_title, summary, kw in CHAPTER_SPECS:
+        raw_md = (repo_root / rel_src).read_text(encoding="utf-8")
+        used_ids: set[str] = {cid}
+        raw_html = _markdown_to_html(raw_md, used_ids, assets_dir, drop_first_h1=True)
+        clean_html = _sanitize_public_text(raw_html)
+        subs = [
+            {"id": m.group(1), "title": t}
+            for m in re.finditer(r'<h2\s+id="([^"]+)">([\s\S]*?)</h2>', clean_html)
+            if (t := _strip_html(m.group(2)))
+        ]
+        h1_m = re.search(r"^#\s+(.+)$", raw_md, re.M)
+        title = _sanitize_public_text(h1_m.group(1).strip()) if h1_m else short_title
+        chapters.append({
+            "id": cid, "num": num, "group": group, "title": title, "shortTitle": short_title,
+            "kicker": f"{num:02d} · {group}", "summary": _sanitize_public_text(summary),
+            "subsections": subs, "html": clean_html, "keywords": kw, "searchText": _strip_html(clean_html),
+        })
+
     counts = {
-        "chapters": 10, "mcpTools": len(tools), "studioViews": len(views),
+        "chapters": len(chapters), "mcpTools": len(tools), "studioViews": len(views),
         "diagnosticRecipes": sum(1 for t in tools if t["groupSlug"] == "recipes"),
         "bundledSkills": len(list((repo_root / "skills").glob("*/SKILL.md"))),
     }
-    used_ids: set[str] = {"docsToolFilterBar", "docsToolGrid"}
-    chapters = [
-        _build_overview_chapter(readme, counts, used_ids), _build_quickstart_chapter(readme, used_ids),
-        _build_glossary_chapter(workflows), _build_architecture_chapter(), _build_studio_chapter(views),
-        _build_tools_chapter(tools, repo_root), _build_watcher_chapter(), _build_security_chapter(repo_root, used_ids),
-        _build_workflows_chapter(workflows, used_ids), _build_changelog_chapter(changelog, readme, used_ids),
-    ]
-    return {"version": vm.group(1) if vm else "2.4.0", "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "groups": list(GROUPS), "counts": counts, "chapters": chapters}
+    return {
+        "version": version,
+        "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "groups": list(GROUPS),
+        "aliases": ALIASES,
+        "counts": counts,
+        "chapters": chapters,
+    }
+
 
 def write_docs_data_js(payload: dict[str, Any], out_path: Path) -> str:
-    """Serialize compiled docs payload to `window.NETUTILS_DOCS_DATA = <json>;\\n`."""
     serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     js_text = f"window.NETUTILS_DOCS_DATA = {serialized};\n"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(js_text, encoding="utf-8")
     return js_text
+
+
+if __name__ == "__main__":
+    root = Path(__file__).resolve().parent.parent
+    data = compile_docs_payload(root)
+    write_docs_data_js(data, root / "site" / "docs" / "docs_data.js")
+    print(f"Compiled {len(data['chapters'])} guides (v{data['version']}) -> site/docs/docs_data.js")

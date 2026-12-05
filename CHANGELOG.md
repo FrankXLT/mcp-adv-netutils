@@ -4,6 +4,17 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-05
+
+### Added
+- **Four-Layer Editorial Documentation (`docs/*.md`)**: Reorganized project documentation into nine focused standalone guides across four layers (`OVERVIEW.md`, `CONCEPTS.md`, `QUICKSTART.md`, `EVERYDAY_WORKFLOWS.md`, `STUDIO_TOUR.md`, `ARCHITECTURE.md`, `DEPLOYMENT.md`, `REFERENCE.md`, and `CHANGELOG.md`), synced `1:1` into the `/docs/` web reader and federated `/search-index.json`.
+- **Depersonalized Studio & Real Wave 1 Terminal Showcase**: Added fresh metadata-stripped `1440px`, `900px`, and `390px` Network Studio PNG captures under `docs/assets/` and `site/assets/`, paired with verbatim zero-clip `default` (`72`-col), `quick` (`<= 40`-col), and `rich` (`76`-col) ASCII cards generated directly from the pure-Go renderer.
+- **Unified Three-Tier Pure-Go ASCII Engine**: Added full-width `72`-column `default` headers with continuous horizontal dividers (removing the col-41 divider seam), series-only `rich` visualizations (`Trend:`/`Health:`/`Peak:`/`Legend:` omitted on 2-row static checks), unified 5-column Website & TLS table (`Endpoint | Verdict | Phases | Total | Cert`), protected numeric columns, non-clipping `<= 40`-col `quick` wrapping, and the **14-day TLS expiry warning floor** (`<= 14d` or `< min_tls_days`).
+
+### Changed
+- **OAW Website (`site/`) & Concise Narrative `README.md`**: Reworked `README.md` into a concise ~115-line front door and aligned `site/index.html` (`Overview`) and `site/docs/` with the calm four-layer OAW editorial layout, inline CSS-token schematics, and `?v=2.5.0` cache-busted assets.
+- **Version Parity**: Bumped server, CLI, `server.json`, `social-preview.svg`/`png`, bundled `skills/`, and `docs/WORKFLOWS.md` from `2.4.0` to `2.5.0`.
+
 ## [2.4.0] - 2026-12-02
 
 ### Added
@@ -81,7 +92,8 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 ### Fixed
 - golangci-lint v2.15 gosec findings; traceroute installed on Ubuntu CI runners.
 
-[Unreleased]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.2.1...v2.3.0
 [2.2.1]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.2.0...v2.2.1

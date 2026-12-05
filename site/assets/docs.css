@@ -277,15 +277,42 @@
   @media (max-width: 679px) {
     .doc-arch-svg { min-inline-size: 620px; }
   }
-  :where(.doc-arch-svg text) { fill: var(--text-primary); font-family: var(--font-sans); font-size: 12px; }
+  :where(.doc-arch-svg) {
+    --bg-card: var(--bg-surface); --bg-soft: var(--bg-elevated);
+    --border: var(--border-strong); --txt: var(--text-primary);
+    --muted: var(--text-muted); --acc: var(--accent-primary);
+    --ok: var(--status-ok); --warn: var(--status-warn); --fault: var(--status-danger);
+  }
   .doc-arch-svg .arch-title { font-size: 13px; font-weight: 700; fill: var(--text-primary); }
-  .doc-arch-svg .arch-sub, .doc-arch-svg .arch-muted { font-family: var(--font-mono); font-size: 10.5px; fill: var(--text-secondary); }
+  .doc-arch-svg .arch-sub, .doc-arch-svg .arch-muted { font-family: var(--font-mono); font-size: 11px; fill: var(--text-secondary); }
   .doc-arch-svg .arch-node { fill: var(--bg-elevated); stroke: var(--border-strong); stroke-width: 1.5; }
   .doc-arch-svg .arch-node-accent { fill: var(--tint-indigo-bg); stroke: var(--accent-primary); stroke-width: 1.5; }
   .doc-arch-svg .arch-node-ok { fill: var(--status-ok-bg); stroke: var(--status-ok); stroke-width: 1.5; }
   .doc-arch-svg .arch-node-warn { fill: var(--status-warn-bg); stroke: var(--status-warn); stroke-width: 1.5; }
   .doc-arch-svg .arch-edge { fill: none; stroke: var(--border-strong); stroke-width: 1.5; }
   .doc-arch-svg .arch-edge-accent { fill: none; stroke: var(--accent-primary); stroke-width: 1.75; }
+
+  /* Progressive disclosure accordions and Practical Action callouts */
+  .doc-details {
+    margin-block: 1rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-card);
+    background: var(--bg-surface); overflow: hidden;
+  }
+  .doc-details > summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+    padding: 0.85rem 1rem; min-block-size: 44px; cursor: pointer;
+    font-size: var(--ts-sm); font-weight: 600; color: var(--text-primary);
+    background: var(--bg-elevated); list-style: none;
+  }
+  .doc-details > summary::-webkit-details-marker { display: none; }
+  .doc-details > summary::after { content: "+"; font-family: var(--font-mono); font-weight: 700; color: var(--accent-primary); }
+  .doc-details[open] > summary::after { content: "−"; }
+  .doc-details-body { padding: 1rem; display: flex; flex-direction: column; gap: 0.9rem; border-block-start: 1px solid var(--border-subtle); }
+  .doc-callout {
+    margin-block: 0.9rem; padding: 0.85rem 1rem; border-inline-start: 3px solid var(--border-strong);
+    border-radius: var(--radius-sm); background: var(--bg-elevated); font-size: var(--ts-sm); color: var(--text-secondary);
+  }
+  .doc-callout.is-action { border-inline-start-color: var(--accent-primary); background: var(--tint-indigo-bg); color: var(--text-primary); }
+  .doc-callout p { margin: 0; }
 
   /* Bottom Previous / Next Chapter Pager */
   .docs-pager {

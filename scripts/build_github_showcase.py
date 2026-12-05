@@ -198,8 +198,8 @@ def _rewrite_demo_index_for_static(html_text: str, topbar_html: str) -> str:
         (
             f'<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">\n'
             f'  {css_anchor}\n'
-            f'  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.4.0" />\n'
-            f'  <link rel="stylesheet" href="../assets/oaw_search.css?v=2.4.0" />'
+            f'  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.5.0" />\n'
+            f'  <link rel="stylesheet" href="../assets/oaw_search.css?v=2.5.0" />'
         ),
         1,
     )
@@ -217,8 +217,8 @@ def _rewrite_demo_index_for_static(html_text: str, topbar_html: str) -> str:
         studio_anchor,
         (
             f'{studio_anchor}\n'
-            f'  <script defer src="../assets/site.js?v=2.4.0"></script>\n'
-            f'  <script defer src="../assets/oaw_search.js?v=2.4.0"></script>'
+            f'  <script defer src="../assets/site.js?v=2.5.0"></script>\n'
+            f'  <script defer src="../assets/oaw_search.js?v=2.5.0"></script>'
         ),
         1,
     )
@@ -440,9 +440,24 @@ def _verify_site_sync(out_dir: Path) -> list[str]:
     return errors
 
 
+def _scan_repo_docs_privacy() -> list[str]:
+    all_users, secrets, live_uuids = _load_privacy_inputs()
+    standalone_users = {u for u in all_users if len(u) >= 3 and u not in _GENERIC_OS_USERS}
+    png_tokens, findings = standalone_users | secrets, []
+    for fp in [REPO_ROOT / "README.md", *sorted((REPO_ROOT / "docs").rglob("*"))]:
+        if not fp.is_file():
+            continue
+        rel = fp.relative_to(REPO_ROOT).as_posix()
+        if fp.suffix.lower() == ".png":
+            findings.extend(_inspect_png_privacy(fp, png_tokens, rel))
+        elif fp.suffix.lower() in _TEXT_EXTS:
+            findings.extend(_scan_text_file_privacy(fp, rel, all_users, standalone_users, secrets, live_uuids))
+    return findings
+
+
 def _run_and_report(target: Path, *, check_mode: bool) -> int:
     res = build_showcase(target, sync_site=not check_mode)
-    findings = res.get("privacy_findings") if "privacy_findings" in res else scan_showcase_privacy(target)
+    findings = list(res.get("privacy_findings") if "privacy_findings" in res else scan_showcase_privacy(target)) + _scan_repo_docs_privacy()
     if findings:
         print(f"[!] Privacy scan failed ({len(findings)} finding(s)):", file=sys.stderr)
         for item in findings[:20]:

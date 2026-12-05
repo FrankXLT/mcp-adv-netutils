@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* OAW Unified Docs Reader — 10-Chapter Renderer, 38-Tool Filter, Mobile Subbar Sheet & Deep Hash Router */
+/* OAW Unified Docs Reader — 9-Guide Four-Layer Renderer, Tool Filter, Mobile Subbar Sheet & Deep Hash Router */
 (() => {
   const SVG_NS = "http://www.w3.org/2000/svg";
   const TOOL_GROUPS = [
@@ -7,9 +7,11 @@
     ["recipes", "Diagnostic Recipes"], ["manage", "Digest, Cron & Auth"],
   ];
   const HASH_PREFIX_CHAPTER = [
-    ["ov-", "ch-overview"], ["glossary-", "ch-glossary"], ["arch-", "ch-architecture"],
-    ["studio-", "ch-studio"], ["tools-", "ch-tools"], ["watcher-", "ch-watcher"],
-    ["sec-", "ch-security"], ["wf-", "ch-workflows"], ["rel-", "ch-changelog"],
+    ["ov-", "doc-overview"], ["glossary-", "doc-concepts"], ["concepts-", "doc-concepts"],
+    ["quickstart-", "doc-quickstart"], ["wf-", "doc-everyday-workflows"],
+    ["studio-", "doc-studio-tour"], ["arch-", "doc-architecture"], ["sec-", "doc-architecture"],
+    ["watcher-", "doc-deployment"], ["deploy-", "doc-deployment"],
+    ["tools-", "doc-reference"], ["ref-", "doc-reference"], ["rel-", "doc-changelog"],
   ];
   const byId = (id) => document.getElementById(id);
   const reducedMotion = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -136,15 +138,16 @@
     });
   }
 
-  function resolveHashTarget(chapters, rawHash) {
+  function resolveHashTarget(chapters, rawHash, aliases) {
     let clean = String(rawHash || "").replace(/^#/, "").trim();
     try { clean = decodeURIComponent(clean); } catch (_err) {}
     if (!clean || !chapters.length) return null;
-    const direct = chapters.find((ch) => ch.id === clean);
+    const aliased = aliases && aliases[clean] ? String(aliases[clean]) : clean;
+    const direct = chapters.find((ch) => ch.id === aliased || ch.id === clean);
     if (direct) return { chapter: direct, subId: null };
     for (const ch of chapters) if (ch.subsections.some((s) => s.id === clean)) return { chapter: ch, subId: clean };
-    if (clean.startsWith("doc-")) {
-      const legacy = chapters.find((ch) => ch.id === `ch-${clean.slice(4)}` || ch.id.includes(clean.slice(4)));
+    if (clean.startsWith("ch-")) {
+      const legacy = chapters.find((ch) => ch.id === `doc-${clean.slice(3)}` || ch.id.includes(clean.slice(3)));
       if (legacy) return { chapter: legacy, subId: null };
     }
     const htmlMatch = chapters.find((ch) => String(ch.html || "").includes(`id="${clean}"`));
@@ -268,12 +271,12 @@
     enhanceChapterDom(body);
     section.append(header, body);
     dom.articleHost.replaceChildren(section);
-    if (ch.id === "ch-tools") initToolsFilterBar(section);
+    if (ch.id === "doc-reference" || ch.id === "ch-tools") initToolsFilterBar(section);
     if (dom.currentTitleEl) dom.currentTitleEl.textContent = `${String(ch.num).padStart(2, "0")} · ${ch.shortTitle}`;
     renderPagerDom(dom.pagerEl, visible, ch, onSelect);
   }
 
-  function createReader(dom, chapters, groupsOrder) {
+  function createReader(dom, chapters, groupsOrder, aliases) {
     const state = { visible: chapters.slice(), activeId: chapters[0]?.id || "", activeSubId: "", terms: [] };
     const railTrees = [...buildTocContainer(dom.tocList, chapters, groupsOrder), ...buildTocContainer(dom.modalList, chapters, groupsOrder)];
     const scrollMainTop = () => {
@@ -314,7 +317,7 @@
     }
 
     function navigateHash(rawHash, updateHash = false) {
-      const hit = resolveHashTarget(chapters, rawHash);
+      const hit = resolveHashTarget(chapters, rawHash, aliases);
       if (!hit) return false;
       if (!state.visible.some((c) => c.id === hit.chapter.id)) { if (dom.searchInput) dom.searchInput.value = ""; applyFilter(""); }
       return selectChapter(hit.chapter.id, hit.subId, { updateHash, scrollTop: !hit.subId });
@@ -366,7 +369,7 @@
       pagerEl: byId("docsPager") || articleHost.insertAdjacentElement("afterend", mk("nav", "docs-pager", null, { id: "docsPager", "aria-label": "Chapter navigation" })),
     };
     dom.closeTocDialog = bindModalSheet(dom);
-    const reader = createReader(dom, chapters, Array.isArray(data.groups) ? data.groups : []);
+    const reader = createReader(dom, chapters, Array.isArray(data.groups) ? data.groups : [], data.aliases || {});
     bindReaderEvents(dom, reader);
     reader.applyFilter(dom.searchInput ? dom.searchInput.value : "");
     if (!window.location.hash || !reader.navigateHash(window.location.hash, false)) reader.selectChapter(chapters[0].id, null, { updateHash: false, scrollTop: false });

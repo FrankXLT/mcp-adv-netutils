@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light" />
   <meta name="theme-color" content="#ffffff" />
-  <title>Advanced Network Utilities v2.4.0 — Overview</title>
-  <meta name="description" content="Advanced Network Utilities v2.4.0: 38 MCP tools, 20 Studio views in Network Studio (/web), 8 Diagnostic Recipes, 5 bundled skills, global Geo-Ping, pure-Go iPerf3, WAN speed &amp; bufferbloat grading, 30-hop ECMP tracing, fused LAN radar, Saved Destinations, and 5-minute node-grouped monitoring." />
+  <title>Advanced Network Utilities v2.5.0 — Overview</title>
+  <meta name="description" content="Advanced Network Utilities v2.5.0: pure-Go L2-L7 diagnostics across 38 MCP tools, 8 Diagnostic Recipes, Three-Tier ASCII terminal cards, 20-view Network Studio (/web), Saved Destinations, and 30-day two-tick monitoring." />
   <link rel="canonical" href="https://projects.oaworkbench.org/mcp-adv-netutils/" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Advanced Network Utilities v2.4.0 (mcp-adv-netutils)" />
-  <meta property="og:description" content="v2.4.0: 38 MCP tools, 20 Studio views, 8 Diagnostic Recipes, and 5 bundled skills. Global Geo-Ping, pure-Go iPerf3, WAN speed &amp; bufferbloat grading, 30-hop ECMP tracing, Saved Destinations, and 5-minute node-grouped monitoring." />
+  <meta property="og:title" content="Advanced Network Utilities v2.5.0 (mcp-adv-netutils)" />
+  <meta property="og:description" content="v2.5.0: 38 MCP tools, 20 Studio views, Three-Tier ASCII cards, global Geo-Ping, pure-Go iPerf3, WAN bufferbloat grading, Saved Destinations, and 30-day monitoring." />
   <meta property="og:url" content="https://projects.oaworkbench.org/mcp-adv-netutils/" />
   <meta property="og:image" content="https://projects.oaworkbench.org/mcp-adv-netutils/assets/social-preview.png" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="640" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Advanced Network Utilities v2.4.0 (mcp-adv-netutils)" />
-  <meta name="twitter:description" content="v2.4.0: 38 MCP tools, 20 Studio views, 8 Diagnostic Recipes, and 5 bundled skills for outage triage, bufferbloat grading, LAN radar, and 5-minute monitoring." />
+  <meta name="twitter:title" content="Advanced Network Utilities v2.5.0 (mcp-adv-netutils)" />
+  <meta name="twitter:description" content="v2.5.0: 38 MCP tools, 20 Studio views, Three-Tier ASCII cards, bufferbloat grading, LAN radar, and 5-minute monitoring." />
   <meta name="twitter:image" content="https://projects.oaworkbench.org/mcp-adv-netutils/assets/social-preview.png" />
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
   <script>(function(){try{var a={white:1,paper:1,"dark-paper":1,dark:1},p=new URLSearchParams(location.search).get("theme"),ks=["oaw_theme_v99","quiet-ui-site-theme","netutils_theme"],s="",i,v;if(p&&Object.hasOwn(a,p))s=p;for(i=0;!s&&i<ks.length;i++){v=localStorage.getItem(ks[i]);if(v&&Object.hasOwn(a,v))s=v;}var t=s||"white";document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute("content",(t==="dark"||t==="dark-paper")?"dark":"light");}catch(_e){document.documentElement.dataset.theme="white";}})();</script>
@@ -26,7 +26,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "Advanced Network Utilities (mcp-adv-netutils)",
-    "softwareVersion": "2.4.0",
+    "softwareVersion": "2.5.0",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Linux, Docker",
     "url": "https://projects.oaworkbench.org/mcp-adv-netutils/",
@@ -38,9 +38,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&amp;display=swap" rel="stylesheet" referrerpolicy="no-referrer" />
-  <link rel="stylesheet" href="./assets/site.css?v=2.4.0" />
-  <link rel="stylesheet" href="./assets/oaw_topbar.css?v=2.4.0" />
-  <link rel="stylesheet" href="./assets/oaw_search.css?v=2.4.0" />
+  <link rel="stylesheet" href="./assets/site.css?v=2.5.0" />
+  <link rel="stylesheet" href="./assets/oaw_topbar.css?v=2.5.0" />
+  <link rel="stylesheet" href="./assets/oaw_search.css?v=2.5.0" />
 </head>
 <body>
   <a class="oaw-skip-link" href="#mainContent">Skip to content</a>
@@ -194,119 +194,192 @@
   <main id="mainContent">
     <div class="site-container">
       <section class="portal-hero" aria-labelledby="heroTitle">
-        <p class="portal-hero-kicker">OPEN AGENTIC WORKBENCH &middot; v2.4.0 &middot; 38 MCP TOOLS &middot; 20 STUDIO VIEWS</p>
+        <p class="portal-hero-kicker">OPEN AGENTIC WORKBENCH &middot; v2.5.0 &middot; 38 MCP TOOLS &middot; 20 STUDIO VIEWS &middot; MIT</p>
         <h1 id="heroTitle" class="portal-hero-title">Advanced Network Utilities</h1>
-        <p class="portal-hero-subtitle">Diagnose outages, benchmark throughput with <strong>iPerf3</strong> and <strong>WAN Bufferbloat</strong> grading, trace 30-hop ECMP paths, and probe worldwide reachability via <strong>Geo-Ping</strong>. Run <strong>38 MCP tools</strong>, <strong>20 Studio views</strong> in <strong>Network Studio (<code>/web</code>)</strong>, <strong>8 Diagnostic Recipes</strong>, <strong>5 bundled skills</strong>, and 5-minute node-grouped monitoring from one static Go binary.</p>
+        <p class="portal-hero-subtitle">Diagnose split-horizon DNS, redirect and TLS regressions, 30-hop path loss, physical vs container LANs, and loaded bufferbloat from one pure-Go binary over <strong>MCP</strong> and <strong>Network Studio (<code>/web</code>)</strong>.</p>
         <div class="hero-cmd-strip" role="group" aria-label="Quickstart launch modes">
-          <button type="button" class="hero-cmd-pill is-selected" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio" data-quickstart-caption="Runs all 38 network check, utility, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required." aria-pressed="true">
+          <button type="button" class="hero-cmd-pill is-selected" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:2.5.0 --stdio" data-quickstart-caption="Runs all 38 diagnostic, saved destination, and monitoring tools locally over --stdio with zero open ports." aria-pressed="true">
             <span class="cmd-caret" aria-hidden="true">&gt;</span> mcp-adv-netutils --stdio<span class="cmd-cursor" aria-hidden="true">_</span>
           </button>
-          <button type="button" class="hero-cmd-pill" data-quickstart-mode="http" data-quickstart-cmd="./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data" data-quickstart-caption="Starts Network Studio (/web), Saved Destinations, 30-day history, 5-minute monitoring, and remote/LAN MCP doorways." aria-pressed="false">
+          <button type="button" class="hero-cmd-pill" data-quickstart-mode="http" data-quickstart-cmd="./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data" data-quickstart-caption="Starts Network Studio (/web), Saved Destinations, 30-day SQLite history, Cron Watcher, and remote/LAN MCP doorways." aria-pressed="false">
             <span class="cmd-caret" aria-hidden="true">&gt;</span> mcp-adv-netutils --http<span class="cmd-cursor" aria-hidden="true">_</span>
           </button>
         </div>
         <div class="hero-cta-row">
-          <a class="site-btn site-btn-primary" href="./demo/">Explore Live Demo</a>
-          <a class="site-btn site-btn-secondary" href="./docs/">Read 10-Chapter Docs</a>
+          <a class="site-btn site-btn-primary" href="./demo/">Launch Interactive Demo</a>
+          <a class="site-btn site-btn-secondary" href="./docs/">Read Four-Layer Docs</a>
+          <a class="site-btn site-btn-secondary" href="./docs/#doc-quickstart">Quickstart Guide</a>
           <a class="site-btn site-btn-secondary" href="https://github.com/FrankXLT/mcp-adv-netutils" target="_blank" rel="noopener noreferrer">GitHub</a>
         </div>
       </section>
 
-      <section class="site-section" aria-labelledby="capTitle">
+      <section class="site-section" aria-labelledby="howTitle">
         <div class="section-header">
-          <span class="section-kicker">Core Capabilities &middot; v2.4.0</span>
-          <h2 id="capTitle" class="section-title">38 MCP tools, 20 Studio views, and 8 Diagnostic Recipes</h2>
-          <p class="section-lead">Built for everyday operators, home labs, multi-VLAN networks, and AI assistants connected over MCP or 5 bundled skills.</p>
+          <span class="section-kicker">Three-Step Flow &middot; v2.5.0</span>
+          <h2 id="howTitle" class="section-title">One static binary from first probe to 30-day watchlists</h2>
+          <p class="section-lead">Built for everyday operators and AI assistants working across desktop browsers, phones, and locked remote doorways.</p>
         </div>
-        <div class="feature-grid">
-          <article class="feature-card">
-            <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.5" /><path d="M8 5v3M8 8l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg></div>
-            <h3 class="card-title">Geo-Ping, iPerf3 &amp; WAN Bufferbloat</h3>
-            <p class="card-body">Measure global vantage latency via <code>geo_ping</code>, run pure-Go TCP/UDP throughput probes via <code>iperf3_probe</code>, and grade simultaneous loaded bufferbloat (<code>A+</code>&ndash;<code>F</code>) via opt-in <code>wan_speed_test</code>.</p>
-          </article>
-          <article class="feature-card">
-            <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="3" width="11" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5" /><path d="M5 6.5h6M5 9.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg></div>
-            <h3 class="card-title">30-Hop ECMP, Host Info &amp; IP Calc</h3>
-            <p class="card-body">Trace 30 hops with ECMP tracking and <code>auto|udp|icmp|tcp</code> probes, sweep DNS with <code>AUTO</code>, inspect host adapters and the <strong>32&times;8 tonal Micro-LED strip</strong> in <strong>Info</strong>, and slice CIDRs in <strong>IP Calculator</strong>.</p>
-          </article>
-          <article class="feature-card">
-            <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="9" rx="1.5" stroke="currentColor" stroke-width="1.5" /><path d="M5.5 14h5M8 12v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg></div>
-            <h3 class="card-title">20-View Network Studio (<code>/web</code>)</h3>
-            <p class="card-body">Navigate the Left Tool Rail, <strong>Joined 40px Command Bar</strong>, aligned tables with <strong>1:1 inline row timing whiskers</strong>, Ping/iPerf3/WAN Speed ECharts, and <strong>Row Detail Inspector</strong> pivots across 4 OAW Design Tokens.</p>
-          </article>
-          <article class="feature-card">
-            <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 11.5h10M4.5 9V6.5M8 9V4.5M11.5 9V5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></div>
-            <h3 class="card-title">Node-Grouped Watcher &amp; Incident Log</h3>
-            <p class="card-body">Group 5-minute checks by <code>node</code>, assert HTTP status, TLS days, and response bodies, suppress single-packet blips, review transitions in the <strong>Incident Log</strong>, and <strong>Run Again &amp; Compare</strong>.</p>
-          </article>
-          <article class="feature-card">
-            <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2 13 4v4c0 3.2-2.1 5.3-5 6-2.9-.7-5-2.8-5-6V4l5-2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /><path d="M6 8l1.5 1.5L10.5 6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></div>
-            <h3 class="card-title">Fused LAN Radar &amp; Wake-on-LAN</h3>
-            <p class="card-body">Fuse ARP, mDNS, UPnP XML, NetBIOS names, and cross-VLAN TCP liveness with persistent <code>first_seen</code>/<code>last_seen</code> tracking, separate hardware from containers, and wake physical hosts.</p>
-          </article>
-          <article class="feature-card">
-            <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3.5 4h9M3.5 8h6M3.5 12h7.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></div>
-            <h3 class="card-title">8 Recipes &amp; 5 Bundled Skills</h3>
-            <p class="card-body">Coordinate multi-probe triage via <strong>8 Diagnostic Recipes</strong> (<code>recipe_diff_ping</code>, <code>recipe_path_autopsy</code>, <code>recipe_lan_radar</code>) and guide AI workflows using <strong>5 bundled skills</strong>.</p>
-          </article>
+        <div class="how-it-works-card">
+          <div class="how-steps-grid">
+            <article class="how-step-item">
+              <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="3" width="11" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5" /><path d="M5 6.5h6M5 9.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg></div>
+              <h3 class="how-step-title">1 &mdash; Run One Container</h3>
+              <p class="how-step-desc">Launch <code>ghcr.io/frankxlt/mcp-adv-netutils:2.5.0</code> over <code>--stdio</code> or <code>--http</code> with <code>NET_RAW</code> and a persistent <code>/data</code> SQLite volume.</p>
+            </article>
+            <article class="how-step-item">
+              <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.5" /><path d="M8 5v3M8 8l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg></div>
+              <h3 class="how-step-title">2 &mdash; Check Path, DNS &amp; TLS</h3>
+              <p class="how-step-desc">Verify <strong>Auto (HTTP + HTTPS)</strong> redirects under the <strong>14-day TLS floor</strong>, Split-DNS vs DoH, 4-stage ping ladders, physical vs container MACs, and <code>A+..F</code> bufferbloat.</p>
+            </article>
+            <article class="how-step-item">
+              <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 11.5h10M4.5 9V6.5M8 9V4.5M11.5 9V5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></div>
+              <h3 class="how-step-title">3 &mdash; Monitor &amp; Re-Pull History</h3>
+              <p class="how-step-desc">Pin <strong>Saved Destinations</strong> onto 5-minute watchlists with two-tick incident hysteresis and deterministic <code>72</code>/<code>40</code>/<code>76</code>-col terminal cards.</p>
+            </article>
+          </div>
         </div>
       </section>
 
       <section id="studio-tour" class="site-section" aria-labelledby="studioTourTitle">
         <div class="section-header">
-          <span class="section-kicker">Visual Studio Tour &middot; Live Demo Snapshots</span>
-          <h2 id="studioTourTitle" class="section-title">Inspect Network Studio across desktop, foldable, and mobile viewports</h2>
-          <p class="section-lead">Every plate below opens straight into the matching <a href="./demo/">Interactive Demo</a> view with 1:1 inline row timing whiskers, ECharts waveforms, and 4-theme OAW Design Tokens.</p>
+          <span class="section-kicker">Visual Studio Tour &middot; Terminal Craft</span>
+          <h2 id="studioTourTitle" class="section-title">Inspect Network Studio across desktop, foldable, and mobile</h2>
+          <p class="section-lead">Every plate opens straight into the synced <a href="./demo/">Interactive Demo</a> alongside deterministic ASCII terminal cards rendered by the pure-Go engine.</p>
         </div>
         <div class="ov-tour-grid">
           <figure class="ov-figure-card">
-            <img src="./assets/studio-info-desktop.png" width="2880" height="1800" loading="eager" decoding="async" alt="Network Studio 1440px desktop Info view showing host network path and 32x8 tonal Micro-LED telemetry strip" />
+            <img src="./assets/studio-http-auto-desktop.png" width="2880" height="1800" loading="eager" decoding="async" alt="Network Studio 1440px Website and TLS Auto HTTP and HTTPS check with 301 redirect and TLS 1.3 leaf certificate details" />
             <figcaption>
               <div class="ov-figure-meta">
-                <strong>Plate 1 &mdash; Host Info &amp; Telemetry Strip</strong>
-                <span>1440px Info Host Path &amp; 32x8 Tonal Micro-LED Strip</span>
+                <strong>Plate 1 &mdash; Website &amp; TLS: Auto (HTTP + HTTPS)</strong>
+                <span>1440px concurrent HTTP redirect probe, TTFB timing bar &amp; 14-day TLS certificate inspector</span>
               </div>
-              <a class="ov-figure-link" href="./demo/#tool=info">Open Info in Demo</a>
+              <a class="ov-figure-link" href="./demo/#tool=http-tls">Open Website &amp; TLS</a>
             </figcaption>
           </figure>
           <figure class="ov-figure-card">
-            <img src="./assets/studio-speed-trace-composite.png" width="2880" height="2232" loading="lazy" decoding="async" alt="Network Studio 1440px WAN Speed bufferbloat grading and 30-hop Traceroute timing whiskers composite" />
+            <img src="./assets/studio-wanspeed-desktop.png" width="2880" height="1800" loading="lazy" decoding="async" alt="Network Studio 1440px WAN Speed throughput and Grade A loaded bufferbloat ECharts visualization" />
             <figcaption>
               <div class="ov-figure-meta">
-                <strong>Plate 2 &mdash; WAN Speed &amp; 30-Hop Traceroute</strong>
-                <span>1440px WAN Speed Bufferbloat &amp; Traceroute 30-Hop Timing Whiskers</span>
+                <strong>Plate 2 &mdash; WAN Speed &amp; Loaded Bufferbloat</strong>
+                <span>1440px dual-band Mbps sweep with simultaneous RTT delta and Grade A bloat scoring</span>
               </div>
               <a class="ov-figure-link" href="./demo/#tool=wan-speed">Open WAN Speed</a>
-              <a class="ov-figure-link" href="./demo/#tool=traceroute">Open Traceroute</a>
             </figcaption>
           </figure>
           <figure class="ov-figure-card">
-            <img src="./assets/studio-foldable-mobile.png" width="1362" height="1086" loading="lazy" decoding="async" alt="Network Studio foldable 900px Watcher timeline and 390px mobile Info views" />
+            <img src="./assets/studio-watcher-desktop.png" width="2880" height="1800" loading="lazy" decoding="async" alt="Network Studio 1440px Watcher 30-day response time chart and node-grouped destination uptime strips" />
             <figcaption>
               <div class="ov-figure-meta">
-                <strong>Plate 3 &mdash; Foldable &amp; Mobile Studio Views</strong>
-                <span>Foldable 900px Watcher &amp; Mobile 390px Info Views</span>
+                <strong>Plate 3 &mdash; Node-Grouped Watcher Timeline</strong>
+                <span>1440px 24h/7d/30d history timeline, assertion badges &amp; two-tick incident state</span>
               </div>
               <a class="ov-figure-link" href="./demo/#tool=watcher">Open Watcher</a>
-              <a class="ov-figure-link" href="./demo/#tool=info">Open Mobile Demo</a>
             </figcaption>
           </figure>
+        </div>
+
+        <details class="doc-details">
+          <summary>Expand Target Combobox, 900px Foldable, and 390px Mobile Studio views</summary>
+          <div class="ov-tour-grid doc-details-body">
+            <figure class="ov-figure-card">
+              <img src="./assets/studio-combobox-desktop.png" width="2880" height="1800" loading="lazy" decoding="async" alt="Network Studio Saved Destinations and Recent Targets accessible combobox aligned to target input" />
+              <figcaption>
+                <div class="ov-figure-meta">
+                  <strong>Saved &amp; Recent Targets Combobox</strong>
+                  <span>Starred bookmarks pinned above 15 scoped recent targets with keyboard navigation</span>
+                </div>
+                <a class="ov-figure-link" href="./demo/#tool=http-tls">Try Combobox</a>
+              </figcaption>
+            </figure>
+            <figure class="ov-figure-card">
+              <img src="./assets/studio-foldable-900.png" width="1800" height="2000" loading="lazy" decoding="async" alt="Network Studio 900px foldable tablet layout with 48px compact icon rail on Watcher view" />
+              <figcaption>
+                <div class="ov-figure-meta">
+                  <strong>900px Foldable &mdash; Compact 48px Icon Rail</strong>
+                  <span>Collapsible icon rail keeps charts and node groups legible on split screens</span>
+                </div>
+                <a class="ov-figure-link" href="./demo/#tool=watcher">Open Watcher</a>
+              </figcaption>
+            </figure>
+            <figure class="ov-figure-card">
+              <img src="./assets/studio-mobile-390.png" width="780" height="1688" loading="lazy" decoding="async" alt="Network Studio 390px mobile layout displaying Auto HTTP and HTTPS check cards" />
+              <figcaption>
+                <div class="ov-figure-meta">
+                  <strong>390px Phone &mdash; Single-Column Cards</strong>
+                  <span>Touch-friendly pinned chips, stacked command bar &amp; zero horizontal overflow</span>
+                </div>
+                <a class="ov-figure-link" href="./demo/#tool=http-tls">Open Mobile Demo</a>
+              </figcaption>
+            </figure>
+          </div>
+        </details>
+
+        <div class="bridge-grid">
+          <article class="ascii-card">
+            <div class="ascii-card-head">
+              <span class="ascii-tier-badge">default &middot; 72 columns</span>
+              <span class="ascii-tier-meta">recipe_diff_http</span>
+            </div>
+            <pre class="ascii-preview" role="region" tabindex="0" aria-label="72-column default Website and TLS terminal output">WEBSITE &amp; TLS — Redirect Verified                              [OK] 39ms
+════════════════════════════════════════════════════════════════════════
+Tool: diff_http | Target: example.com                                   
+HTTP 301 redirects to HTTPS · HTTPS 200 (TLS 1.3)                       
+Protocol: HTTP + HTTPS               Verdict: Redirect Verified         
+Status: OK                                                              
+────────────────────────────────────────────────────────────────────────
+STAT   Endpoint            Verdict          Phases    Total Cert        
+────────────────────────────────────────────────────────────────────────
+[OK]   http://example.com  301 → HTTPS      4/7/-/5   16ms  n/a         
+[OK]   https://example.com 200 OK · TLS 1.3 4/7/14/13 39ms  valid (74d) 
+────────────────────────────────────────────────────────────────────────
+job_id: job-20261205-140000-dh04 | expires_in: 29d                      </pre>
+            <p class="ascii-card-foot">Full-width 72-column banner, continuous divider &amp; protected numeric timing columns.</p>
+          </article>
+          <article class="ascii-card">
+            <div class="ascii-card-head">
+              <span class="ascii-tier-badge">rich &middot; 76 columns</span>
+              <span class="ascii-tier-meta">wan_speed_test</span>
+            </div>
+            <pre class="ascii-preview" role="region" tabindex="0" aria-label="76-column rich WAN Speed and Bufferbloat terminal output">╔══════════════════════════════════════════════════════════════════════════╗
+║ WAN SPEED &amp; BUFFERBLOAT — Grade A                            [OK] 9600ms ║
+║ Tool: wan_speed_test | Target: speed.cloudflare.com                      ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║ Download 486.4 Mbps / Upload 118.9 Mbps — bufferbloat grade A (idle 14.2 ║
+║ ms, +12.3 ms max bloat)                                                  ║
+╟──────────────────────────────────────────────────────────────────────────╢
+║ Download: 486.4 Mbps                   │ Trend:  ▁▁▁▃▅▆▅▅▇█▇▇─────────── ║
+║ Upload: 118.9 Mbps                     │ Peak:   █████████░░░ 13.8..28.4 ║
+║ Idle RTT: 14.2 ms                      │                                 ║
+║ Bloat Grade: A                         │                                 ║
+╟──────────────────────────────────────────────────────────────────────────╢
+║ STAT   Phase    Throughput Median RTT P95 RTT Bloat                      ║
+║ ──────────────────────────────────────────────────────────────────────── ║
+║ [OK]   Idle     -          14.2 ms    17.8 ms -                          ║
+║ [OK]   Download 486.4 Mbps 21.8 ms    29.4 ms +7.6 ms                    ║
+║ [OK]   Upload   118.9 Mbps 26.5 ms    36.2 ms +12.3 ms                   ║
+╟──────────────────────────────────────────────────────────────────────────╢
+║ Legend: ▁..█ trend  ─ none                                               ║
+║ job_id: job-20261205-141200-ws01 | expires_in: 29d                       ║
+╚══════════════════════════════════════════════════════════════════════════╝</pre>
+            <p class="ascii-card-foot">Boxed 76-column series report with side-by-side trend sparkline &amp; peak range.</p>
+          </article>
         </div>
       </section>
 
       <section id="quickstart" class="site-section" aria-labelledby="quickstartTitle">
         <div class="section-header">
           <span class="section-kicker">Quickstart &amp; MCP Clients</span>
-          <h2 id="quickstartTitle" class="section-title">Run locally over <code>--stdio</code> or deploy <code>/web</code> + 2 MCP doorways</h2>
-          <p class="section-lead">Switch launch commands or copy ready-to-paste client configs for Claude Desktop, Cursor, VS Code, or Codex CLI.</p>
+          <h2 id="quickstartTitle" class="section-title">Run locally over <code>--stdio</code> or deploy <code>/web</code> + two MCP doorways</h2>
+          <p class="section-lead">Switch launch modes or copy client configs for Claude Desktop, Gemini CLI / Antigravity, Cursor, and VS Code.</p>
         </div>
         <div class="how-it-works-card">
           <div id="quickstartBox" class="quickstart-box">
             <div class="quickstart-box-top">
               <span class="quickstart-kicker">Launch Mode</span>
               <div class="quickstart-toggle" role="group" aria-label="Deployment quickstart mode">
-                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio" data-quickstart-caption="Runs all 38 network check, utility, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required." aria-pressed="true">--stdio (Docker)</button>
-                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="http" data-quickstart-cmd="./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data" data-quickstart-caption="Starts Network Studio (/web), Saved Destinations, 30-day history, 5-minute monitoring, and remote/LAN MCP doorways." aria-pressed="false">--http (Binary)</button>
+                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:2.5.0 --stdio" data-quickstart-caption="Runs all 38 diagnostic, saved destination, and monitoring tools locally over --stdio with zero open ports." aria-pressed="true">--stdio (Docker)</button>
+                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="http" data-quickstart-cmd="./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data" data-quickstart-caption="Starts Network Studio (/web), Saved Destinations, 30-day SQLite history, Cron Watcher, and remote/LAN MCP doorways." aria-pressed="false">--http (Binary)</button>
                 <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="compose" data-quickstart-cmd="docker compose up -d" data-quickstart-caption="Launches the single compact container with persistent /data history, 5-minute monitoring, and Network Studio (/web)." aria-pressed="false">Docker Compose</button>
               </div>
             </div>
@@ -319,14 +392,14 @@
                 </button>
                 <span class="copy-tip" role="status" aria-live="polite"></span>
               </div>
-              <pre tabindex="0"><code id="quickstart-cmd">docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:latest --stdio</code></pre>
+              <pre role="region" aria-label="Quickstart launch command" tabindex="0"><code id="quickstart-cmd">docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:2.5.0 --stdio</code></pre>
             </div>
             <div class="quickstart-box-bottom">
-              <p id="quickstartCaption" class="quickstart-caption">Runs all 38 network check, utility, saved destination, and monitoring tools locally over --stdio — zero open ports or secrets required.</p>
+              <p id="quickstartCaption" class="quickstart-caption">Runs all 38 diagnostic, saved destination, and monitoring tools locally over --stdio with zero open ports.</p>
               <div class="quickstart-box-links">
                 <a href="./demo/">Launch Interactive Demo</a>
-                <a href="./docs/#ch-overview">Transports &amp; Setup</a>
-                <a href="./docs/#ch-tools">Browse 38 MCP Tools</a>
+                <a href="./docs/#doc-quickstart">Client Setup Guide</a>
+                <a href="./docs/#doc-reference">Browse 38 MCP Tools</a>
               </div>
             </div>
           </div>
@@ -350,7 +423,7 @@
                   </button>
                   <span class="copy-tip" role="status" aria-live="polite"></span>
                 </div>
-                <pre tabindex="0"><code id="clientCmdStdio">{ "mcpServers": { "netutils": { "command": "docker", "args": ["run", "-i", "--rm", "ghcr.io/frankxlt/mcp-adv-netutils:latest", "--stdio"] } } }</code></pre>
+                <pre role="region" aria-label="Stdio MCP client config" tabindex="0"><code id="clientCmdStdio">{ "mcpServers": { "netutils": { "command": "docker", "args": ["run", "-i", "--rm", "ghcr.io/frankxlt/mcp-adv-netutils:2.5.0", "--stdio"] } } }</code></pre>
               </div>
             </div>
             <div id="clientPanelLan" data-client-panel="clientPanelLan" role="tabpanel" hidden>
@@ -363,7 +436,7 @@
                   </button>
                   <span class="copy-tip" role="status" aria-live="polite"></span>
                 </div>
-                <pre tabindex="0"><code id="clientCmdLan">{ "mcpServers": { "netutils-lan": { "url": "http://netutils.local:8000/lan/LAN_MCP_TOKEN/mcp" } } }</code></pre>
+                <pre role="region" aria-label="LAN HTTP MCP client config" tabindex="0"><code id="clientCmdLan">{ "mcpServers": { "netutils-lan": { "url": "http://192.0.2.10:8000/lan/LAN_MCP_TOKEN/mcp" } } }</code></pre>
               </div>
             </div>
             <div id="clientPanelRemote" data-client-panel="clientPanelRemote" role="tabpanel" hidden>
@@ -376,7 +449,7 @@
                   </button>
                   <span class="copy-tip" role="status" aria-live="polite"></span>
                 </div>
-                <pre tabindex="0"><code id="clientCmdRemote">{ "mcpServers": { "netutils-remote": { "url": "https://netutils.example.com/PATH_SECRET/mcp" } } }</code></pre>
+                <pre role="region" aria-label="Remote HTTP MCP client config" tabindex="0"><code id="clientCmdRemote">{ "mcpServers": { "netutils-remote": { "url": "https://netutils.example.com/PATH_SECRET/mcp" } } }</code></pre>
               </div>
             </div>
           </div>
@@ -385,31 +458,49 @@
 
       <section class="site-section" aria-labelledby="conceptsTitle">
         <div class="section-header">
-          <span class="section-kicker">Security &amp; Operations</span>
-          <h2 id="conceptsTitle" class="section-title">Two-Doorway isolation, 30-minute Deadbolt, and Cron Watchlist</h2>
-          <p class="section-lead">Explore the full <a href="./docs/">10-chapter Documentation Reader</a> for parameter tables, security invariants, and workflow guides, or test safely in the <a href="./demo/">Live Demo</a>.</p>
+          <span class="section-kicker">Architecture &amp; Four-Layer Docs</span>
+          <h2 id="conceptsTitle" class="section-title">Four core principles &amp; nine focused guides</h2>
+          <p class="section-lead">Explore every workflow, Studio screen, and API contract inside the <a href="./docs/">Four-Layer Docs Reader</a> or press <kbd>Ctrl+K</kbd> anytime.</p>
         </div>
         <div class="bridge-grid">
-          <div class="bridge-card">
-            <span class="bridge-term">Two-Doorway Security</span>
+          <article class="bridge-card">
+            <span class="bridge-term">01 &middot; Two-Doorway Security</span>
             <h3 class="card-title">Remote MCP stays isolated from private LAN endpoints</h3>
-            <p class="card-body">Remote traffic enters through <code>/{PATH_SECRET}/mcp</code> and <code>/web</code> with anti-CSRF checks, while local <code>/lan/{LAN_MCP_TOKEN}/mcp</code> and <code>/sse</code> enforce RFC1918 source checks and reject proxy forwarding headers.</p>
-          </div>
-          <div class="bridge-card">
-            <span class="bridge-term">30-Minute Deadbolt Passphrase</span>
-            <h3 class="card-title">Sensitive active probes stay locked until unlocked</h3>
-            <p class="card-body">Port scans, LAN discovery, iPerf3/WAN Speed tests, Saved Destination writes, and Wake-on-LAN stay locked until you unlock with your SHA-256 passphrase, then auto-lock after 30 minutes.</p>
-          </div>
-          <div class="bridge-card">
-            <span class="bridge-term">Cron Watchlist &amp; Assertions</span>
-            <h3 class="card-title">Node-grouped 5-minute checks with 2-failure hysteresis</h3>
-            <p class="card-body">Checks in <code>watchlist.yaml</code> and synced <code>dest_&lt;id&gt;</code> targets assert HTTP status, TLS days, and response bodies, alerting only after 2 consecutive failures while logging state transitions.</p>
-          </div>
-          <div class="bridge-card">
-            <span class="bridge-term">10-Chapter OAW Reader</span>
-            <h3 class="card-title">Searchable reference for all 38 tools &amp; 20 Studio views</h3>
-            <p class="card-body">Jump straight to chapter guides for architecture, Network Studio, Cron retention, 5-layer Deadbolt security, and bundled skills in the <a href="./docs/">10-Chapter Docs Reader</a> (or press <kbd>Ctrl+K</kbd> anytime).</p>
-          </div>
+            <p class="card-body">Remote requests enter via <code>/{PATH_SECRET}/mcp</code> and <code>/web</code> with strict Origin/Host checks, while local <code>/lan/{LAN_MCP_TOKEN}/mcp</code> and <code>/sse</code> enforce RFC1918 source validation.</p>
+          </article>
+          <article class="bridge-card">
+            <span class="bridge-term">02 &middot; 30-Minute SHA-256 Deadbolt</span>
+            <h3 class="card-title">Sensitive probes lock cleanly with constant-time validation</h3>
+            <p class="card-body">Port sweeps, LAN discovery, iPerf3/WAN tests, destination writes, and Wake-on-LAN fail closed until unlocked via <code>unlock_netutils</code> or the Web gate.</p>
+          </article>
+          <article class="bridge-card">
+            <span class="bridge-term">03 &middot; Host-First &amp; UAA/LAA Radar</span>
+            <h3 class="card-title">Automatic redirect, Split-DNS &amp; virtual NIC separation</h3>
+            <p class="card-body">Paste any host or URL once cleanly, verify HTTP-to-HTTPS under the 14-day TLS floor, and keep physical <code>UAA</code> hardware separate from container <code>LAA</code> MACs.</p>
+          </article>
+          <article class="bridge-card">
+            <span class="bridge-term">04 &middot; 30-Day SQLite &amp; Two-Tick Watcher</span>
+            <h3 class="card-title">Pure-Go persistence without alert storms</h3>
+            <p class="card-body">Read-only <code>?mode=ro</code> SQLite WAL readers query 30 days of runs under a 256 MB reaper while raising alerts strictly after 2 consecutive non-OK ticks.</p>
+          </article>
+        </div>
+        <div class="doc-table-wrap" role="region" tabindex="0" aria-label="Four-Layer Documentation Map">
+          <table class="ov-doc-map-table">
+            <thead>
+              <tr><th>Layer</th><th>Guide</th><th>Focus</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Why &amp; First Run</td><td><a href="./docs/#doc-overview">01 &middot; Overview</a></td><td>Problem space, dual-surface architecture &amp; capabilities</td></tr>
+              <tr><td>Why &amp; First Run</td><td><a href="./docs/#doc-concepts">02 &middot; Use Cases &amp; Concepts</a></td><td>Host-first resolution, 14d TLS floor, ASCII tiers &amp; Deadbolt</td></tr>
+              <tr><td>Why &amp; First Run</td><td><a href="./docs/#doc-quickstart">03 &middot; Quickstart &amp; Clients</a></td><td>Container/binary launch &amp; Claude, Gemini, Cursor, VS Code configs</td></tr>
+              <tr><td>Workflows</td><td><a href="./docs/#doc-everyday-workflows">04 &middot; Everyday Workflows</a></td><td>Real terminal outputs &amp; recipe playbooks</td></tr>
+              <tr><td>Workflows</td><td><a href="./docs/#doc-studio-tour">05 &middot; Studio &amp; Card Guide</a></td><td>1440px/900px/390px Studio plates &amp; metric action callouts</td></tr>
+              <tr><td>Architecture</td><td><a href="./docs/#doc-architecture">06 &middot; Architecture &amp; Security</a></td><td>Two-Doorway SVG schematics, Deadbolt FSM &amp; Go packages</td></tr>
+              <tr><td>Reference</td><td><a href="./docs/#doc-deployment">07 &middot; Deployment &amp; Watcher</a></td><td>Hardened Compose, reverse proxy, <code>watchlist.yaml</code> &amp; triage</td></tr>
+              <tr><td>Reference</td><td><a href="./docs/#doc-reference">08 &middot; Tools &amp; Reference</a></td><td>All 38 MCP tools, CLI flags, env vars, ports &amp; 5 bundled skills</td></tr>
+              <tr><td>Reference</td><td><a href="./docs/#doc-changelog">09 &middot; Changelog</a></td><td>Release history through <code>v2.5.0</code></td></tr>
+            </tbody>
+          </table>
         </div>
       </section>
     </div>
@@ -417,7 +508,7 @@
 
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <span>Advanced Network Utilities v2.4.0 &middot; MIT Open Source &middot; <a href="https://projects.oaworkbench.org/" rel="noopener noreferrer">Open Agentic Workbench Projects</a></span>
+      <span>Advanced Network Utilities v2.5.0 &middot; MIT Open Source &middot; <a href="https://projects.oaworkbench.org/" rel="noopener noreferrer">Open Agentic Workbench Projects</a></span>
       <nav class="site-footer-links" aria-label="Footer navigation">
         <a href="./">Overview</a>
         <a href="./demo/">Demo</a>
@@ -429,7 +520,7 @@
     </div>
   </footer>
 
-  <script defer src="./assets/site.js?v=2.4.0"></script>
-  <script defer src="./assets/oaw_search.js?v=2.4.0"></script>
+  <script defer src="./assets/site.js?v=2.5.0"></script>
+  <script defer src="./assets/oaw_search.js?v=2.5.0"></script>
 </body>
 </html>

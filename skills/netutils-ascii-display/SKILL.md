@@ -1,6 +1,6 @@
 ---
 name: netutils-ascii-display
-description: Format, render, and present mcp-adv-netutils diagnostic output using deterministic ASCII/TUI styles (default, quick, rich, json), verbatim fenced text blocks, and render_run_digest (job_ids re-rendering + historical time-window auditing across the 38-tool v2.4.0 suite including geo_ping, iperf3_probe, and wan_speed_test).
+description: Format, render, and present mcp-adv-netutils diagnostic output using deterministic ASCII/TUI styles (default, quick, rich, json), verbatim fenced text blocks, and render_run_digest (job_ids re-rendering + historical time-window auditing across the 38-tool v2.5.0 suite including geo_ping, iperf3_probe, and wan_speed_test).
 ---
 
 # `netutils-ascii-display`
