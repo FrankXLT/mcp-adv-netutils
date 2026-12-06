@@ -365,6 +365,15 @@ func TestBuildWatchlistRowsDeduplicatesTargetAndTool(t *testing.T) {
 	assert.Nil(t, summaryNoTicks.CronHealthPct)
 	assert.Equal(t, 30, summaryNoTicks.RetentionDays)
 	assert.Equal(t, 1, summaryNoTicks.HealthyTargets)
+
+	transientFail := buildWatchlistRows(
+		[]cronmon.WatchItem{{Key: "t-fail", Tool: "ping", Target: "192.0.2.99"}},
+		&store.CronSummary{States: []store.CronStateRecord{{JobKey: "t-fail", ToolName: "ping", Target: "192.0.2.99", LastStatus: "FAIL", ConsecutiveNonOK: 1, LastTickAt: now.Unix()}}},
+		nil,
+	)
+	require.Len(t, transientFail, 1)
+	assert.Equal(t, "FAIL", transientFail[0].Health)
+	assert.Equal(t, "1/2 failed", transientFail[0].Hysteresis)
 }
 
 func TestBuildWatchlistRowsSkipsStaleDestStateAndUsesNewestTick(t *testing.T) {

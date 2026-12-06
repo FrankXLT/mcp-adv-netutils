@@ -194,7 +194,7 @@
       state.lastSaveError = "Enter a display name and target."; return false;
     }
     const cleanPayload = Object.assign({}, payload, { target: cleanTarget });
-    if (!cleanPayload.assertions || (typeof cleanPayload.assertions === "object" && !Object.keys(cleanPayload.assertions).length)) delete cleanPayload.assertions;
+    if (cleanPayload.assertions === undefined || (cleanPayload.assertions !== null && (typeof cleanPayload.assertions !== "object" || !Object.keys(cleanPayload.assertions).length))) delete cleanPayload.assertions;
     if (state.mode === "demo") {
       const nowSec = Math.floor(Date.now() / 1000);
       const copy = Object.assign({ category: "Core", mac: "", default_check: "recipe_diff_ping", pinned: false, monitor_enabled: false, monitor_schedule: "*/5 * * * *", created_at: nowSec, updated_at: nowSec }, cleanPayload, { id: cleanPayload.id || ("dest_demo_" + Date.now().toString(36)) });

@@ -98,8 +98,10 @@
       const w = items[i] || {}, h = String(w.health || "PENDING").toUpperCase(), hys = String(w.hysteresis || "").toLowerCase();
       if (h === "PENDING" || h === "UNPOLLED" || hys === "not run yet") continue;
       hasChecked = true;
-      if (/^(FAIL|ERROR|ERR|DOWN|FAULT)/.test(h) || /^2\/2\b/.test(hys) || hys === "alerting" || hys === "alert active") return { text: "Alerting", tone: "fault" };
-      if (/^(WARN|WARNING|DEGRADED)/.test(h) || /^1\/2\b/.test(hys) || hys.includes("failed")) hasWarn = true;
+      const isAlerting = hys === "alerting" || hys === "alert active" || /^2\/2\b/.test(hys);
+      const isTransient = !isAlerting && (/^1\/2\b/.test(hys) || hys.includes("failed"));
+      if (isAlerting || (!isTransient && /^(FAIL|ERROR|ERR|DOWN|FAULT)/.test(h))) return { text: "Alerting", tone: "fault" };
+      if (isTransient || /^(WARN|WARNING|DEGRADED)/.test(h)) hasWarn = true;
     }
     if (!hasChecked) return { text: "Pending", tone: "muted" };
     return hasWarn ? { text: "Degraded", tone: "warn" } : { text: "Healthy", tone: "ok" };
