@@ -162,7 +162,7 @@ func (h *studioHandler) handleCron(w http.ResponseWriter, r *http.Request) {
 	}
 	unlocked := h.isUnlocked(w, r)
 	if !unlocked && !h.allowLockedSummary() {
-		writeJSON(w, http.StatusUnauthorized, map[string]any{"locked": true, "error": "operator studio locked"})
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"locked": true, "error": "network studio locked"})
 		return
 	}
 	period := strings.TrimSpace(r.URL.Query().Get("period"))

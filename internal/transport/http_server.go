@@ -21,7 +21,7 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 )
 
-// HTTPConfig configures the Two-Doorway HTTP transport, Operator Studio mount,
+// HTTPConfig configures the Two-Doorway HTTP transport, Network Studio mount,
 // health endpoint, and optional backward-compatible /sse Streamable HTTP route.
 type HTTPConfig struct {
 	Version         string
@@ -31,7 +31,7 @@ type HTTPConfig struct {
 	EnableSSECompat bool
 	AllowedHosts    []string
 	Deadbolt        *security.Deadbolt
-	// WebHandler serves the Operator Studio UI and API endpoints. It is mounted
+	// WebHandler serves the Network Studio UI and API endpoints. It is mounted
 	// under /web/ via http.StripPrefix("/web", ...), so requests arrive with /web stripped.
 	WebHandler     http.Handler
 	HealthProvider func(ctx context.Context) map[string]any
@@ -105,7 +105,7 @@ func DeriveLANToken(pathSecret string) string {
 
 // NewHTTPHandler builds the HTTP handler implementing the remote doorway
 // (/{PATH_SECRET}/mcp), LAN doorway (/lan/{LAN_TOKEN}/mcp), optional /sse
-// compatibility route, /healthz, and the /web Operator Studio mount.
+// compatibility route, /healthz, and the /web Network Studio mount.
 //
 //nolint:gocritic // hugeParam: value config matches public transport API contract.
 func NewHTTPHandler(cfg HTTPConfig) (http.Handler, error) {

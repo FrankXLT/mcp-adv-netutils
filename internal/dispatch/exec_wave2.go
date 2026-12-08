@@ -196,16 +196,16 @@ func buildWanSpeedExec(res *speedtest.Result, durMS int64) *toolExec {
 		speedPhaseRow("Upload", res.UploadMbps, res.UploadLoadedRTT, res.UploadBloatMS, false),
 	}
 	return makeExecCard(&cardSpec{
-		tool: "wan_speed_test", title: "WAN SPEED & BUFFERBLOAT", subtitle: "Grade " + res.BufferbloatGrade,
+		tool: "wan_speed_test", title: "WAN SPEED & LAG UNDER LOAD", subtitle: "Grade " + res.BufferbloatGrade,
 		target: firstNonEmpty(res.Target, "speed.cloudflare.com"), status: res.Status, durMS: durMS,
 		summary: formatWanSpeedSummary(res), raw: res,
 		metrics: []ascii.MetricKV{
 			{Label: "Download", Value: fmt.Sprintf("%.1f Mbps", res.DownloadMbps)},
 			{Label: "Upload", Value: fmt.Sprintf("%.1f Mbps", res.UploadMbps)},
 			{Label: "Idle RTT", Value: fmt.Sprintf("%.1f ms", idleRTT)},
-			{Label: "Bloat Grade", Value: res.BufferbloatGrade},
+			{Label: "Lag Grade", Value: res.BufferbloatGrade},
 		},
-		headers: []string{"Phase", "Throughput", "Median RTT", "P95 RTT", "Bloat"},
+		headers: []string{"Phase", "Throughput", "Median RTT", "P95 RTT", "Added Lag"},
 		rows:    rows,
 		spark:   spark,
 		notes:   res.Notes,

@@ -56,7 +56,7 @@
     {
       id: "traceroute", label: "Traceroute", group: "Path & Ping", mcpTool: "traceroute",
       defaultTarget: "", placeholder: "Hostname or IP",
-      targetHint: "Trace router hops with per-probe RTT badges and ECMP responder details.",
+      targetHint: "Trace router hops with per-probe RTT badges and multi-path router details.",
       runButtonLabel: "Trace Route", supportsChart: true, hasCommandBar: true,
       modes: [
         { value: "auto", label: "Auto" },
@@ -99,7 +99,7 @@
     {
       id: "wan-speed", label: "WAN Speed", group: "Path & Ping", mcpTool: "wan_speed_test",
       defaultTarget: "", optional: true, placeholder: "Target host or server (optional)",
-      targetHint: "Sweep multi-stream WAN download/upload speed, loaded latency, and bufferbloat.",
+      targetHint: "Measure download/upload speed and how much lag increases under load.",
       runButtonLabel: "Run Speed Test", supportsChart: true, hasCommandBar: true, allowSavedDest: false,
       modes: [
         { value: "full", label: "Full Sweep" },

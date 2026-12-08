@@ -201,7 +201,7 @@
       ]),
       details: kvClean([
         ["Probe Mode", d.probe_mode || (d.mtr && d.mtr.probe_mode) || "—"], ["Silent Transit Hops", String(silent)],
-        ["ECMP Hops", String(ecmp)], ["Resolved IP", d.resolved_ip || (last && last.ip) || "—"],
+        ["Multi-Path Hops", String(ecmp)], ["Resolved IP", d.resolved_ip || (last && last.ip) || "—"],
         (d.cycles || (d.mtr && d.mtr.cycles)) ? ["Cycles", String(d.cycles || d.mtr.cycles)] : null,
         (d.mtu && d.mtu.wireguard_safe_mtu) ? ["WireGuard Safe MTU", d.mtu.wireguard_safe_mtu + " B"] : null,
         ["Duration", fmtMs(run.duration_ms)]
@@ -239,6 +239,7 @@
       const uniq = comps.length
         ? Array.from(new Set(comps.flatMap((c) => (Array.isArray(c && c.answers) ? c.answers : []))))
         : Array.from(new Set(dataComps.flatMap((c) => [].concat(Array.isArray(c && c.local_answers) ? c.local_answers : [], Array.isArray(c && c.remote_answers) ? c.remote_answers : []))));
+      const dnsLbl = (s) => (globalScope.NetUtilsToolViews && globalScope.NetUtilsToolViews.splitDnsLabel ? globalScope.NetUtilsToolViews.splitDnsLabel(s) : s);
       return {
         overview: kvClean([
           ["Target", d.domain || run.target || "—"],
@@ -250,8 +251,8 @@
           ["Duration", fmtMs(run.duration_ms)]
         ]),
         details: comps.length
-          ? comps.map((c) => [c.resolver || "Resolver", (c.status || "OK") + (posNum(c.latency_ms) ? " · " + fmtMs(c.latency_ms) : "") + (Array.isArray(c.answers) && c.answers.length ? " (" + c.answers.join(", ") + ")" : "")])
-          : dataComps.map((c) => [c.record_type || "A", (c.status || "OK") + " · Local: " + (Array.isArray(c.local_answers) && c.local_answers.length ? c.local_answers.join(", ") : (c.local_err || "None")) + " · Public: " + (Array.isArray(c.remote_answers) && c.remote_answers.length ? c.remote_answers.join(", ") : (c.remote_err || "None"))])
+          ? comps.map((c) => [c.resolver || "Resolver", dnsLbl(c.status || "OK") + (posNum(c.latency_ms) ? " · " + fmtMs(c.latency_ms) : "") + (Array.isArray(c.answers) && c.answers.length ? " (" + c.answers.join(", ") + ")" : "")])
+          : dataComps.map((c) => [c.record_type || "A", dnsLbl(c.status || "OK") + " · Local: " + (Array.isArray(c.local_answers) && c.local_answers.length ? c.local_answers.join(", ") : (c.local_err || "None")) + " · Public: " + (Array.isArray(c.remote_answers) && c.remote_answers.length ? c.remote_answers.join(", ") : (c.remote_err || "None"))])
       };
     }
     const answers = Array.isArray(d.answer) ? d.answer : [], soa = parseSoa(d, answers);
@@ -419,14 +420,14 @@
     const ulMed = posNum(d.upload_loaded_rtt && (d.upload_loaded_rtt.median_ms ?? d.upload_loaded_rtt.avg_ms));
     return {
       overview: kvClean([
-        ["Target", run.target || d.target || "—"], ["Bufferbloat Grade", grade],
+        ["Target", run.target || d.target || "—"], ["Lag Grade", grade],
         ["Download / Upload", fmtMbps(d.download_mbps) + " / " + fmtMbps(d.upload_mbps)],
         ["Idle RTT (Median)", fmtMs(idleMed)],
         ["DL / UL Loaded RTT", fmtMs(dlMed) + " / " + fmtMs(ulMed)]
       ]),
       details: kvClean([
-        ["Download Bloat", d.download_bloat_ms != null ? "+" + fmtMs(d.download_bloat_ms) : "—"],
-        ["Upload Bloat", d.upload_bloat_ms != null ? "+" + fmtMs(d.upload_bloat_ms) : "—"],
+        ["Download Lag", d.download_bloat_ms != null ? "+" + fmtMs(d.download_bloat_ms) : "—"],
+        ["Upload Lag", d.upload_bloat_ms != null ? "+" + fmtMs(d.upload_bloat_ms) : "—"],
         ["Samples", String(Array.isArray(d.samples) ? d.samples.length : 0)], ["Duration", fmtMs(d.duration_ms || run.duration_ms)]
       ])
     };
@@ -458,7 +459,7 @@
     tcp_port_scan: "Port Scanner", subnet_scan: "Subnet Scanner", arp_neighbor_sweep: "ARP Sweep", recipe_lan_radar: "LAN Discovery",
     mdns_ssdp_discover: "Service Discovery", http_ping: "Website & TLS", recipe_diff_http: "Website & TLS",
     tls_certificate_check: "TLS Certificate", recipe_diff_ping: "Multi-Point Ping", ping: "Ping Overview",
-    geo_ping: "Geo-Ping", iperf3_probe: "iPerf3 Probe", wan_speed_test: "WAN Speed & Bufferbloat"
+    geo_ping: "Geo-Ping", iperf3_probe: "iPerf3 Probe", wan_speed_test: "WAN Speed & Lag Under Load"
   };
 
   function buildDefaultOverviewSpec(run) {

@@ -155,9 +155,11 @@
     }));
   const waterfallTable = (run) => tbl(["Phase", "Start (ms)", "Duration (ms)", "End (ms)"],
     toArr(run.waterfall).map((p) => { const s = Number(p.startMs ?? 0), d = Number(p.durationMs ?? 0); return [p.label || "Phase", s.toFixed(2), d.toFixed(2), (s + d).toFixed(2)]; }));
+  const SPLIT_DNS_LABELS = { "SPLIT-LOCAL": "Local Differs", "PUBLIC-ONLY": "Public Differs", "LOCAL-ONLY": "Local Only", MATCH: "Match", "PUBLIC-UNREACHABLE": "Public Offline", "BOTH-NXDOMAIN": "NXDOMAIN", ERROR: "Error" };
+  const splitDnsLabel = (st) => SPLIT_DNS_LABELS[String(st || "").toUpperCase()] || st;
   const dnsEmptyAns = (status, err, unreach) => { const st = String(status || "").trim().toUpperCase(); return unreach || /UNREACHABLE/.test(st) ? "Unreachable" : err ? String(err) : /NXDOMAIN/.test(st) ? "NXDOMAIN" : /FAIL|ERROR|ERR|REFUSED|NOTIMP|TIMEOUT/.test(st) ? (st === "ERROR" || st === "FAIL" ? "Error" : String(status)) : "NODATA"; };
   const dnsCompTable = (run, deps) => tbl(["Resolver", "Latency", "Answers", "Status"],
-    toArr(run.dns_comparisons).map((c) => [c.resolver || "—", c.latency_ms > 0 ? fmtMs(c.latency_ms, deps) : "—", toArr(c.answers).join(", ") || dnsEmptyAns(c.status, c.error, c.remote_unreachable), c.status || "OK"]));
+    toArr(run.dns_comparisons).map((c) => [c.resolver || "—", c.latency_ms > 0 ? fmtMs(c.latency_ms, deps) : "—", toArr(c.answers).join(", ") || dnsEmptyAns(c.status, c.error, c.remote_unreachable), splitDnsLabel(c.status || "OK")]));
 
   function buildDnsQueryView(run, deps) {
     const d = run.data || {}, answers = toArr(d.answer), comps = toArr(run.dns_comparisons), timings = toArr(d.record_timings);
@@ -170,7 +172,7 @@
       return view([["Status", dnsStatusLabel(d.status, d.statusMessage, answers.length, hasErr)], ["Record Type", recType], ["Records Found", String(answers.length)], ["Resolver", d.resolver || "System"], ["DNSSEC", yesNo(Boolean(d.authenticatedData))]], tbl(["Record Type", "Host", "Answer", "TTL"], answers.map((a) => [String(a.typeName || a.type || recType), a.name || run.target || "—", a.data || "—", fmtTtl(a.TTL)])), chart);
     }
     const c0 = comps[0] || {};
-    return view(comps.length ? [["Host", run.target || "—"], ["Resolver", c0.resolver || "—"], ["Answers", toArr(c0.answers).join(", ") || dnsEmptyAns(c0.status || run.status, c0.error, c0.remote_unreachable)], ["Latency", c0.latency_ms > 0 ? fmtMs(c0.latency_ms, deps) : "—"], ["Status", c0.status || run.status || "OK"]] : [], dnsCompTable(run, deps), null);
+    return view(comps.length ? [["Host", run.target || "—"], ["Resolver", c0.resolver || "—"], ["Answers", toArr(c0.answers).join(", ") || dnsEmptyAns(c0.status || run.status, c0.error, c0.remote_unreachable)], ["Latency", c0.latency_ms > 0 ? fmtMs(c0.latency_ms, deps) : "—"], ["Status", splitDnsLabel(c0.status || run.status || "OK")]] : [], dnsCompTable(run, deps), null);
   }
 
   function buildResolveView(run, deps) {
@@ -312,8 +314,8 @@
     const hasUnreach = dComps.some((c) => c && String(c.status || "").toUpperCase() === "PUBLIC-UNREACHABLE") || cmps.some((c) => c && (c.remote_unreachable || String(c.status || "").toUpperCase() === "PUBLIC-UNREACHABLE"));
     if (d.domain !== undefined || d.overall_status !== undefined || d.split_status !== undefined || cmps.length) {
       const splitUnk = String(d.split_status || "").toLowerCase() === "unknown" || String(d.overall_status || "").toUpperCase() === "PUBLIC-UNREACHABLE" || (!d.split_detected && hasUnreach);
-      return view([["Domain", d.domain || run.target || "—"], ["Overall Status", d.overall_status || run.status || "OK"], ["Split Detected", splitUnk ? "Unknown" : yesNo(Boolean(d.split_detected) || cmps.some((c) => c && /SPLIT/i.test(String(c.status || ""))))]],
-        tbl(["Record Type", "Status", "Local Answers", "Public Answers"], cmps.map((c) => [c.record_type || "A", c.status || "OK", toArr(c.local_answers).join(", ") || dnsEmptyAns(String(c.status || "").toUpperCase() === "PUBLIC-UNREACHABLE" ? "" : c.status, c.local_err, false), toArr(c.remote_answers).join(", ") || dnsEmptyAns(c.status, c.remote_err, c.remote_unreachable)])) || dnsCompTable(run, deps), null);
+      return view([["Domain", d.domain || run.target || "—"], ["Overall Status", splitDnsLabel(d.overall_status || run.status || "OK")], ["Split Detected", splitUnk ? "Unknown" : yesNo(Boolean(d.split_detected) || cmps.some((c) => c && /SPLIT/i.test(String(c.status || ""))))]],
+        tbl(["Record Type", "Status", "Local Answers", "Public Answers"], cmps.map((c) => [c.record_type || "A", splitDnsLabel(c.status || "OK"), toArr(c.local_answers).join(", ") || dnsEmptyAns(String(c.status || "").toUpperCase() === "PUBLIC-UNREACHABLE" ? "" : c.status, c.local_err, false), toArr(c.remote_answers).join(", ") || dnsEmptyAns(c.status, c.remote_err, c.remote_unreachable)])) || dnsCompTable(run, deps), null);
     }
     const confSplit = dComps.some((c) => c && /MISMATCH|SPLIT/i.test(String(c.status || ""))), splitHit = confSplit || dComps.some((c) => c && !c.match && !/^(?:OK|MATCH|PUBLIC-UNREACHABLE|BOTH-NXDOMAIN|NXDOMAIN|NODATA)$/i.test(String(c.status || "")));
     return view(dComps.length ? [["Domain", run.target || "—"], ["Resolvers Compared", String(dComps.length)], ["Split Detected", (!confSplit && hasUnreach) ? "Unknown" : yesNo(splitHit)]] : [], dnsCompTable(run, deps), null);
@@ -489,7 +491,7 @@
     return { metrics: [m("STATUS", r.status || "Ready"), m("TARGET", r.target || "—"), m("ELAPSED", formatDuration(dur))], meta: "" };
   }
 
-  const api = { buildToolView, humanizeKey, formatValueHuman, fmtCertName, formatMacAssignment, formatDuration, copyText, renderToolBreakdown, renderRunFacts, buildOutcomeSummaryRows, computeTelemetryFooter };
+  const api = { buildToolView, humanizeKey, formatValueHuman, fmtCertName, formatMacAssignment, formatDuration, copyText, renderToolBreakdown, renderRunFacts, buildOutcomeSummaryRows, computeTelemetryFooter, splitDnsLabel };
   globalScope.NetUtilsToolViews = api;
   globalScope.NetutilsToolViews = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/site_docs_compiler.py — Four-Layer 9-Guide OAW Docs Compiler (v2.5.0)."""
+"""scripts/site_docs_compiler.py — Four-Layer 9-Guide OAW Docs Compiler (v2.5.1)."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -14,22 +14,22 @@ GROUPS = ["Why & First Run", "Workflows", "Architecture", "Reference"]
 
 CHAPTER_SPECS: list[tuple[str, int, str, str, str, str, list[str]]] = [
     ("doc-overview", 1, GROUPS[0], "docs/OVERVIEW.md", "Overview",
-     "Problem space, two-surface diagnostic model, and core v2.5.0 capabilities.",
-     ["overview", "v2.5.0", "studio", "recipes", "38 tools", "mcp"]),
+     "Problem space, MCP + Network Studio workflow, and core v2.5.1 capabilities.",
+     ["overview", "v2.5.1", "studio", "recipes", "38 tools", "mcp"]),
     ("doc-concepts", 2, GROUPS[0], "docs/CONCEPTS.md", "Use Cases & Concepts",
-     "Host-first resolution, Auto (HTTP + HTTPS), Three-Tier ASCII, Saved Destinations & Deadbolt.",
-     ["concepts", "host-first", "auto", "ascii", "saved destinations", "deadbolt", "watcher"]),
+     "Auto (HTTP + HTTPS) redirects, Three-Tier ASCII, Saved Destinations & Passphrase Unlock.",
+     ["concepts", "auto", "ascii", "saved destinations", "passphrase unlock", "deadbolt", "watcher"]),
     ("doc-quickstart", 3, GROUPS[0], "docs/QUICKSTART.md", "Quickstart & Clients",
      "Run a container or pure-Go binary in two minutes and wire Claude, Gemini, Cursor, or VS Code.",
      ["quickstart", "docker", "stdio", "claude", "gemini", "cursor", "vscode", "pass_hash"]),
     ("doc-everyday-workflows", 4, GROUPS[1], "docs/EVERYDAY_WORKFLOWS.md", "Everyday Workflows",
-     "Website/TLS redirects, Split-DNS audits, 4-stage ping ladders, LAN Radar, WAN bloat & Watcher.",
-     ["workflows", "diff_http", "diff_dns", "diff_ping", "lan_radar", "wan_speed", "cron"]),
+     "Website/TLS redirects, Split-DNS audits, 4-stage ping ladders, LAN Radar, Path Quality & MTU, WAN Lag Under Load & Watcher.",
+     ["workflows", "diff_http", "diff_dns", "diff_ping", "lan_radar", "wan_speed", "lag under load", "bufferbloat", "cron"]),
     ("doc-studio-tour", 5, GROUPS[1], "docs/STUDIO_TOUR.md", "Studio & Card Guide",
      "Annotated 1440px, 900px, and 390px Studio captures, ASCII tiers, and practical metric callouts.",
      ["studio", "screenshots", "foldable", "mobile", "practical action", "echart", "combobox"]),
     ("doc-architecture", 6, GROUPS[2], "docs/ARCHITECTURE.md", "Architecture & Security",
-     "Two-Doorway transport isolation, 5-layer Deadbolt FSM, SSRF TargetGuard, WAL store & Go layout.",
+     "Two-Doorway transport isolation, 5-layer Deadbolt security lock, SSRF TargetGuard, SQLite history store & Go layout.",
      ["architecture", "security", "two-doorway", "deadbolt", "targetguard", "sqlite", "svg"]),
     ("doc-deployment", 7, GROUPS[3], "docs/DEPLOYMENT.md", "Deployment & Watcher",
      "Hardened Compose, reverse proxy routing, setcap binary, watchlist.yaml assertions & triage.",
@@ -38,8 +38,8 @@ CHAPTER_SPECS: list[tuple[str, int, str, str, str, str, list[str]]] = [
      "Complete 38-tool MCP catalog, Three-Tier ASCII limits, CLI flags, env vars, ports & 5 skills.",
      ["reference", "38 tools", "flags", "env", "ports", "skills", "roadmap", "wave 4"]),
     ("doc-changelog", 9, GROUPS[3], "CHANGELOG.md", "Changelog",
-     "Release history from v2.0.0 through v2.5.0 documenting ASCII v2.5, Studio & 38 MCP tools.",
-     ["changelog", "releases", "2.5.0", "2.4.0", "2.3.0", "2.2.1", "2.2.0", "2.1.0", "2.0.0"]),
+     "Release history from v2.0.0 through v2.5.1 documenting ASCII v2.5, Studio & 38 MCP tools.",
+     ["changelog", "releases", "2.5.1", "2.5.0", "2.4.0", "2.3.0", "2.2.1", "2.2.0", "2.1.0", "2.0.0"]),
 ]
 
 ALIASES: dict[str, str] = {
@@ -143,6 +143,8 @@ def _read_png_dims(assets_dir: Path, rel_name: str) -> tuple[int, int] | None:
 
 def _rewrite_href(raw_url: str) -> tuple[str, bool]:
     u = raw_url.strip()
+    if re.match(r"^(?:javascript|vbscript|data):", re.sub(r"[\x00-\x20\x7f]+", "", u), re.I):
+        return "#", False
     if u.startswith(("http://", "https://", "mailto:", "#")):
         return u, u.startswith("http")
     clean = u.lstrip("./")
@@ -177,7 +179,10 @@ def _render_inline(text: str) -> str:
 
 
 def _format_link(label_html: str, raw_href: str) -> str:
-    href, ext = _rewrite_href(html.unescape(raw_href))
+    unescaped = html.unescape(raw_href)
+    if "\x00" in unescaped:
+        return f"[{label_html}]({html.escape(unescaped, quote=True)})"
+    href, ext = _rewrite_href(unescaped)
     extra = ' target="_blank" rel="noopener noreferrer"' if ext else ""
     return f'<a href="{html.escape(href, quote=True)}"{extra}>{label_html}</a>'
 
@@ -216,25 +221,54 @@ def _parse_svg_block(lines: list[str], start: int) -> tuple[str, int]:
     return frame, idx
 
 
+def _render_summary_inline(summary_text: str) -> str:
+    """Render <summary> text while preserving inline <code>...</code> spans without double-escaping."""
+    code_tags: list[str] = []
+
+    def _stash_html_code(m: re.Match[str]) -> str:
+        code_tags.append(f"<code>{html.escape(html.unescape(m.group(1)), quote=False)}</code>")
+        return f"\x00HCODE{len(code_tags) - 1}\x00"
+
+    norm = re.sub(r"<code\b[^>]*>(.*?)</code>", _stash_html_code, summary_text, flags=re.I | re.S)
+    rendered = _render_inline(norm)
+    for idx, tag in enumerate(code_tags):
+        rendered = rendered.replace(f"\x00HCODE{idx}\x00", tag)
+    return rendered
+
+
 def _parse_details_block(lines: list[str], start: int, used_ids: set[str], assets_dir: Path) -> tuple[str, int]:
-    inner, idx, depth, summary_text = [], start + 1, 1, "Details"
-    while idx < len(lines):
+    inner: list[str] = []
+    idx, depth, summary_text, in_fence = start + 1, 1, "Details", False
+    first_line = lines[start].strip()
+    if (inline_sum := re.search(r"<summary(?:\s[^>]*)?>(.*?)</summary>", first_line, re.I)):
+        summary_text = re.sub(r"</?h[1-6][^>]*>", "", inline_sum.group(1)).strip()
+    if "</details>" in first_line:
+        body = re.sub(r"</?details\b[^>]*>|<summary\b[^>]*>.*?</summary>", "", first_line, flags=re.I).strip()
+        if body:
+            inner.append(body)
+        depth = 0
+    while depth > 0 and idx < len(lines):
         stripped = lines[idx].strip()
-        if stripped.startswith("<details"):
-            depth += 1
-        elif stripped.startswith("</details>"):
-            depth -= 1
-            idx += 1
-            if depth == 0:
-                break
-        elif stripped.startswith("<summary>") and stripped.endswith("</summary>") and not inner:
-            summary_text = re.sub(r"</?h[1-6][^>]*>", "", stripped[9:-10]).strip()
-            idx += 1
-            continue
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+        elif not in_fence:
+            if "<details" in stripped:
+                depth += stripped.count("<details")
+            if "</details>" in stripped:
+                depth -= stripped.count("</details>")
+                idx += 1
+                if depth <= 0:
+                    break
+                inner.append(lines[idx - 1])
+                continue
+            if not any(x.strip() for x in inner) and (sm := re.match(r"^<summary(?:\s[^>]*)?>(.*)</summary>$", stripped, re.I)):
+                summary_text = re.sub(r"</?h[1-6][^>]*>", "", sm.group(1)).strip()
+                idx += 1
+                continue
         inner.append(lines[idx])
         idx += 1
     body_html = _markdown_to_html("\n".join(inner), used_ids, assets_dir, drop_first_h1=False)
-    return f'<details class="doc-details"><summary>{_render_inline(summary_text)}</summary><div class="doc-details-body">{body_html}</div></details>', idx
+    return f'<details class="doc-details"><summary>{_render_summary_inline(summary_text)}</summary><div class="doc-details-body">{body_html}</div></details>', idx
 
 
 def _parse_table(lines: list[str], start: int) -> tuple[str, int]:
@@ -404,7 +438,7 @@ def compile_docs_payload(
     assets_dir = repo_root / "site" / "assets"
     main_go = (repo_root / "main.go").read_text(encoding="utf-8")
     vm = re.search(r'defaultVersion\s*=\s*"([^"]+)"', main_go)
-    version = vm.group(1) if vm else "2.5.0"
+    version = vm.group(1) if vm else "2.5.1"
 
     chapters: list[dict[str, Any]] = []
     for cid, num, group, rel_src, short_title, summary, kw in CHAPTER_SPECS:

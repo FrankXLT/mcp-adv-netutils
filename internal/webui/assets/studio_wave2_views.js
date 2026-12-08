@@ -244,14 +244,14 @@
     const grade = String(d.bufferbloat_grade || "—").trim() || "—";
     const maxBloat = Math.max(0, posNum(d.download_bloat_ms), posNum(d.upload_bloat_ms));
     const gradeWrap = el("span", "wave2-kpi-value-nowrap");
-    const gradeBadge = el("span", "bloat-grade-badge", grade);
+    const gradeBadge = el("span", "lag-grade-badge", grade);
     if (grade !== "—") gradeBadge.setAttribute("data-grade", grade);
     gradeWrap.append(gradeBadge, document.createTextNode("+" + fmtMsZero(maxBloat)));
     const strip = makeKpiStrip([
       { label: "Download", value: posNum(d.download_mbps) > 0 ? posNum(d.download_mbps).toFixed(1) + " Mbps" : "—", meta: d.download_bytes ? fmtBytes(d.download_bytes) : "" },
       { label: "Upload", value: posNum(d.upload_mbps) > 0 ? posNum(d.upload_mbps).toFixed(1) + " Mbps" : "—", meta: d.upload_bytes ? fmtBytes(d.upload_bytes) : "" },
       { label: "Idle Latency", value: fmtMs(idle.median_ms ?? idle.avg_ms), meta: posNum(idle.p95_ms) > 0 ? "P95 " + fmtMs(idle.p95_ms) : "" },
-      { label: "Bufferbloat Grade", valueNode: gradeWrap, meta: (d.samples && d.samples.length ? d.samples.length + " samples" : "") }
+      { label: "Lag Under Load", valueNode: gradeWrap, meta: (d.samples && d.samples.length ? d.samples.length + " samples" : "") }
     ]);
     const phases = [
       { name: "Idle Baseline", isIdle: true, mbps: 0, stats: idle, bloat: 0 },
@@ -265,10 +265,10 @@
       const samples = Number(st.samples ?? 0), isFault = samples === 0 || (!ph.isIdle && !(posNum(ph.mbps) > 0)) || ph.bloat >= 400;
       const bTone = isFault ? "fault" : (ph.bloat >= 60 ? "warn" : (ph.isIdle ? "muted" : "ok"));
       const tr = makeClickableRow(() => inspectSpec({
-        kind: "wan-phase", title: ph.name, subtitle: (outcome && outcome.target) || d.target || "WAN Speed & Bufferbloat",
+        kind: "wan-phase", title: ph.name, subtitle: (outcome && outcome.target) || d.target || "WAN Speed & Lag Under Load",
         overviewRows: [
           ["Phase", ph.name], ["Throughput", ph.isIdle ? "0 Mbps (Idle)" : fmtMbps(ph.mbps)],
-          ["Bloat Delta", ph.isIdle ? "Baseline (0 ms)" : "+" + fmtMsZero(ph.bloat)], ["Bufferbloat Grade", grade]
+          ["Added Lag", ph.isIdle ? "Baseline (0 ms)" : "+" + fmtMsZero(ph.bloat)], ["Lag Grade", grade]
         ],
         detailRows: [
           ["Samples", String(st.samples ?? 0)], ["Min", fmtMs(st.min_ms)], ["Median", fmtMs(st.median_ms)],
@@ -282,7 +282,7 @@
         ["Throughput", ph.isIdle ? "—" : fmtMbps(ph.mbps), "num-cell tabular-nums"],
         ["Median RTT", fmtMs(med), "num-cell tabular-nums"],
         ["P95 RTT", fmtMs(p95), "num-cell tabular-nums"],
-        ["Bloat", makeQuietStatus(ph.isIdle ? "Baseline" : "+" + fmtMsZero(ph.bloat), bTone)]
+        ["Added Lag", makeQuietStatus(ph.isIdle ? "Baseline" : "+" + fmtMsZero(ph.bloat), bTone)]
       ]);
       appendTimingCell(tr, {
         min: posNum(st.min_ms), avg: med, max: p95, fromZero: false, scaleMax,
@@ -290,7 +290,7 @@
       });
       tbody.appendChild(tr);
     });
-    ledgerHost.replaceChildren(strip, makeTableShell("WAN Speed & Bufferbloat Phases", ["Phase", "Throughput", "Median RTT", "P95 RTT", "Bloat", "Latency Bar"], tbody, [1, 2, 3, 4, 5]));
+    ledgerHost.replaceChildren(strip, makeTableShell("WAN Speed & Lag Under Load Phases", ["Phase", "Throughput", "Median RTT", "P95 RTT", "Added Lag", "Latency Bar"], tbody, [1, 2, 3, 4, 5]));
     return true;
   }
 
@@ -343,15 +343,15 @@
       const idle = d.unloaded_rtt || {}, dlRtt = d.download_loaded_rtt || {}, ulRtt = d.upload_loaded_rtt || {};
       const facts = [
         ["Download", fmtMbps(d.download_mbps)], ["Upload", fmtMbps(d.upload_mbps)],
-        ["Idle Latency", fmtMs(idle.median_ms ?? idle.avg_ms)], ["Bufferbloat Grade", d.bufferbloat_grade || "—"],
-        ["Download Bloat", "+" + fmtMsZero(d.download_bloat_ms || 0)], ["Upload Bloat", "+" + fmtMsZero(d.upload_bloat_ms || 0)]
+        ["Idle Latency", fmtMs(idle.median_ms ?? idle.avg_ms)], ["Lag Grade", d.bufferbloat_grade || "—"],
+        ["Download Lag", "+" + fmtMsZero(d.download_bloat_ms || 0)], ["Upload Lag", "+" + fmtMsZero(d.upload_bloat_ms || 0)]
       ];
       const rows = [
         ["Idle Baseline", "—", fmtMs(idle.median_ms ?? idle.avg_ms), fmtMs(idle.p95_ms ?? idle.max_ms), "Baseline"],
         ["Download Loaded", fmtMbps(d.download_mbps), fmtMs(dlRtt.median_ms ?? dlRtt.avg_ms), fmtMs(dlRtt.p95_ms ?? dlRtt.max_ms), "+" + fmtMsZero(d.download_bloat_ms || 0)],
         ["Upload Loaded", fmtMbps(d.upload_mbps), fmtMs(ulRtt.median_ms ?? ulRtt.avg_ms), fmtMs(ulRtt.p95_ms ?? ulRtt.max_ms), "+" + fmtMsZero(d.upload_bloat_ms || 0)]
       ];
-      return { summaryFacts: facts, table: { headers: ["Phase", "Throughput", "Median RTT", "P95 RTT", "Bloat"], rows }, chart: null };
+      return { summaryFacts: facts, table: { headers: ["Phase", "Throughput", "Median RTT", "P95 RTT", "Added Lag"], rows }, chart: null };
     }
     return null;
   }

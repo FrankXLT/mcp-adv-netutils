@@ -20,7 +20,7 @@ FROM alpine:3.21
 
 LABEL io.modelcontextprotocol.server.name="io.github.FrankXLT/mcp-adv-netutils"
 LABEL org.opencontainers.image.source="https://github.com/FrankXLT/mcp-adv-netutils"
-LABEL org.opencontainers.image.description="Advanced Network Utilities MCP Server, Cron Monitor & Operator Studio"
+LABEL org.opencontainers.image.description="Advanced Network Utilities MCP Server, Cron Monitor & Network Studio"
 LABEL org.opencontainers.image.licenses="MIT"
 
 RUN apk add --no-cache \

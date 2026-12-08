@@ -1,6 +1,6 @@
 # Deployment, Docker & Cron Watcher
 
-`mcp-adv-netutils` v2.5.0 ships as a single static pure-Go binary (`CGO_ENABLED=0`) and a minimal Alpine runtime image (`ghcr.io/frankxlt/mcp-adv-netutils:2.5.0`, non-root `USER netutils` UID/GID `1000`, `setcap cap_net_raw+ep`). It supports stdio MCP mode (default), `--http` Two-Doorway + `/web` Operator Studio mode, and `--run-watchlist-once` CLI execution.
+`mcp-adv-netutils` v2.5.1 ships as a single static pure-Go binary (`CGO_ENABLED=0`) and a minimal Alpine runtime image (`ghcr.io/frankxlt/mcp-adv-netutils:2.5.1`, non-root `USER netutils` UID/GID `1000`, `setcap cap_net_raw+ep`). It supports stdio MCP mode (default), `--http` Two-Doorway + `/web` Network Studio mode, and `--run-watchlist-once` CLI execution.
 
 ## Production Docker Compose
 
@@ -9,7 +9,7 @@ Deploy with persistent `/data` storage, `NET_RAW` capability for raw ICMP/ARP pr
 ```yaml
 services:
   mcp-adv-netutils:
-    image: ghcr.io/frankxlt/mcp-adv-netutils:2.5.0
+    image: ghcr.io/frankxlt/mcp-adv-netutils:2.5.1
     container_name: mcp-adv-netutils
     init: true
     restart: unless-stopped
@@ -56,7 +56,7 @@ curl -fsS http://127.0.0.1:8000/healthz
 | Doorway / Mount | Purpose | Auth & Guardrails | Deadbolt Enforcement |
 | :--- | :--- | :--- | :--- |
 | `/{PATH_SECRET}/mcp` | Remote Streamable HTTP MCP | Requires `len(PATH_SECRET) >= 32`; constant-time SHA-256 token check; CORS `*` enabled | Enforced when `PASS_HASH` is configured |
-| `/web` & `/web/api/*` | Operator Studio UI & REST API | Anti-DNS-rebinding `Host` / `X-Forwarded-Host` allowlist (`NETUTILS_ALLOWED_HOSTS`) + `Origin` / `Sec-Fetch-Site` anti-CSRF checks | Enforced via passphrase unlock & HMAC session cookie |
+| `/web` & `/web/api/*` | Network Studio UI & REST API | Anti-DNS-rebinding `Host` / `X-Forwarded-Host` allowlist (`NETUTILS_ALLOWED_HOSTS`) + `Origin` / `Sec-Fetch-Site` anti-CSRF checks | Enforced via passphrase unlock & HMAC session cookie |
 | `/lan/{LAN_MCP_TOKEN}/mcp` | Internal-only LAN MCP doorway | Rejects proxy forwarding headers (`X-Real-IP`, `Forwarded`, `CF-Connecting-IP`, etc.); requires loopback/private peer IP & trusted local `Host`/`Origin` | Bypassed (`DoorwayLAN`) |
 | `/sse` (`--sse-compat`) | Legacy LAN Streamable HTTP alias | Same strict zero-trust LAN doorway checks as `/lan/{LAN_MCP_TOKEN}/mcp`; disabled unless `--sse-compat` or `--sse` is set | Bypassed (`DoorwayLAN`) |
 
@@ -66,7 +66,7 @@ curl -fsS http://127.0.0.1:8000/healthz
 2. Forward a clean `Host` header (matching `NETUTILS_ALLOWED_HOSTS` / `--allowed-hosts`) and, if rewriting hosts, set a single `X-Forwarded-Host` and `X-Forwarded-Proto: https`. Duplicate `Host`, `Origin`, `Sec-Fetch-Site`, `X-Forwarded-Host`, or `X-Forwarded-Proto` headers are rejected with `403 Forbidden`.
 3. Keep `PATH_SECRET` at least 32 characters (`openssl rand -hex 24`). If `LAN_MCP_TOKEN` is omitted, it is deterministically derived from `PATH_SECRET` (or generated ephemerally at startup if both are unset).
 
-Example Nginx server block forwarding only remote MCP and Operator Studio traffic:
+Example Nginx server block forwarding only remote MCP and Network Studio traffic:
 
 ```nginx
 server {
@@ -95,7 +95,7 @@ Build a completely static `CGO_ENABLED=0` binary (matching the `Dockerfile` buil
 
 ```bash
 CGO_ENABLED=0 GOOS=linux go build \
-  -ldflags="-s -w -X main.version=2.5.0" \
+  -ldflags="-s -w -X main.version=2.5.1" \
   -trimpath -tags netgo \
   -o /usr/local/bin/mcp-adv-netutils .
 
@@ -167,8 +167,8 @@ Key watchlist and storage mechanics:
 - **Node Grouping (`node`)**: Group watchlist entries and Saved Destinations (`dest_<id>`) under a site or host label using `node` (or `assertions.node`); when omitted, `DeriveNodeGroup` extracts the host from `target`. `get_cron_status` and `/web` aggregate health rollups per node.
 - **HTTP/TLS/Body Assertions**: `assertions` supports `http_method`, `expected_status` (code, comma list, or range such as `200-299`), `min_tls_days` (e.g., `14` days minimum validity), `body_contains`, and `body_regex` (RE2).
 - **`allow_cron: true` Bandwidth Guard**: Heavy bandwidth tools (`iperf3_probe` and `wan_speed_test`) are blocked from scheduled cron execution by `ValidateWatchItemPolicy` unless `args.allow_cron: true` (boolean) is explicitly configured.
-- **Two-Tick Alert Filtering**: Alerts and `webhook_url` notifications fire only after `>= 2` consecutive non-OK ticks (`WARN` or `FAIL`), suppressing single-tick transient jitter. Subsequent consecutive non-OK ticks do not emit duplicate alert webhooks until recovery (`OK`).
-- **Store TTL, Down-Aging & Reaper**: Stored jobs in `netutils_jobs.db` default to a **30-day (`30d`) TTL**. An hourly background reaper (`StartReaper`) compacts healthy non-incident 5-minute cron rows older than **7 days (`7d`)** into daily rollups (`7d -> 30d` down-aging), deletes expired rows, enforces `--max-store-mb` (default `256` MiB) by evicting oldest non-incident rows while preserving active incidents within TTL, and runs incremental vacuum.
+- **Two-Tick Alert Filtering**: Alerts and `webhook_url` notifications fire only after `>= 2` consecutive failed checks (`WARN` or `FAIL`), suppressing single-tick transient jitter. Subsequent consecutive failed checks do not emit duplicate alert webhooks until recovery (`OK`).
+- **Store TTL, Down-Aging & Automatic Cleanup**: Stored jobs in `netutils_jobs.db` default to a **30-day (`30d`) TTL**. An hourly background cleanup (`StartReaper`) compacts healthy non-incident 5-minute cron rows older than **7 days (`7d`)** into daily rollups (`7d -> 30d` down-aging), deletes expired rows, enforces `--max-store-mb` (default `256` MiB) by evicting oldest non-incident rows while preserving active incidents within TTL, and runs incremental vacuum.
 
 ## Operational Troubleshooting
 

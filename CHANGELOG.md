@@ -4,6 +4,15 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-07
+
+### Added
+- **Self-Hosted Unsplit Monospace WOFF2 Fonts**: Bundled single unsplit `JetBrains Mono` v2.304 WOFF2 fonts (`Regular`, `SemiBold`, `Bold`, `600/1000` uniform cell advance across ASCII, punctuation, arrows, Box Drawing, and Block Elements) across `site/assets/fonts/`, `demo/fonts/`, and `/web/fonts/` with explicit `font/woff2` MIME support and `font-variant-ligatures: none`, removing external Google Fonts CDN monospace subsets so `76`-column `rich` boxes align straight across mobile (`390px`), foldable (`900px`), and desktop (`1440px`) viewports.
+- **38-Tool Go-Generated ASCII Catalog**: Added deterministic Go sample fixtures for all 38 MCP tools across `default` (`72c`), `quick` (`<=40c`), and `rich` (`76c`) tiers, wired collapsible terminal previews for every tool in `docs/REFERENCE.md`, added a `Path Quality & MTU` terminal preview in `docs/EVERYDAY_WORKFLOWS.md`, and bumped version parity to `2.5.1`.
+
+### Changed
+- **Plain-Language Scrub ("Lag Under Load" & Operational Clarity)**: Updated user-facing **Network Studio** labels, Go terminal cards (`WAN SPEED & LAG UNDER LOAD`, `Lag Grade`, `Added Lag`, `4-Stage Path & Port Check`, `Result` / `Local Differs` / `Public Differs`, `Port` / `Status`, `IP Address` / `Hostname`, `Multi-Path`), error payloads (`"network studio locked"`), `Overview` cards, and all 9 documentation guides while preserving JSON wire keys (`bufferbloat_grade`, `download_bloat_ms`, `upload_bloat_ms`, `SPLIT-LOCAL` wire status, and `recipe_path_autopsy`).
+
 ## [2.5.0] - 2026-12-05
 
 ### Added
@@ -97,7 +106,8 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 ### Fixed
 - golangci-lint v2.15 gosec findings; traceroute installed on Ubuntu CI runners.
 
-[Unreleased]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.2.1...v2.3.0

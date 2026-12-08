@@ -1,4 +1,4 @@
-// Package webui serves the embedded Quiet UI Operator Studio assets and HTTP JSON API.
+// Package webui serves the embedded Quiet UI Network Studio assets and HTTP JSON API.
 package webui
 
 import (
@@ -26,7 +26,7 @@ import (
 	"github.com/FrankXLT/mcp-adv-netutils/internal/store"
 )
 
-// Config configures the Operator Studio HTTP handler.
+// Config configures the Network Studio HTTP handler.
 type Config struct {
 	Version                string
 	Dispatcher             *dispatch.Dispatcher
@@ -74,7 +74,7 @@ const (
 //go:embed all:assets
 var assetsFS embed.FS
 
-// NewHandler constructs the Operator Studio HTTP handler serving embedded static
+// NewHandler constructs the Network Studio HTTP handler serving embedded static
 // assets and the /api/* JSON endpoints (with /web prefix already stripped).
 //
 //nolint:gocritic // hugeParam: Config value signature preserves public webui.NewHandler contract.
@@ -184,10 +184,34 @@ func (h *studioHandler) handleAsset(w http.ResponseWriter, r *http.Request, clea
 	if rel == "index.html" {
 		w.Header().Set("Cache-Control", "no-store")
 	}
-	if ct := mime.TypeByExtension(path.Ext(rel)); ct != "" {
+	if ct := assetContentType(rel); ct != "" {
 		w.Header().Set("Content-Type", ct)
 	}
 	http.ServeContent(w, r, rel, info.ModTime(), rs)
+}
+
+func assetContentType(rel string) string {
+	ext := path.Ext(rel)
+	switch strings.ToLower(ext) {
+	case ".woff2":
+		return "font/woff2"
+	case ".woff":
+		return "font/woff"
+	case ".css":
+		return "text/css; charset=utf-8"
+	case ".js":
+		return "application/javascript; charset=utf-8"
+	case ".svg":
+		return "image/svg+xml"
+	case ".png":
+		return "image/png"
+	case ".json":
+		return "application/json"
+	case ".txt":
+		return "text/plain; charset=utf-8"
+	default:
+		return mime.TypeByExtension(ext)
+	}
 }
 
 func (h *studioHandler) handleDemoSnapshot(w http.ResponseWriter, r *http.Request) {
@@ -326,7 +350,7 @@ func (h *studioHandler) requireUnlocked(w http.ResponseWriter, r *http.Request) 
 	if h.isUnlocked(w, r) {
 		return true
 	}
-	writeJSON(w, http.StatusUnauthorized, map[string]any{"locked": true, "error": "operator studio locked"})
+	writeJSON(w, http.StatusUnauthorized, map[string]any{"locked": true, "error": "network studio locked"})
 	return false
 }
 

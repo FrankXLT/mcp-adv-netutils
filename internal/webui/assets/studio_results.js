@@ -129,9 +129,10 @@
     if (!Array.isArray(rows) || !rows.length) { wrapEl.replaceChildren(); return; }
     const tbl = el("table", "va-data-table"), thead = document.createElement("thead"), hr = document.createElement("tr"), tbody = document.createElement("tbody");
     ["Resolver", "Latency", "Answers", "Consensus"].forEach((h) => hr.appendChild(el("th", "", h))); thead.appendChild(hr);
+    const tv = globalScope.NetutilsToolViews;
     state.deps.renderTableRows(tbody, rows, (r) => {
-      const st = String(r.status || "OK").toUpperCase(), pill = el("span", "va-pill", st);
-      state.deps.setStatusPill(pill, st, state.deps.badgeVariant(st));
+      const st = String(r.status || "OK").toUpperCase(), lbl = tv && tv.splitDnsLabel ? tv.splitDnsLabel(st) : st, pill = el("span", "va-pill", lbl);
+      state.deps.setStatusPill(pill, lbl, state.deps.badgeVariant(st));
       return { cells: [["Resolver", r.resolver], ["Latency", r.latency_ms > 0 ? state.deps.fmtMsText(r.latency_ms) : "—", "tabular-nums"], ["Answers", Array.isArray(r.answers) && r.answers.length ? r.answers.join(", ") : "None", "tabular-nums"], ["Consensus", pill]] };
     });
     tbl.append(thead, tbody); wrapEl.replaceChildren(tbl);
@@ -159,7 +160,7 @@
       rows = run.waterfall.map((p) => { const s = Number(p.startMs ?? 0), d = Number(p.durationMs ?? 0); return [p.label, s.toFixed(2), d.toFixed(2), (s + d).toFixed(2)]; });
     } else if (Array.isArray(run.dns_comparisons) && run.dns_comparisons.length) {
       headers = ["Resolver", "Latency (ms)", "Answers", "Status"];
-      rows = run.dns_comparisons.map((d) => [d.resolver, d.latency_ms > 0 ? Number(d.latency_ms).toFixed(2) : "—", (d.answers || []).join(", ") || "None", d.status || "OK"]);
+      rows = run.dns_comparisons.map((d) => [d.resolver, d.latency_ms > 0 ? Number(d.latency_ms).toFixed(2) : "—", (d.answers || []).join(", ") || "None", tv && tv.splitDnsLabel ? tv.splitDnsLabel(d.status || "OK") : (d.status || "OK")]);
     } else if (run.tls_health) {
       const t = run.tls_health;
       rows = [["Subject", t.subject || "—"], ["Issuer", t.issuer || "—"], ["Days Remaining", String(t.days_remaining ?? "—")], ["Protocol", t.protocol || "—"], ["Cipher", t.cipher || "—"], ["Hostname Match", t.hostname_match ? "Yes" : "No"]];

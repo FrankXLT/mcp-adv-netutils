@@ -109,45 +109,49 @@ func (d *Dispatcher) execIPSubnetCalc(r *argReader, started time.Time) (*toolExe
 	}
 	res, err := ipcalc.Execute(p)
 	return wrapExec("ip_subnet_calc", err, func() *toolExec {
-		rangeRow := formatSubnetRange(res.FirstUsable, res.LastUsable, "")
-		rangeMetric := formatSubnetRange(res.FirstUsable, res.LastUsable, res.UsableHosts)
-		rows := []ascii.TableRow{
-			{Status: statusOK, Cells: []string{"Network", res.NetworkAddress, res.CanonicalCIDR}},
-			{Status: statusOK, Cells: []string{"Mask / Wildcard", res.Netmask, res.WildcardMask}},
-			{Status: statusOK, Cells: []string{"Usable Range", rangeRow, res.UsableHosts + " / " + res.TotalAddresses}},
-			{Status: statusINFO, Cells: []string{"Reverse DNS", res.ReverseDNSZone, res.IPClass}},
-			{Status: statusINFO, Cells: []string{"Hex / Int", res.HexIP, res.IntegerIP}},
-		}
-		if res.BroadcastAddress != "" {
-			rows = append(rows, ascii.TableRow{Status: statusOK, Cells: []string{"Broadcast", res.BroadcastAddress, res.Scope}})
-		}
-		for i := range res.Subnets {
-			c := &res.Subnets[i]
-			rows = append(rows, ascii.TableRow{
-				Status: statusINFO,
-				Cells:  []string{fmt.Sprintf("Child #%d", c.Index), c.CIDR, formatSubnetRange(c.FirstUsable, c.LastUsable, c.UsableHosts)},
-			})
-		}
-		if res.Supernet != nil {
-			rows = append(rows, ascii.TableRow{
-				Status: statusOK,
-				Cells:  []string{"Supernet", res.Supernet.SummaryCIDR, fmt.Sprintf("exact=%t %.1f%% (%d inputs)", res.Supernet.ContiguousExact, res.Supernet.CoveredPct, res.Supernet.InputCount)},
-			})
-		}
-		summary := fmt.Sprintf("%s (%s): %s usable hosts", res.CanonicalCIDR, res.Scope, res.UsableHosts)
-		if len(res.Subnets) > 0 {
-			summary = fmt.Sprintf("%s -> %d child subnets", summary, len(res.Subnets))
-		}
-		metrics := []ascii.MetricKV{{Label: "Canonical", Value: res.CanonicalCIDR}}
-		if rangeMetric != "" {
-			metrics = append(metrics, ascii.MetricKV{Label: "Range", Value: rangeMetric})
-		}
-		metrics = append(metrics, ascii.MetricKV{Label: "Scope", Value: res.Scope}, ascii.MetricKV{Label: "Usable", Value: res.UsableHosts})
-		return makeExecCard(&cardSpec{
-			tool: "ip_subnet_calc", title: "IP / SUBNET CALCULATOR", subtitle: fmt.Sprintf("%s /%d", res.Version, res.PrefixLen),
-			target: res.CanonicalCIDR, status: statusOK, durMS: msSince(started), raw: res, summary: summary,
-			metrics: metrics, headers: []string{"Property", "Value", "Detail"}, rows: rows, suppressVisuals: true,
+		return buildIPSubnetExec(res, msSince(started))
+	})
+}
+
+func buildIPSubnetExec(res *ipcalc.IPCalcResult, durMS int64) *toolExec {
+	rangeRow := formatSubnetRange(res.FirstUsable, res.LastUsable, "")
+	rangeMetric := formatSubnetRange(res.FirstUsable, res.LastUsable, res.UsableHosts)
+	rows := []ascii.TableRow{
+		{Status: statusOK, Cells: []string{"Network", res.NetworkAddress, res.CanonicalCIDR}},
+		{Status: statusOK, Cells: []string{"Mask / Wildcard", res.Netmask, res.WildcardMask}},
+		{Status: statusOK, Cells: []string{"Usable Range", rangeRow, res.UsableHosts + " / " + res.TotalAddresses}},
+		{Status: statusINFO, Cells: []string{"Reverse DNS", res.ReverseDNSZone, res.IPClass}},
+		{Status: statusINFO, Cells: []string{"Hex / Int", res.HexIP, res.IntegerIP}},
+	}
+	if res.BroadcastAddress != "" {
+		rows = append(rows, ascii.TableRow{Status: statusOK, Cells: []string{"Broadcast", res.BroadcastAddress, res.Scope}})
+	}
+	for i := range res.Subnets {
+		c := &res.Subnets[i]
+		rows = append(rows, ascii.TableRow{
+			Status: statusINFO,
+			Cells:  []string{fmt.Sprintf("Child #%d", c.Index), c.CIDR, formatSubnetRange(c.FirstUsable, c.LastUsable, c.UsableHosts)},
 		})
+	}
+	if res.Supernet != nil {
+		rows = append(rows, ascii.TableRow{
+			Status: statusOK,
+			Cells:  []string{"Supernet", res.Supernet.SummaryCIDR, fmt.Sprintf("exact=%t %.1f%% (%d inputs)", res.Supernet.ContiguousExact, res.Supernet.CoveredPct, res.Supernet.InputCount)},
+		})
+	}
+	summary := fmt.Sprintf("%s (%s): %s usable hosts", res.CanonicalCIDR, res.Scope, res.UsableHosts)
+	if len(res.Subnets) > 0 {
+		summary = fmt.Sprintf("%s -> %d child subnets", summary, len(res.Subnets))
+	}
+	metrics := []ascii.MetricKV{{Label: "Canonical", Value: res.CanonicalCIDR}}
+	if rangeMetric != "" {
+		metrics = append(metrics, ascii.MetricKV{Label: "Range", Value: rangeMetric})
+	}
+	metrics = append(metrics, ascii.MetricKV{Label: "Scope", Value: res.Scope}, ascii.MetricKV{Label: "Usable", Value: res.UsableHosts})
+	return makeExecCard(&cardSpec{
+		tool: "ip_subnet_calc", title: "IP / SUBNET CALCULATOR", subtitle: fmt.Sprintf("%s /%d", res.Version, res.PrefixLen),
+		target: res.CanonicalCIDR, status: statusOK, durMS: durMS, raw: res, summary: summary,
+		metrics: metrics, headers: []string{"Property", "Value", "Detail"}, rows: rows, suppressVisuals: true,
 	})
 }
 
@@ -162,43 +166,47 @@ func (d *Dispatcher) execNetworkInfo(ctx context.Context, r *argReader, started 
 	}
 	res, err := probe.ExecuteNetworkInfo(ctx, p, d.guard, d.dnsCfg)
 	return wrapExec("network_info", err, func() *toolExec {
-		wanVal := firstNonEmpty(res.WAN.PublicIP, "unreachable")
-		if res.WAN.Skipped {
-			wanVal = "skipped"
+		return buildNetworkInfoExec(res, msSince(started))
+	})
+}
+
+func buildNetworkInfoExec(res *probe.NetworkInfoResult, durMS int64) *toolExec {
+	wanVal := firstNonEmpty(res.WAN.PublicIP, "unreachable")
+	if res.WAN.Skipped {
+		wanVal = "skipped"
+	}
+	rows := make([]ascii.TableRow, 0, len(res.Interfaces)+len(res.QuickProbes))
+	for i := range res.Interfaces {
+		ifc := &res.Interfaces[i]
+		st, stateLabel := statusWARN, "down"
+		if ifc.Up {
+			st, stateLabel = statusOK, "up"
 		}
-		rows := make([]ascii.TableRow, 0, len(res.Interfaces)+len(res.QuickProbes))
-		for i := range res.Interfaces {
-			ifc := &res.Interfaces[i]
-			st, stateLabel := statusWARN, "down"
-			if ifc.Up {
-				st, stateLabel = statusOK, "up"
-			}
-			rows = append(rows, ascii.TableRow{
-				Status: st,
-				Cells:  []string{"IFACE", ifc.Name, firstNonEmpty(ifc.PrimaryCIDR, strings.Join(ifc.CIDRs, ", "), "-"), fmt.Sprintf("%s mtu=%d", stateLabel, ifc.MTU)},
-			})
-		}
-		for i := range res.QuickProbes {
-			qp := &res.QuickProbes[i]
-			st := statusWARN
-			if qp.Status == "reachable" {
-				st = statusOK
-			}
-			rows = append(rows, ascii.TableRow{
-				Status: st,
-				Cells:  []string{"PROBE", qp.Label, qp.Target, fmt.Sprintf("%s (%.2fms)", qp.Status, qp.RTTMs)},
-			})
-		}
-		target := firstNonEmpty(res.Subnet24.CIDR, res.Host.Hostname, "localhost")
-		gwVal := firstNonEmpty(res.DefaultGateway.IP, "none")
-		dnsVal := firstNonEmpty(strings.Join(res.DNSServers, ", "), "none")
-		summary := fmt.Sprintf("%s (%s/%s): gw=%s wan=%s active=%d", firstNonEmpty(res.Host.Hostname, "localhost"), res.Host.OS, res.Host.Arch, gwVal, wanVal, res.Subnet24.ActiveCount)
-		return makeExecCard(&cardSpec{
-			tool: "network_info", title: "HOST & NETWORK INFO", subtitle: res.Host.OS + "/" + res.Host.Arch,
-			target: target, status: statusOK, durMS: msSince(started), raw: res, summary: summary,
-			metrics: []ascii.MetricKV{{Label: "Gateway", Value: gwVal}, {Label: "WAN IP", Value: wanVal}, {Label: "/24 Active", Value: strconv.Itoa(res.Subnet24.ActiveCount)}, {Label: "DNS", Value: dnsVal}},
-			headers: []string{"Kind", "Name", "Address", "Detail"}, rows: rows, suppressVisuals: true,
+		rows = append(rows, ascii.TableRow{
+			Status: st,
+			Cells:  []string{"IFACE", ifc.Name, firstNonEmpty(ifc.PrimaryCIDR, strings.Join(ifc.CIDRs, ", "), "-"), fmt.Sprintf("%s mtu=%d", stateLabel, ifc.MTU)},
 		})
+	}
+	for i := range res.QuickProbes {
+		qp := &res.QuickProbes[i]
+		st := statusWARN
+		if qp.Status == "reachable" {
+			st = statusOK
+		}
+		rows = append(rows, ascii.TableRow{
+			Status: st,
+			Cells:  []string{"PROBE", qp.Label, qp.Target, fmt.Sprintf("%s (%.2fms)", qp.Status, qp.RTTMs)},
+		})
+	}
+	target := firstNonEmpty(res.Subnet24.CIDR, res.Host.Hostname, "localhost")
+	gwVal := firstNonEmpty(res.DefaultGateway.IP, "none")
+	dnsVal := firstNonEmpty(strings.Join(res.DNSServers, ", "), "none")
+	summary := fmt.Sprintf("%s (%s/%s): gw=%s wan=%s active=%d", firstNonEmpty(res.Host.Hostname, "localhost"), res.Host.OS, res.Host.Arch, gwVal, wanVal, res.Subnet24.ActiveCount)
+	return makeExecCard(&cardSpec{
+		tool: "network_info", title: "HOST & NETWORK INFO", subtitle: res.Host.OS + "/" + res.Host.Arch,
+		target: target, status: statusOK, durMS: durMS, raw: res, summary: summary,
+		metrics: []ascii.MetricKV{{Label: "Gateway", Value: gwVal}, {Label: "WAN IP", Value: wanVal}, {Label: "/24 Active", Value: strconv.Itoa(res.Subnet24.ActiveCount)}, {Label: "DNS", Value: dnsVal}},
+		headers: []string{"Kind", "Name", "Address", "Detail"}, rows: rows, suppressVisuals: true,
 	})
 }
 

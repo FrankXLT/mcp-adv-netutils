@@ -71,7 +71,7 @@ const (
 	modeHTTP
 	modeWatchlistOnce
 
-	defaultVersion        = "2.5.0"
+	defaultVersion        = "2.5.1"
 	defaultHTTPAddr       = ":8000"
 	defaultWatchlistFile  = "watchlist.yaml"
 	defaultAppWatchlist   = "/app/watchlist.yaml"
@@ -141,7 +141,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	fs := flag.NewFlagSet("mcp-adv-netutils", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.BoolVar(&raw.stdio, "stdio", false, "Run JSON-RPC MCP server over stdin/stdout (default)")
-	fs.BoolVar(&raw.httpMode, "http", false, "Start Two-Doorway HTTP server and /web Operator Studio")
+	fs.BoolVar(&raw.httpMode, "http", false, "Start Two-Doorway HTTP server and /web Network Studio")
 	fs.StringVar(&cfg.HTTPAddr, "http-addr", defaultHTTPAddr, "HTTP listen address")
 	fs.StringVar(&raw.listenAddr, "listen", "", "Backward-compatible alias for --http-addr")
 	fs.BoolVar(&raw.sseCompat, "sse-compat", false, "Enable legacy LAN /sse Streamable HTTP route")

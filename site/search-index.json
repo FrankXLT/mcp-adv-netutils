@@ -15,7 +15,7 @@
       "category": "Overview",
       "path": "./",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/",
-      "summary": "Diagnose split-horizon DNS, redirect and TLS regressions, 30-hop path loss, physical vs container LANs, and loaded bufferbloat from one pure-Go binary over MCP and Network...",
+      "summary": "Diagnose split-horizon DNS, redirect and TLS regressions, 30-hop path loss, physical vs container LANs, and lag under load (bufferbloat) from one pure-Go binary over MCP and...",
       "keywords": [
         "overview",
         "mcp-adv-netutils",
@@ -238,7 +238,7 @@
       "category": "Path & Ping",
       "path": "./demo/#tool=traceroute",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/demo/#tool=traceroute",
-      "summary": "Trace router hops with per-probe RTT badges and ECMP responder details. (MCP: traceroute)",
+      "summary": "Trace router hops with per-probe RTT badges and multi-path router details. (MCP: traceroute)",
       "keywords": [
         "demo",
         "traceroute",
@@ -250,10 +250,10 @@
         "per-probe",
         "rtt",
         "badges",
-        "ecmp",
-        "responder",
+        "multi-path",
         "details",
-        "auto"
+        "auto",
+        "udp"
       ],
       "toolId": "traceroute"
     },
@@ -350,7 +350,7 @@
       "category": "Path & Ping",
       "path": "./demo/#tool=wan-speed",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/demo/#tool=wan-speed",
-      "summary": "Sweep multi-stream WAN download/upload speed, loaded latency, and bufferbloat. (MCP: wan_speed_test)",
+      "summary": "Measure download/upload speed and how much lag increases under load. (MCP: wan_speed_test)",
       "keywords": [
         "demo",
         "wan-speed",
@@ -359,13 +359,13 @@
         "path",
         "ping",
         "wan_speed_test",
-        "sweep",
-        "multi-stream",
+        "measure",
         "download",
         "upload",
-        "loaded",
-        "latency",
-        "bufferbloat"
+        "much",
+        "lag",
+        "increases",
+        "under"
       ],
       "toolId": "wan-speed"
     },
@@ -627,10 +627,10 @@
       "category": "Why & First Run",
       "path": "./docs/#doc-overview",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-overview",
-      "summary": "Problem space, two-surface diagnostic model, and core v2.5.0 capabilities.",
+      "summary": "Problem space, MCP + Network Studio workflow, and core v2.5.1 capabilities.",
       "keywords": [
         "overview",
-        "v2.5.0",
+        "v2.5.1",
         "studio",
         "recipes",
         "38",
@@ -642,7 +642,7 @@
         "run",
         "problem",
         "space",
-        "two-surface"
+        "network"
       ],
       "chapterId": "doc-overview"
     },
@@ -742,39 +742,39 @@
       "category": "Why & First Run",
       "path": "./docs/#doc-concepts",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-concepts",
-      "summary": "Host-first resolution, Auto (HTTP + HTTPS), Three-Tier ASCII, Saved Destinations & Deadbolt.",
+      "summary": "Auto (HTTP + HTTPS) redirects, Three-Tier ASCII, Saved Destinations & Passphrase Unlock.",
       "keywords": [
         "concepts",
-        "host-first",
         "auto",
         "ascii",
         "saved",
         "destinations",
+        "passphrase",
+        "unlock",
         "deadbolt",
         "watcher",
         "docs",
         "use",
         "cases",
         "core",
-        "why",
-        "first"
+        "why"
       ],
       "chapterId": "doc-concepts"
     },
     {
-      "id": "docs-1-host-first-target-handling-auto-http-https",
-      "title": "1. Host-First Target Handling & Auto (HTTP + HTTPS)",
+      "id": "docs-1-smart-target-handling-auto-http-https",
+      "title": "1. Smart Target Handling & Auto (HTTP + HTTPS)",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Docs",
       "category": "Use Cases & Core Concepts",
-      "path": "./docs/#1-host-first-target-handling-auto-http-https",
-      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#1-host-first-target-handling-auto-http-https",
-      "summary": "Rather than making operators memorize whether a tool wants a bare IP, CIDR, or URL scheme, Network Studio uses a single shared host-first input ( #targetInput , format hint...",
+      "path": "./docs/#1-smart-target-handling-auto-http-https",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#1-smart-target-handling-auto-http-https",
+      "summary": "Rather than making operators memorize whether a tool wants a bare IP, CIDR, or URL scheme, Network Studio uses a single shared target input ( #targetInput , format hint...",
       "keywords": [
         "docs",
-        "1-host-first-target-handling-auto-http-https",
-        "host-first",
+        "1-smart-target-handling-auto-http-https",
+        "smart",
         "target",
         "handling",
         "auto",
@@ -788,7 +788,7 @@
         "than"
       ],
       "chapterId": "doc-concepts",
-      "subsectionId": "1-host-first-target-handling-auto-http-https"
+      "subsectionId": "1-smart-target-handling-auto-http-https"
     },
     {
       "id": "docs-2-diagnostic-recipes-vs-core-probes",
@@ -972,7 +972,7 @@
       "category": "Quickstart & MCP Client Setup",
       "path": "./docs/#2-start-the-server",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#2-start-the-server",
-      "summary": "Option A: 2-Minute Docker Run (Recommended) Use ghcr.io/frankxlt/mcp-adv-netutils:2.5.0 with NET_RAW for ICMP ping/traceroute and a persistent /data volume for the SQLite job...",
+      "summary": "Option A: 2-Minute Docker Run (Recommended) Use ghcr.io/frankxlt/mcp-adv-netutils:2.5.1 with NET_RAW for ICMP ping/traceroute and a persistent /data volume for the SQLite job...",
       "keywords": [
         "docs",
         "2-start-the-server",
@@ -1059,7 +1059,7 @@
       "category": "Workflows",
       "path": "./docs/#doc-everyday-workflows",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-everyday-workflows",
-      "summary": "Website/TLS redirects, Split-DNS audits, 4-stage ping ladders, LAN Radar, WAN bloat & Watcher.",
+      "summary": "Website/TLS redirects, Split-DNS audits, 4-stage ping ladders, LAN Radar, Path Quality & MTU, WAN Lag Under Load & Watcher.",
       "keywords": [
         "workflows",
         "diff_http",
@@ -1067,14 +1067,14 @@
         "diff_ping",
         "lan_radar",
         "wan_speed",
+        "lag",
+        "under",
+        "load",
+        "bufferbloat",
         "cron",
         "docs",
         "everyday",
-        "website",
-        "tls",
-        "redirects",
-        "split-dns",
-        "audits"
+        "website"
       ],
       "chapterId": "doc-everyday-workflows"
     },
@@ -1195,33 +1195,33 @@
       "subsectionId": "4-physical-hardware-vs-containers-vms-in-lan-discovery"
     },
     {
-      "id": "docs-5-wan-speed-loaded-bufferbloat",
-      "title": "5. WAN Speed & Loaded Bufferbloat",
+      "id": "docs-5-wan-speed-lag-under-load",
+      "title": "5. WAN Speed & Lag Under Load",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Docs",
       "category": "Everyday Workflows",
-      "path": "./docs/#5-wan-speed-loaded-bufferbloat",
-      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#5-wan-speed-loaded-bufferbloat",
+      "path": "./docs/#5-wan-speed-lag-under-load",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#5-wan-speed-lag-under-load",
       "summary": "Measure raw throughput alongside latency under load using wan_speed_test ( style=\"rich\" shown below), then pair it with geo_ping (multi-region reachability) or iperf3_probe...",
       "keywords": [
         "docs",
-        "5-wan-speed-loaded-bufferbloat",
+        "5-wan-speed-lag-under-load",
         "wan",
         "speed",
-        "loaded",
-        "bufferbloat",
+        "lag",
+        "under",
+        "load",
         "everyday",
         "workflows",
         "measure",
         "raw",
         "throughput",
         "alongside",
-        "latency",
-        "under"
+        "latency"
       ],
       "chapterId": "doc-everyday-workflows",
-      "subsectionId": "5-wan-speed-loaded-bufferbloat"
+      "subsectionId": "5-wan-speed-lag-under-load"
     },
     {
       "id": "docs-6-continuous-watchlist-two-tick-alerts",
@@ -1281,21 +1281,20 @@
       "chapterId": "doc-studio-tour"
     },
     {
-      "id": "docs-1-dual-surface-viewport-grammar-navigation",
-      "title": "1. Dual-Surface Viewport Grammar & Navigation",
+      "id": "docs-1-responsive-layout-navigation",
+      "title": "1. Responsive Layout & Navigation",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Docs",
       "category": "Reading Network Studio & Terminal Cards",
-      "path": "./docs/#1-dual-surface-viewport-grammar-navigation",
-      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#1-dual-surface-viewport-grammar-navigation",
+      "path": "./docs/#1-responsive-layout-navigation",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#1-responsive-layout-navigation",
       "summary": "Network Studio adapts across three calibrated breakpoints without hiding core diagnostic controls: Desktop ( 1440px ) : A pinnable 20-item left rail organized into five...",
       "keywords": [
         "docs",
-        "1-dual-surface-viewport-grammar-navigation",
-        "dual-surface",
-        "viewport",
-        "grammar",
+        "1-responsive-layout-navigation",
+        "responsive",
+        "layout",
         "navigation",
         "reading",
         "network",
@@ -1304,10 +1303,11 @@
         "cards",
         "adapts",
         "across",
-        "three"
+        "three",
+        "calibrated"
       ],
       "chapterId": "doc-studio-tour",
-      "subsectionId": "1-dual-surface-viewport-grammar-navigation"
+      "subsectionId": "1-responsive-layout-navigation"
     },
     {
       "id": "docs-2-host-info-24-led-occupancy-strip",
@@ -1397,23 +1397,23 @@
       "subsectionId": "4-path-quality-mtu-waterfall-silent-hop-folding"
     },
     {
-      "id": "docs-5-wan-speed-bufferbloat-loaded-latency",
-      "title": "5. WAN Speed & Bufferbloat Loaded Latency",
+      "id": "docs-5-wan-speed-lag-under-load",
+      "title": "5. WAN Speed & Lag Under Load",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Docs",
       "category": "Reading Network Studio & Terminal Cards",
-      "path": "./docs/#5-wan-speed-bufferbloat-loaded-latency",
-      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#5-wan-speed-bufferbloat-loaded-latency",
-      "summary": "Network Studio WAN Speed and bufferbloat loaded latency view Open in Live Demo WAN Speed ( wan_speed_test ) measures throughput and simultaneous unloaded-vs-loaded latency...",
+      "path": "./docs/#5-wan-speed-lag-under-load",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#5-wan-speed-lag-under-load",
+      "summary": "Network Studio WAN Speed and lag under load view Open in Live Demo WAN Speed ( wan_speed_test ) measures throughput and simultaneous unloaded-vs-loaded latency across three...",
       "keywords": [
         "docs",
-        "5-wan-speed-bufferbloat-loaded-latency",
+        "5-wan-speed-lag-under-load",
         "wan",
         "speed",
-        "bufferbloat",
-        "loaded",
-        "latency",
+        "lag",
+        "under",
+        "load",
         "reading",
         "network",
         "studio",
@@ -1423,7 +1423,7 @@
         "open"
       ],
       "chapterId": "doc-studio-tour",
-      "subsectionId": "5-wan-speed-bufferbloat-loaded-latency"
+      "subsectionId": "5-wan-speed-lag-under-load"
     },
     {
       "id": "docs-6-watcher-30-day-timeline-two-tick-alerting",
@@ -1492,7 +1492,7 @@
       "category": "Architecture",
       "path": "./docs/#doc-architecture",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-architecture",
-      "summary": "Two-Doorway transport isolation, 5-layer Deadbolt FSM, SSRF TargetGuard, WAL store & Go layout.",
+      "summary": "Two-Doorway transport isolation, 5-layer Deadbolt security lock, SSRF TargetGuard, SQLite history store & Go layout.",
       "keywords": [
         "architecture",
         "security",
@@ -1506,7 +1506,7 @@
         "transport",
         "isolation",
         "5-layer",
-        "fsm",
+        "lock",
         "ssrf"
       ],
       "chapterId": "doc-architecture"
@@ -1974,25 +1974,25 @@
       "subsectionId": "bundled-agent-skills-skills-skill-md"
     },
     {
-      "id": "docs-wave-4-roadmap-outlook-future-not-active-in-v2-5-0",
-      "title": "Wave 4 Roadmap Outlook (Future / Not Active in v2.5.0)",
+      "id": "docs-wave-4-roadmap-outlook-future-not-active-in-v2-5-1",
+      "title": "Wave 4 Roadmap Outlook (Future / Not Active in v2.5.1)",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Docs",
       "category": "Tools, Environment & Bundled Skills",
-      "path": "./docs/#wave-4-roadmap-outlook-future-not-active-in-v2-5-0",
-      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#wave-4-roadmap-outlook-future-not-active-in-v2-5-0",
-      "summary": "Per ROADMAP.md , Wave 4 is a planned future milestone and is not active in v2.5.0 : On-Demand BPF SPAN / ERSPAN Capture : Time-, packet-, and CIDR-bounded passive packet...",
+      "path": "./docs/#wave-4-roadmap-outlook-future-not-active-in-v2-5-1",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#wave-4-roadmap-outlook-future-not-active-in-v2-5-1",
+      "summary": "Per ROADMAP.md , Wave 4 is a planned future milestone and is not active in v2.5.1 : On-Demand BPF SPAN / ERSPAN Capture : Time-, packet-, and CIDR-bounded passive packet...",
       "keywords": [
         "docs",
-        "wave-4-roadmap-outlook-future-not-active-in-v2-5-0",
+        "wave-4-roadmap-outlook-future-not-active-in-v2-5-1",
         "wave",
         "roadmap",
         "outlook",
         "future",
         "not",
         "active",
-        "v2.5.0",
+        "v2.5.1",
         "tools",
         "environment",
         "bundled",
@@ -2000,7 +2000,7 @@
         "roadmap.md"
       ],
       "chapterId": "doc-reference",
-      "subsectionId": "wave-4-roadmap-outlook-future-not-active-in-v2-5-0"
+      "subsectionId": "wave-4-roadmap-outlook-future-not-active-in-v2-5-1"
     },
     {
       "id": "docs-doc-changelog",
@@ -2011,10 +2011,11 @@
       "category": "Reference",
       "path": "./docs/#doc-changelog",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-changelog",
-      "summary": "Release history from v2.0.0 through v2.5.0 documenting ASCII v2.5, Studio & 38 MCP tools.",
+      "summary": "Release history from v2.0.0 through v2.5.1 documenting ASCII v2.5, Studio & 38 MCP tools.",
       "keywords": [
         "changelog",
         "releases",
+        "2.5.1",
         "2.5.0",
         "2.4.0",
         "2.3.0",
@@ -2025,8 +2026,7 @@
         "docs",
         "reference",
         "release",
-        "history",
-        "v2.0.0"
+        "history"
       ],
       "chapterId": "doc-changelog"
     },
@@ -2047,6 +2047,35 @@
       ],
       "chapterId": "doc-changelog",
       "subsectionId": "unreleased"
+    },
+    {
+      "id": "docs-2-5-1-2026-12-07",
+      "title": "[2.5.1] - 2026-12-07",
+      "pillar": "projects",
+      "project": "Advanced Network Utilities",
+      "section": "Docs",
+      "category": "Changelog",
+      "path": "./docs/#2-5-1-2026-12-07",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#2-5-1-2026-12-07",
+      "summary": "Added Self-Hosted Unsplit Monospace WOFF2 Fonts : Bundled single unsplit JetBrains Mono v2.304 WOFF2 fonts ( Regular , SemiBold , Bold , 600/1000 uniform cell advance across...",
+      "keywords": [
+        "docs",
+        "2-5-1-2026-12-07",
+        "2.5.1",
+        "2026-12-07",
+        "changelog",
+        "added",
+        "self-hosted",
+        "unsplit",
+        "monospace",
+        "woff2",
+        "fonts",
+        "bundled",
+        "single",
+        "jetbrains"
+      ],
+      "chapterId": "doc-changelog",
+      "subsectionId": "2-5-1-2026-12-07"
     },
     {
       "id": "docs-2-5-0-2026-12-05",
@@ -3397,7 +3426,7 @@
       "category": "Active Probes",
       "path": "./docs/#doc-reference",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-reference",
-      "summary": "Run opt-in WAN download/upload speed test with simultaneous idle vs loaded latency bufferbloat grading (manual trigger, Deadbolt-protected)",
+      "summary": "Run opt-in WAN download/upload speed test with simultaneous idle vs loaded lag-under-load (bufferbloat) grading (manual trigger, Deadbolt-protected)",
       "keywords": [
         "mcp",
         "tool",

@@ -33,7 +33,7 @@ func TestDestinationsDeadboltEnforcement(t *testing.T) {
 	} {
 		rr := doReq(t, deps.handler, tc.method, tc.path, tc.body)
 		assert.Equal(t, http.StatusUnauthorized, rr.Code, "%s %s", tc.method, tc.path)
-		assert.Equal(t, map[string]any{"locked": true, "error": "operator studio locked"}, decodeMap(t, rr))
+		assert.Equal(t, map[string]any{"locked": true, "error": "network studio locked"}, decodeMap(t, rr))
 	}
 
 	unlock := doReq(t, deps.handler, http.MethodPost, "/api/unlock", `{"passphrase":"alpha bravo charlie"}`)

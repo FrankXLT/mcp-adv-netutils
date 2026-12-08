@@ -1,11 +1,11 @@
 ---
 name: netutils-split-horizon-web
-description: Diagnose split-horizon DNS (including AUTO parallel multi-record sweeps with ParsedSOA and RecordTimings), internal vs external HTTP/TLS endpoints with http_ping assertions (http_method, expected_status, min_tls_days, body_contains, body_regex), host cards, Thirty-Minute Passphrase Deadbolt (unlock_netutils/lock_netutils), and 20-view /web Operator Studio workflows.
+description: Diagnose split-horizon DNS (including AUTO parallel multi-record sweeps with ParsedSOA and RecordTimings), internal vs external HTTP/TLS endpoints with http_ping assertions (http_method, expected_status, min_tls_days, body_contains, body_regex), host cards, Thirty-Minute Passphrase Deadbolt (unlock_netutils/lock_netutils), and 20-view /web Network Studio workflows.
 ---
 
 # `netutils-split-horizon-web`
 
-Operational playbook for verifying split-horizon DNS resolution, comparing internal vs edge HTTP/TLS paths with strict HTTP/TLS/body assertions, inspecting host cards, and operating deadbolt-gated diagnostics and the `/web` Operator Studio.
+Operational playbook for verifying split-horizon DNS resolution, comparing internal vs edge HTTP/TLS paths with strict HTTP/TLS/body assertions, inspecting host cards, and operating deadbolt-gated diagnostics and the `/web` Network Studio.
 
 ## Core Tools
 
@@ -53,8 +53,8 @@ Sensitive or active-mutation operations (e.g., `iperf3_probe`, `wan_speed_test`,
 2. **Window & Locked Behavior**: Once verified, the deadbolt stays open for **30 minutes** (`TTL = 30m`, sliding window) before automatically re-locking. While locked, `/web` displays the lock gate (with 1-tap access to `?demo=1` offline fixtures) and optional redacted aggregate cron status.
 3. **Manual Lock**: Call `lock_netutils` immediately after completing sensitive operations—never leave the deadbolt open unnecessarily.
 
-## `/web` Operator Studio Usage (v2.5.0 Workbench & 20-View Left Rail)
+## `/web` Network Studio Usage (v2.5.1 Workbench & 20-View Left Rail)
 
-- `/web` serves the built-in 4-theme Quiet UI **Operator Studio** (`Pure White`, `Warm Paper`, `Dark`, `Dark Paper`) structured around a **20-item Left Tool Rail** (adding **`Geo-Ping`**, **`iPerf3 Probe`**, and **`WAN Speed`** under `Path & Ping`), **Host-First `40px` Command Bar** with unified **Saved + Recent Targets Combobox** (with `Path / Port` composer and conditional `HTTPS | HTTP` scheme toggle on `Ping`/`Geo-Ping`), **Website and TLS** defaulting to concurrent **`Auto (HTTP + HTTPS)`** redirect + TLS verification, **`List | Chart | Split`** workbench view toggle, **Sticky Bottom Run Summary Footer**, **`Info` `32×8` Tonal Micro-LED Strip**, and **`IP Calculator` visual split bar**.
-- **Apache ECharts SVG & Row Detail Inspector**: Inspect interactive **Ping** waveforms, **`iPerf3 Probe`** throughput/retransmit/jitter charts, **`WAN Speed`** dual-band throughput + loaded bufferbloat (`A+`..`F`) waveforms, and `24h`/`7d`/`30d` **Watcher** timelines; click any row (including **`Geo-Ping`** regional probes or **`Watcher`** incident transitions) to open the **Row Detail Inspector** for 1-click diagnostic pivots, export results via **Copy Summary** or **Copy Data** (TSV), pin targets to the **Pinned Destinations** bar (**Scan Pinned**), and open any 30-day entry in the **Past Run Drawer** to **Run Again & Compare** side-by-side.
+- `/web` serves the built-in 4-theme Quiet UI **Network Studio** (`Pure White`, `Warm Paper`, `Dark`, `Dark Paper`) structured around a **20-item Left Tool Rail** (adding **`Geo-Ping`**, **`iPerf3 Probe`**, and **`WAN Speed`** under `Path & Ping`), **Smart `40px` Command Bar** with unified **Saved + Recent Targets Combobox** (with `Path / Port` composer and conditional `HTTPS | HTTP` scheme toggle on `Ping`/`Geo-Ping`), **Website and TLS** defaulting to concurrent **`Auto (HTTP + HTTPS)`** redirect + TLS verification, **`List | Chart | Split`** workbench view toggle, **Sticky Bottom Run Summary Footer**, **`Info` `32×8` Tonal Micro-LED Strip**, and **`IP Calculator` visual split bar**.
+- **Apache ECharts SVG & Row Detail Inspector**: Inspect interactive **Ping** waveforms, **`iPerf3 Probe`** throughput/retransmit/jitter charts, **`WAN Speed`** dual-band throughput + lag under load (bufferbloat) (`A+`..`F`) waveforms, and `24h`/`7d`/`30d` **Watcher** timelines; click any row (including **`Geo-Ping`** regional probes or **`Watcher`** incident transitions) to open the **Row Detail Inspector** for 1-click diagnostic pivots, export results via **Copy Summary** or **Copy Data** (TSV), pin targets to the **Pinned Destinations** bar (**Scan Pinned**), and open any 30-day entry in the **Past Run Drawer** to **Run Again & Compare** side-by-side.
 - **CSRF & DNS-Rebinding Protection**: All `/web/api/*` endpoints enforce strict `Origin` and `Host` header validation. Access `/web` using the configured server hostname rather than mismatched or proxied `Host` headers.

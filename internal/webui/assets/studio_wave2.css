@@ -40,31 +40,31 @@
   [data-tone="warn"] .inline-fill-bar { fill: var(--status-warn); }
   [data-tone="fault"] .inline-fill-bar { fill: var(--status-err); }
 
-  /* Bufferbloat Grade Badge */
-  .bloat-grade-badge {
+  /* Lag Under Load Grade Badge */
+  :is(.bloat-grade-badge, .lag-grade-badge) {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem;
     min-inline-size: 2.1rem; padding: 0.16rem 0.55rem; border: 1px solid var(--border-subtle);
     border-radius: var(--radius-pill); background: var(--bg-subtle); color: var(--text-primary);
     font-family: var(--font-mono); font-size: var(--ts-xs); font-weight: 700; font-variant-numeric: var(--font-nums);
     line-height: 1.3; white-space: nowrap;
   }
-  .bloat-grade-badge:is([data-grade="A+"], [data-grade="A"]) {
+  :is(.bloat-grade-badge, .lag-grade-badge):is([data-grade="A+"], [data-grade="A"]) {
     background: var(--status-ok-bg); color: var(--status-ok);
     border-color: color-mix(in oklab, var(--status-ok) 36%, var(--border-hairline));
   }
-  .bloat-grade-badge[data-grade="B"] {
+  :is(.bloat-grade-badge, .lag-grade-badge)[data-grade="B"] {
     background: var(--tint-emerald-bg); color: var(--tint-emerald-fg);
     border-color: color-mix(in oklab, var(--status-ok) 28%, var(--border-hairline));
   }
-  .bloat-grade-badge[data-grade="C"] {
+  :is(.bloat-grade-badge, .lag-grade-badge)[data-grade="C"] {
     background: var(--status-warn-bg); color: var(--status-warn);
     border-color: color-mix(in oklab, var(--status-warn) 38%, var(--border-hairline));
   }
-  .bloat-grade-badge[data-grade="D"] {
+  :is(.bloat-grade-badge, .lag-grade-badge)[data-grade="D"] {
     background: var(--tint-amber-bg); color: var(--tint-amber-fg);
     border-color: color-mix(in oklab, var(--status-warn) 48%, var(--border-hairline));
   }
-  .bloat-grade-badge[data-grade="F"] {
+  :is(.bloat-grade-badge, .lag-grade-badge)[data-grade="F"] {
     background: var(--status-err-bg); color: var(--status-danger);
     border-color: color-mix(in oklab, var(--status-danger) 42%, var(--border-hairline));
   }
@@ -169,12 +169,12 @@
   @media (prefers-reduced-motion: reduce) {
     .dest-assertions-details > summary::after { transition: none; }
   }
-  :where([data-chromatic="c1"], [data-color-policy="c1"]) :is(.bloat-grade-badge, .assertion-pill, .incident-transition-badge) {
+  :where([data-chromatic="c1"], [data-color-policy="c1"]) :is(.bloat-grade-badge, .lag-grade-badge, .assertion-pill, .incident-transition-badge) {
     background: var(--bg-elevated); color: var(--text-primary); border-color: var(--border-strong);
   }
   @media (forced-colors: active) {
     .wave2-kpi-strip, .wave2-kpi-card, .dest-assertions-details { border-color: CanvasText; }
-    .bloat-grade-badge, .assertion-pill, .incident-transition-badge {
+    .bloat-grade-badge, .lag-grade-badge, .assertion-pill, .incident-transition-badge {
       border-color: CanvasText; color: CanvasText; background: Canvas;
     }
   }

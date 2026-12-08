@@ -1,10 +1,10 @@
-# Advanced Network Utilities (v2.5.0)
+# Advanced Network Utilities (v2.5.1)
 <!-- mcp-name: io.github.FrankXLT/mcp-adv-netutils -->
 
 Pure-Go `L2–L7` network diagnostics over **MCP (`stdio` / Streamable HTTP / `/sse`)** and **Network Studio (`/web`)** — **38 tools**, **8 Diagnostic Recipes**, **30-day SQLite history**, and a **two-tick Cron Watcher** in a ~18 MB static binary (`< 30 MB` container).
 
 [![CI Verification](https://img.shields.io/github/actions/workflow/status/FrankXLT/mcp-adv-netutils/ci.yml?branch=main&label=CI)](https://github.com/FrankXLT/mcp-adv-netutils/actions/workflows/ci.yml)
-[![GHCR & MCP Registry](https://img.shields.io/badge/ghcr.io-mcp--adv--netutils:2.5.0-blue)](https://github.com/FrankXLT/mcp-adv-netutils/pkgs/container/mcp-adv-netutils)
+[![GHCR & MCP Registry](https://img.shields.io/badge/ghcr.io-mcp--adv--netutils:2.5.1-blue)](https://github.com/FrankXLT/mcp-adv-netutils/pkgs/container/mcp-adv-netutils)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Sponsor: Token Tip Jar](https://img.shields.io/badge/Sponsor-Token%20Tip%20Jar-pink)](https://github.com/sponsors/FrankXLT)
 [![Live Hub: Overview · Demo · Docs](https://img.shields.io/badge/OAW%20Hub-Overview%20%C2%B7%20Demo%20%C2%B7%20Docs-2563eb)](https://projects.oaworkbench.org/mcp-adv-netutils/)
@@ -19,10 +19,10 @@ Every diagnostic run is automatically persisted to a bounded **30-day SQLite WAL
 
 ## Four Core Design Principles
 
-1. **Host-First & Dual-Vantage Diagnostics**: Enter a bare host or IP once (`api.example.com` or `192.0.2.10`). Recipes probe **HTTP + HTTPS** redirects concurrently, compare local DNS against direct-IP public DoH, walk 4-stage ICMP/TCP ladders, and separate **Physical Hardware** NICs from ephemeral **Containers & VMs**.
+1. **Smart Target & Dual-Vantage Diagnostics**: Enter a bare host or IP once (`api.example.com` or `192.0.2.10`). Recipes probe **HTTP + HTTPS** redirects concurrently, compare local DNS against direct-IP public DoH, walk 4-stage ICMP/TCP ladders, and separate **Physical Hardware** NICs from ephemeral **Containers & VMs**.
 2. **Two-Doorway Isolation & Passphrase Deadbolt**: Separate remote `/{PATH_SECRET}/mcp` + `/web` access from RFC1918-gated `/lan/{LAN_MCP_TOKEN}/mcp` and `/sse`, block link-local metadata CIDRs (`169.254.0.0/16`) via `TargetGuard`, and lock sensitive tools behind a 5-layer SHA-256 Deadbolt (`30m` sliding session TTL).
-3. **Dual-Surface Craft — Network Studio & Three-Tier Terminal Cards**: Inspect interactive ECharts waterfalls, `A+..F` bufferbloat grades, and saved/recent combobox lists in `/web`, or receive crisp zero-clip `default` (`72c`), `quick` (`<=40c`), and `rich` (`76c`) ASCII reports directly inside terminal and AI chat clients.
-4. **Thirty-Day SQLite Archive & Two-Tick Incident Watcher**: Pure-Go `modernc.org/sqlite` retains job history for 30 days under a `256 MB` reaper, suppresses transient 1-tick blips, and logs persistent **`Alerting`** state transitions alongside per-destination uptime strips.
+3. **Network Studio & Three-Tier Terminal Cards**: Inspect interactive ECharts waterfalls, `A+..F` lag-under-load (bufferbloat) grades, and saved/recent combobox lists in `/web`, or receive crisp zero-clip `default` (`72c`), `quick` (`<=40c`), and `rich` (`76c`) ASCII reports directly inside terminal and AI chat clients.
+4. **Thirty-Day SQLite Archive & Two-Tick Incident Watcher**: Pure-Go `modernc.org/sqlite` retains job history for 30 days under automatic `256 MB` cleanup, suppresses transient 1-tick blips, and logs persistent **`Alerting`** state transitions alongside per-destination uptime strips.
 
 ## Network Studio & Terminal Previews
 
@@ -44,7 +44,7 @@ Every diagnostic run is automatically persisted to a bounded **30-day SQLite WAL
 ```text
 WEBSITE & TLS — Redirect Verified                              [OK] 39ms
 ════════════════════════════════════════════════════════════════════════
-Tool: diff_http | Target: example.com                                   
+Tool: recipe_diff_http | Target: example.com                            
 HTTP 301 redirects to HTTPS · HTTPS 200 (TLS 1.3)                       
 Protocol: HTTP + HTTPS               Verdict: Redirect Verified         
 Status: OK                                                              
@@ -53,31 +53,28 @@ STAT   Endpoint            Verdict          Phases    Total Cert
 ────────────────────────────────────────────────────────────────────────
 [OK]   http://example.com  301 → HTTPS      4/7/-/5   16ms  n/a         
 [OK]   https://example.com 200 OK · TLS 1.3 4/7/14/13 39ms  valid (74d) 
-────────────────────────────────────────────────────────────────────────
-job_id: job-20261205-140000-dh04 | expires_in: 29d                      
 ```
 
 ```text
 ╔══════════════════════════════════════════════════════════════════════════╗
-║ WAN SPEED & BUFFERBLOAT — Grade A                            [OK] 9600ms ║
+║ WAN SPEED & LAG UNDER LOAD — Grade A                         [OK] 9600ms ║
 ║ Tool: wan_speed_test | Target: speed.cloudflare.com                      ║
 ╠══════════════════════════════════════════════════════════════════════════╣
-║ Download 486.4 Mbps / Upload 118.9 Mbps — bufferbloat grade A (idle 14.2 ║
-║ ms, +12.3 ms max bloat)                                                  ║
+║ Download 486.4 Mbps / Upload 118.9 Mbps — Grade A lag under load (idle   ║
+║ 14.2 ms, +12.3 ms under load)                                            ║
 ╟──────────────────────────────────────────────────────────────────────────╢
-║ Download: 486.4 Mbps                   │ Trend:  ▁▁▁▃▅▆▅▅▇█▇▇─────────── ║
-║ Upload: 118.9 Mbps                     │ Peak:   █████████░░░ 13.8..28.4 ║
+║ Download: 486.4 Mbps                   │ Trend:  ▁▁▅▆▅█▇▇─────────────── ║
+║ Upload: 118.9 Mbps                     │ Peak:   █████████▓░░ 13.8..28.4 ║
 ║ Idle RTT: 14.2 ms                      │                                 ║
-║ Bloat Grade: A                         │                                 ║
+║ Lag Grade: A                           │                                 ║
 ╟──────────────────────────────────────────────────────────────────────────╢
-║ STAT   Phase    Throughput Median RTT P95 RTT Bloat                      ║
+║ STAT   Phase    Throughput Median RTT P95 RTT Added Lag                  ║
 ║ ──────────────────────────────────────────────────────────────────────── ║
-║ [OK]   Idle     -          14.2 ms    17.8 ms -                          ║
-║ [OK]   Download 486.4 Mbps 21.8 ms    29.4 ms +7.6 ms                    ║
-║ [OK]   Upload   118.9 Mbps 26.5 ms    36.2 ms +12.3 ms                   ║
+║ [OK]   Idle     -          14.2 ms    16.4 ms -                          ║
+║ [OK]   Download 486.4 Mbps 21.8 ms    31.0 ms +7.6 ms                    ║
+║ [OK]   Upload   118.9 Mbps 26.5 ms    38.2 ms +12.3 ms                   ║
 ╟──────────────────────────────────────────────────────────────────────────╢
 ║ Legend: ▁..█ trend  ─ none                                               ║
-║ job_id: job-20261205-141200-ws01 | expires_in: 29d                       ║
 ╚══════════════════════════════════════════════════════════════════════════╝
 ```
 
@@ -86,7 +83,7 @@ job_id: job-20261205-140000-dh04 | expires_in: 29d
 ```bash
 docker run -d --name mcp-adv-netutils \
   --cap-add=NET_RAW -p 8000:8000 -v netutils_data:/data \
-  ghcr.io/frankxlt/mcp-adv-netutils:2.5.0 --http --http-addr=:8000
+  ghcr.io/frankxlt/mcp-adv-netutils:2.5.1 --http --http-addr=:8000
 ```
 
 See the [**Quickstart & MCP Client Guide**](docs/QUICKSTART.md) for `--stdio`, Claude/Gemini/Cursor client JSON blocks, and Deadbolt passphrase generation, or launch the zero-backend [**Interactive Demo**](https://projects.oaworkbench.org/mcp-adv-netutils/demo/).
@@ -95,15 +92,15 @@ See the [**Quickstart & MCP Client Guide**](docs/QUICKSTART.md) for `--stdio`, C
 
 | Layer | Chapter | Guide | Focus |
 | :--- | :---: | :--- | :--- |
-| **Why & First Run** | 01 | [Overview](docs/OVERVIEW.md) | Problem space, dual-surface model & key capabilities |
-| **Why & First Run** | 02 | [Use Cases & Core Concepts](docs/CONCEPTS.md) | Host-first `Auto (HTTP + HTTPS)`, Three-Tier ASCII, Saved Destinations & Deadbolt |
+| **Why & First Run** | 01 | [Overview](docs/OVERVIEW.md) | Problem space, MCP + Network Studio workflow & key capabilities |
+| **Why & First Run** | 02 | [Use Cases & Core Concepts](docs/CONCEPTS.md) | `Auto (HTTP + HTTPS)`, Three-Tier ASCII, Saved Destinations & Deadbolt |
 | **Why & First Run** | 03 | [Quickstart & MCP Clients](docs/QUICKSTART.md) | Container/binary setup & Claude, Gemini, Cursor, VS Code wiring |
-| **Workflows** | 04 | [Everyday Workflows](docs/EVERYDAY_WORKFLOWS.md) | Outage isolation, Split-DNS, LAN Radar, WAN Bufferbloat & Watcher playbooks |
-| **Workflows** | 05 | [Reading Network Studio & Cards](docs/STUDIO_TOUR.md) | `1440px`/`900px`/`390px` Studio tour & practical action callouts |
-| **Architecture** | 06 | [Architecture & Security](docs/ARCHITECTURE.md) | Two-Doorway HTTP routing, Deadbolt FSM, SSRF `TargetGuard` & SQLite WAL |
+| **Workflows** | 04 | [Everyday Workflows](docs/EVERYDAY_WORKFLOWS.md) | Outage isolation, Split-DNS, LAN Radar, WAN Lag Under Load & Watcher playbooks |
+| **Workflows** | 05 | [Reading Network Studio & Cards](docs/STUDIO_TOUR.md) | `1440px`/`900px`/`390px` Studio tour & reading tips & troubleshooting |
+| **Architecture** | 06 | [Architecture & Security](docs/ARCHITECTURE.md) | Two-Doorway HTTP routing, Passphrase Lock, SSRF `TargetGuard` & SQLite history store |
 | **Reference** | 07 | [Deployment, Docker & Watcher](docs/DEPLOYMENT.md) | Hardened Compose, NAS/proxy deployment, `watchlist.yaml` & troubleshooting |
 | **Reference** | 08 | [Tools, Environment & Skills](docs/REFERENCE.md) | All 38 MCP tools, flags, env vars, ports, 5 bundled skills & Wave 4 outlook |
-| **Reference** | 09 | [Changelog](CHANGELOG.md) | Release history from `v2.0.0` through `v2.5.0` |
+| **Reference** | 09 | [Changelog](CHANGELOG.md) | Release history from `v2.0.0` through `v2.5.1` |
 
 ## Attribution & Sponsors
 

@@ -1,6 +1,6 @@
 @layer reset, tokens, shell, archetypes, evidence, views, utilities;
 
-/* Operator Studio v2.2.0 — Quiet UI Views, Command Bar, Master-Detail Split & Metrology */
+/* Network Studio v2.2.0 — Quiet UI Views, Command Bar, Master-Detail Split & Metrology */
 @layer views {
   :root { --header-stack-h: 48px; }
   /* Single-Row Sticky Topbar & Badges */
@@ -346,7 +346,7 @@
   .va-workbench-panes.workspace-split-body[data-view="chart"] .workspace-ledger-pane { display: none; }
   .va-workbench-panes.workspace-split-body[data-view="chart"] .workspace-visual-pane { border-block-start: 0; border-inline-start: 0; padding-inline-start: 0; }
 
-  /* Tables, Borderless Scroll Regions, Row Selection, ECMP & Inline Timing Whiskers */
+  /* Tables, Borderless Scroll Regions, Row Selection, Multi-Path & Inline Timing Whiskers */
   .va-table-scroll {
     container-type: inline-size; overflow: auto; max-inline-size: 100%; max-block-size: min(480px, 72dvh); min-inline-size: 0;
     border: 1px solid var(--border-hairline); border-radius: var(--radius-inner); background: var(--bg-surface);
@@ -378,8 +378,8 @@
   .va-data-table tbody tr[tabindex]:hover { background: color-mix(in srgb, var(--text-primary) 3.5%, transparent); cursor: pointer; }
   .va-data-table tr.is-selected { background: color-mix(in srgb, var(--accent-primary) 8%, transparent); }
   .va-data-table tr.is-selected td:first-child { box-shadow: inset 2.5px 0 0 var(--accent-primary); }
-  .trace-ecmp-row td { color: var(--text-secondary); background: color-mix(in srgb, var(--bg-subtle) 35%, transparent); }
-  .trace-ecmp-row td:first-child { padding-inline-start: 14px; color: var(--text-muted); }
+  .trace-ecmp-row td, .trace-multipath-row td { color: var(--text-secondary); background: color-mix(in srgb, var(--bg-subtle) 35%, transparent); }
+  .trace-ecmp-row td:first-child, .trace-multipath-row td:first-child { padding-inline-start: 14px; color: var(--text-muted); }
   @media (min-width: 640px) { table.va-data-table th.num-col, table.va-data-table td.num-cell { text-align: end; white-space: nowrap; } }
   @media (max-width: 639px) {
     .va-table-scroll :is(table, thead, tbody, tr, th, td) { display: block; inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; }

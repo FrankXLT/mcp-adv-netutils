@@ -123,10 +123,10 @@
     const rawMax = resps.length > 1 && valid.length ? Math.max(...valid) : (numPos(h.worst_ms) || (valid.length ? Math.max(...valid) : avg));
     const min = Math.min(rawMin || avg, avg || rawMin), max = Math.max(rawMax || avg, avg || rawMax);
     const probeTxt = [0, 1, 2].map((p) => (Number(samples[p]) > 0 ? fmtMs(samples[p]) : ((probes[p] && probes[p].timed_out) ? "*" : "—"))).join(" · ");
-    const tr = makeClickableRow(() => inspectSpec({ kind: "hop", title: "Hop " + (h.hop ?? (i + 1)) + " — " + (resp.ip || h.ip), subtitle: resp.hostname || h.hostname || h.segment || "Router Hop", overviewRows: [["Hop", String(h.hop ?? (i + 1))], ["IP Address", resp.ip || h.ip || "—"], ["Hostname", resp.hostname || h.hostname || "—"], ["Probes (P1–P3)", probeTxt], ["Average RTT", fmtMs(avg)], ["Loss %", loss.toFixed(1) + "%"], ["Segment", h.segment || "—"]], detailRows: [["ECMP Responders", resps.map((x) => x.ip).filter(Boolean).join(", ") || "Single"], ["Probe Samples", probeTxt], ["Best / Worst", [fmtMs(min), fmtMs(max)].join(" / ")], ["Jitter", fmtMs(h.stdev_ms)]], rawData: resps.length > 1 ? { hop: h, responder: resp } : h, pivotTarget: resp.ip || h.ip, defaultName: resp.hostname || resp.ip || h.ip }, opts));
-    if (rIdx > 0) tr.className = "trace-ecmp-row";
+    const tr = makeClickableRow(() => inspectSpec({ kind: "hop", title: "Hop " + (h.hop ?? (i + 1)) + " — " + (resp.ip || h.ip), subtitle: resp.hostname || h.hostname || h.segment || "Router Hop", overviewRows: [["Hop", String(h.hop ?? (i + 1))], ["IP Address", resp.ip || h.ip || "—"], ["Hostname", resp.hostname || h.hostname || "—"], ["Probes (P1–P3)", probeTxt], ["Average RTT", fmtMs(avg)], ["Loss %", loss.toFixed(1) + "%"], ["Segment", h.segment || "—"]], detailRows: [["Multi-Path Routers", resps.map((x) => x.ip).filter(Boolean).join(", ") || "Single"], ["Probe Samples", probeTxt], ["Best / Worst", [fmtMs(min), fmtMs(max)].join(" / ")], ["Jitter", fmtMs(h.stdev_ms)]], rawData: resps.length > 1 ? { hop: h, responder: resp } : h, pivotTarget: resp.ip || h.ip, defaultName: resp.hostname || resp.ip || h.ip }, opts));
+    if (rIdx > 0) tr.className = "trace-multipath-row";
     const hopNode = document.createDocumentFragment(); hopNode.appendChild(document.createTextNode(rIdx === 0 ? String(h.hop ?? (i + 1)) : "↳"));
-    if (rIdx === 0 && resps.length > 1) hopNode.appendChild(makeTypeBadge("ECMP"));
+    if (rIdx === 0 && resps.length > 1) hopNode.appendChild(makeTypeBadge("Multi-Path"));
     const addrNode = el("div", "trace-hop-cell"), ipText = resp.ip || h.ip || "—", hostText = resp.hostname || h.hostname || "";
     const ipEl = el("span", "trace-hop-ip tabular-nums", ipText); ipEl.title = [ipText, hostText].filter(Boolean).join(" · "); addrNode.appendChild(ipEl);
     if (hostText) { const hostEl = el("span", "trace-hop-host dest-sub", hostText); hostEl.title = hostText; addrNode.appendChild(hostEl); }
@@ -365,6 +365,8 @@
     if (errMsg) return (sharedErr && errMsg.trim() === sharedErr) ? makeQuietStatus("Error", "fault") : makeEllipsisSpan("tabular-nums", errMsg, errMsg);
     return makeQuietStatus(isNxDomain ? "NXDOMAIN" : "NODATA", "muted");
   }
+  const SPLIT_DNS_LABELS = { "SPLIT-LOCAL": "Local Differs", "PUBLIC-ONLY": "Public Differs", "LOCAL-ONLY": "Local Only", MATCH: "Match", "PUBLIC-UNREACHABLE": "Public Offline", "BOTH-NXDOMAIN": "NXDOMAIN", ERROR: "Error" };
+  function splitDnsLabel(st) { return SPLIT_DNS_LABELS[String(st || "").toUpperCase()] || st; }
   function renderSplitDnsLedger(ledgerHost, outcome, opts) {
     const d = outcome.data || {}, cmps = toArr(d.comparisons), dCmps = toArr(outcome.dns_comparisons);
     if (cmps.length) {
@@ -380,7 +382,7 @@
         const lats = [numPos(locC && locC.latency_ms), numPos(remC && remC.latency_ms)].filter((v) => v > 0);
         const minL = lats.length > 1 ? Math.min(...lats) : 0, maxL = lats.length ? Math.max(...lats) : 0, avgL = lats.length ? lats.reduce((a, b) => a + b, 0) / lats.length : 0;
         const st = String(c.status || (c.remote_unreachable ? "PUBLIC-UNREACHABLE" : "OK")).toUpperCase(), isNx = /NXDOMAIN/.test(st), isPubUnreach = st === "PUBLIC-UNREACHABLE" || Boolean(c.remote_unreachable);
-        const stLabel = st === "BOTH-NXDOMAIN" ? "NXDOMAIN" : st, tone = /ERR|FAIL|MISMATCH/.test(st) ? "fault" : (isPubUnreach || /SPLIT|LOCAL|PUBLIC|WARN/.test(st) ? "warn" : (isNx ? "muted" : "ok"));
+        const stLabel = splitDnsLabel(st), tone = /ERR|FAIL|MISMATCH/.test(st) ? "fault" : (isPubUnreach || /SPLIT|LOCAL|PUBLIC|WARN/.test(st) ? "warn" : (isNx ? "muted" : "ok"));
         const locTxt = toArr(c.local_answers).join(", ") || c.local_err || (isNx ? "NXDOMAIN" : "NODATA"), remTxt = toArr(c.remote_answers).join(", ") || (isPubUnreach ? "PUBLIC-UNREACHABLE" : (c.remote_err || (isNx ? "NXDOMAIN" : "NODATA")));
         return { inspect: { kind: "split-dns", title: (c.record_type || "A") + " · " + (outcome.target || ""), subtitle: stLabel, overviewRows: [["Type", c.record_type || "A"], ["Status", stLabel], ["Local", locTxt], ["Public", remTxt]], detailRows: [[sharedLoc ? "Shared Local Error" : null, sharedLoc], [sharedRem ? "Shared Public Error" : null, sharedRem]].filter((r) => r[0]), rawData: c, pivotTarget: outcome.target }, cells: [["Type", makeTypeBadge(c.record_type || "A")], ["Status", makeQuietStatus(stLabel, tone)], ["Local", renderSplitDnsCell(c.local_answers, c.local_err, sharedLoc, isNx, false)], ["Public", renderSplitDnsCell(c.remote_answers, c.remote_err, sharedRem, isNx, isPubUnreach && !toArr(c.remote_answers).length)]], timing: { min: minL, avg: avgL, max: maxL, fromZero: lats.length <= 1, scaleMax, showText: false, tone: timingTone(avgL, 0, st), colLabel: "Timing" } };
       }));
@@ -389,11 +391,11 @@
     if (!dCmps.length) return false;
     const scaleMax = maxScale(dCmps.map((c) => c.latency_ms));
     mountLedgerTable(ledgerHost, "DNS Resolver Comparison", ["Resolver", "Status", "Answers", "Latency", "Timing"], [3, 4], dCmps, opts, (c) => {
-      const lat = numPos(c.latency_ms), st = String(c.status || "OK"), stUp = st.toUpperCase();
+      const lat = numPos(c.latency_ms), st = String(c.status || "OK"), stUp = st.toUpperCase(), stLabel = splitDnsLabel(st);
       const tone = /fail|mismatch|err/i.test(st) ? "fault" : (/nxdomain/i.test(st) ? "muted" : (!c.match || /warn|split|public/i.test(st)) ? "warn" : "ok");
       const emptyAns = /public-unreachable|unreachable/i.test(stUp) ? "Unreachable" : (/nxdomain/i.test(stUp) ? "NXDOMAIN" : "NODATA");
       const ans = toArr(c.answers).join(", ") || emptyAns;
-      return { inspect: { kind: "split-dns", title: c.resolver || "Resolver", subtitle: st, overviewRows: [["Resolver", c.resolver || "—"], ["Status", st], ["Latency", fmtMs(lat)], ["Answers", ans]], rawData: c, pivotTarget: outcome.target }, cells: [["Resolver", makeEllipsisSpan("", c.resolver || "—", c.resolver || "")], ["Status", makeQuietStatus(st, tone)], ["Answers", makeEllipsisSpan("tabular-nums", ans, ans)], ["Latency", makeRttBadge(lat), "num-cell tabular-nums"]], timing: { min: 0, avg: lat, max: lat, fromZero: true, scaleMax, showText: false, tone: timingTone(lat, 0, !c.match ? "warn" : st), colLabel: "Timing" } };
+      return { inspect: { kind: "split-dns", title: c.resolver || "Resolver", subtitle: stLabel, overviewRows: [["Resolver", c.resolver || "—"], ["Status", stLabel], ["Latency", fmtMs(lat)], ["Answers", ans]], rawData: c, pivotTarget: outcome.target }, cells: [["Resolver", makeEllipsisSpan("", c.resolver || "—", c.resolver || "")], ["Status", makeQuietStatus(stLabel, tone)], ["Answers", makeEllipsisSpan("tabular-nums", ans, ans)], ["Latency", makeRttBadge(lat), "num-cell tabular-nums"]], timing: { min: 0, avg: lat, max: lat, fromZero: true, scaleMax, showText: false, tone: timingTone(lat, 0, !c.match ? "warn" : st), colLabel: "Timing" } };
     });
     return true;
   }

@@ -1,6 +1,6 @@
 # System Architecture & Security
 
-**Advanced Network Utilities** (`mcp-adv-netutils`, **v2.5.0**) compiles to a single static pure-Go binary (`CGO_ENABLED=0`, Go 1.26) with zero runtime external dependencies. Embedded Quiet UI assets (`//go:embed all:assets`), a pure-Go SQLite WAL engine (`modernc.org/sqlite`), **38 MCP tools**, **8 concurrent Diagnostic Recipes**, and a background **Two-Tick Watcher** all run inside one process with strict transport, SSRF, and passphrase boundaries.
+**Advanced Network Utilities** (`mcp-adv-netutils`, **v2.5.1**) compiles to a single static pure-Go binary (`CGO_ENABLED=0`, Go 1.26) with zero runtime external dependencies. Embedded Quiet UI assets (`//go:embed all:assets`), a pure-Go SQLite WAL engine (`modernc.org/sqlite`), **38 MCP tools**, **8 concurrent Diagnostic Recipes**, and a background **Two-Tick Watcher** all run inside one process with strict transport, SSRF, and passphrase boundaries.
 
 ## 1. Two-Doorway HTTP Topology & Single-Binary Core
 
@@ -135,7 +135,7 @@ Every probe target passes through `TargetGuard` before opening sockets, while sc
   <rect x="2" y="2" width="996" height="280" rx="10" fill="var(--bg-card)" stroke="var(--border)" stroke-width="1.5" />
   <rect x="2" y="2" width="996" height="4" rx="2" fill="var(--ok)" />
   <text x="22" y="30" font-family="sans-serif" font-size="13" font-weight="700" fill="var(--txt)">SSRF TARGETGUARD, TWO-TICK WATCHER ALERTING &amp; 30-DAY SQLITE WAL STORE</text>
-  <text x="972" y="30" text-anchor="end" font-family="monospace" font-size="10.5" fill="var(--muted)">Anti-Rebinding · 2-Tick Filter · 256 MB Reaper</text>
+  <text x="972" y="30" text-anchor="end" font-family="monospace" font-size="10.5" fill="var(--muted)">Anti-Rebinding · 2-Tick Filter · 256 MB Cleanup</text>
 
   <rect x="20" y="54" width="294" height="206" rx="8" fill="var(--bg-soft)" stroke="var(--fault)" stroke-width="1.5" />
   <text x="36" y="77" font-family="sans-serif" font-size="12" font-weight="700" fill="var(--txt)">1. SSRF TargetGuard</text>
@@ -162,7 +162,7 @@ Every probe target passes through `TargetGuard` before opening sockets, while sc
   <text x="702" y="99" font-family="monospace" font-size="10.5" fill="var(--muted)">netutils_jobs.db (WAL mode)</text>
   <text x="702" y="119" font-family="monospace" font-size="10.5" fill="var(--muted)">RW Writer + ?mode=ro Readers</text>
   <text x="702" y="139" font-family="monospace" font-size="10.5" fill="var(--muted)">7d Raw Ticks -&gt; Daily Rollups</text>
-  <text x="702" y="159" font-family="monospace" font-size="10.5" fill="var(--muted)">30d TTL · Hourly 256 MB Reaper</text>
+  <text x="702" y="159" font-family="monospace" font-size="10.5" fill="var(--muted)">30d TTL · Hourly 256 MB Cleanup</text>
   <text x="702" y="179" font-family="monospace" font-size="10.5" fill="var(--muted)">saved_destinations + recents</text>
   <text x="702" y="205" font-family="sans-serif" font-size="10.5" fill="var(--muted)">Replays any job_id via digest</text>
   <text x="702" y="223" font-family="sans-serif" font-size="10.5" fill="var(--muted)">Evicts non-incidents at 90% cap</text>
@@ -172,8 +172,8 @@ Every probe target passes through `TargetGuard` before opening sockets, while sc
 </svg>
 
 - **SSRF & DNS Rebinding Protection (`internal/security/target_guard.go`)**: `SanitizeTarget` rejects leading `-`, whitespace, control bytes, and URL delimiters (`/` `\` `?` `#`). `ValidateHostOrIP` and `DialContext` resolve hostnames **once**, verify every returned IP against mandatory cloud metadata blocks (`169.254.0.0/16`, `fd00:ec2::254/128`), optional `blockPrivate` ranges, and `NETUTILS_ALLOW_CIDRS` / `NETUTILS_DENY_CIDRS`, then dial the validated IP directly without a second DNS lookup.
-- **30-Day Dual-Pool SQLite WAL Store (`internal/store/job_store.go`, `retention.go`)**: Uses pure-Go `modernc.org/sqlite` with one serialized writer handle and a separate read-only `?mode=ro&_query_only=true` reader pool for concurrent Studio and `render_run_digest` queries. The hourly reaper compacts healthy `OK` cron ticks older than `7 days` (`HealthyTickDetailWindow`) into `cron_daily_rollups`, deletes expired `30d` jobs, and evicts oldest non-incident rows if database size exceeds `256 MB` (`DefaultMaxStoreMB`).
-- **Two-Tick Watcher Scheduler (`internal/cronmon/`)**: Hot-reloads `watchlist.yaml` alongside monitored `saved_destinations`, runs HTTP/TLS/body RE2/DNS assertions on schedule, and only flips `ActiveAlert` (`Alerting` + `cron_incidents` record + `TargetGuard`-protected webhook POST) after two consecutive non-OK ticks.
+- **30-Day Dual-Pool SQLite WAL Store (`internal/store/job_store.go`, `retention.go`)**: Uses pure-Go `modernc.org/sqlite` with one serialized writer handle and a separate read-only `?mode=ro&_query_only=true` reader pool for concurrent Studio and `render_run_digest` queries. The hourly cleanup compacts healthy `OK` cron ticks older than `7 days` (`HealthyTickDetailWindow`) into `cron_daily_rollups`, deletes expired `30d` jobs, and evicts oldest non-incident rows if database size exceeds `256 MB` (`DefaultMaxStoreMB`).
+- **Two-Tick Watcher Scheduler (`internal/cronmon/`)**: Hot-reloads `watchlist.yaml` alongside monitored `saved_destinations`, runs HTTP/TLS/body RE2/DNS assertions on schedule, and only flips `ActiveAlert` (`Alerting` + `cron_incidents` record + `TargetGuard`-protected webhook POST) after two consecutive failed checks.
 
 ## 4. Go Package Layout
 
@@ -187,8 +187,8 @@ Every probe target passes through `TargetGuard` before opening sockets, while sc
 | **`internal/ascii`** | Deterministic Three-Tier monospace renderer (`default` 72c, `quick` `<=40c`, `rich` 76c boxed), aligned tables, and sparklines |
 | **`internal/probe`** | Active L2–L7 probes (ARP sweep, mDNS/SSDP/NBSTAT/SNMP, Linux `IP_RECVERR` MTR/MTU, subnet scan, split-DNS DoH, host info) |
 | **`internal/security`** | `Deadbolt` (SHA-256 phrase normalization, `30m` sliding TTL, lockout, state persistence) and `TargetGuard` (CIDR rules, anti-rebinding `DialContext`) |
-| **`internal/store`** | `modernc.org/sqlite` WAL store (`netutils_jobs.db`), `?mode=ro` reader pool, `saved_destinations`, `recent_targets`, `cron_incidents`, and hourly `256 MB` reaper |
+| **`internal/store`** | `modernc.org/sqlite` WAL store (`netutils_jobs.db`), `?mode=ro` reader pool, `saved_destinations`, `recent_targets`, `cron_incidents`, and hourly `256 MB` cleanup |
 | **`internal/cronmon`** | `watchlist.yaml` hot-reload scheduler, HTTP/TLS/body assertion evaluator, Two-Tick Alert Filtering, and guarded webhook dispatcher |
-| **`internal/webui`** | Embedded Quiet UI SPA (`//go:embed all:assets`), `/web/api/*` endpoints, `netutils_session` HMAC cookies, demo fixture endpoint, and Watcher timeseries builder |
+| **`internal/webui`** | Embedded Quiet UI SPA (`//go:embed all:assets`, including self-hosted `assets/fonts/` `JetBrains Mono` WOFF2), `/web/api/*` endpoints, `netutils_session` HMAC cookies, demo fixture endpoint, and Watcher timeseries builder |
 
 Leaf protocol packages (`internal/ping`, `internal/dns`, `internal/tls`, `internal/http_ping`, `internal/traceroute`, `internal/iperf3`, `internal/speedtest`, `internal/port_scan`, `internal/mac_lookup`, `internal/ipcalc`, `internal/geoping`, `internal/whois`, `internal/wol`, `internal/resolver`, `internal/response`, `internal/utils`) supply focused, single-purpose pure-Go primitives consumed by `internal/probe`, `internal/recipes`, and `internal/dispatch`.

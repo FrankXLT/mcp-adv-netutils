@@ -1,6 +1,6 @@
 @layer reset, tokens, shell, archetypes, evidence, views, utilities;
 
-/* Operator Studio v2.2.0 — Left Tool Rail, Mobile Drawer, Workspace Shell & Telemetry Footer */
+/* Network Studio v2.2.0 — Left Tool Rail, Mobile Drawer, Workspace Shell & Telemetry Footer */
 @layer shell {
   .rail-toggle-btn {
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;

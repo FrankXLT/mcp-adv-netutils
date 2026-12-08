@@ -142,7 +142,7 @@ func TestStaticAssetsAndDemoSnapshot(t *testing.T) {
 	t.Parallel()
 	deps := newTestStudio(t, "")
 
-	for _, p := range []string{"/", "/index.html", "/tokens.css", "/studio.css", "/studio_rail.css", "/studio_overlays.css", "/charts.js", "/studio_visuals.js", "/studio_rail.js", "/studio_inspector.js", "/studio_home_views.js", "/studio_tool_views.js", "/studio_results.js", "/studio_destinations.js", "/studio_progress.js", "/studio_target_combobox.js", "/studio.js", "/demo_snapshots/demo_snapshot.json"} {
+	for _, p := range []string{"/", "/index.html", "/tokens.css", "/studio.css", "/studio_rail.css", "/studio_overlays.css", "/charts.js", "/studio_visuals.js", "/studio_rail.js", "/studio_inspector.js", "/studio_home_views.js", "/studio_tool_views.js", "/studio_results.js", "/studio_destinations.js", "/studio_progress.js", "/studio_target_combobox.js", "/studio.js", "/demo_snapshots/demo_snapshot.json", "/fonts/JetBrainsMono-Regular.woff2", "/fonts/OFL.txt"} {
 		rr := doReq(t, deps.handler, http.MethodGet, p, "")
 		assert.Equal(t, http.StatusOK, rr.Code, "path=%s", p)
 		assert.Equal(t, "nosniff", rr.Header().Get("X-Content-Type-Options"))
@@ -174,6 +174,12 @@ func TestStaticAssetsAndDemoSnapshot(t *testing.T) {
 			assert.Contains(t, rr.Header().Get("Content-Type"), "text/css")
 		case "/studio_progress.js", "/studio_visuals.js", "/studio_target_combobox.js":
 			assert.Contains(t, rr.Header().Get("Content-Type"), "javascript")
+			assert.NotEmpty(t, rr.Body.String())
+		case "/fonts/JetBrainsMono-Regular.woff2":
+			assert.Contains(t, rr.Header().Get("Content-Type"), "font/woff2")
+			assert.NotEmpty(t, rr.Body.Bytes())
+			assert.True(t, bytes.HasPrefix(rr.Body.Bytes(), []byte("wOF2")), "expected WOFF2 magic header")
+		case "/fonts/OFL.txt":
 			assert.NotEmpty(t, rr.Body.String())
 		case "/demo_snapshots/demo_snapshot.json":
 			snapMap := decodeMap(t, rr)
@@ -255,7 +261,7 @@ func TestDeadboltStatusUnlockLockAndLockout(t *testing.T) {
 	} {
 		rr := doReq(t, deps.handler, tc.method, tc.path, "{}")
 		assert.Equal(t, http.StatusUnauthorized, rr.Code, "%s %s", tc.method, tc.path)
-		assert.Equal(t, map[string]any{"locked": true, "error": "operator studio locked"}, decodeMap(t, rr))
+		assert.Equal(t, map[string]any{"locked": true, "error": "network studio locked"}, decodeMap(t, rr))
 	}
 
 	// Protected routes must NOT unlock via header when Deadbolt is locked.

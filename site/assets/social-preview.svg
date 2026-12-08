@@ -24,7 +24,7 @@
 <line x1="33" y1="576" x2="1247" y2="576" stroke="#EEF2F6" stroke-width="1"/>
 <line x1="736" y1="68" x2="736" y2="572" stroke="#E2E8F0" stroke-width="1"/>
 <rect x="72" y="72" width="44" height="6" fill="#1D4ED8"/>
-<text x="128" y="80" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13" font-weight="700" letter-spacing="1.1" fill="#1D4ED8">OAW PROJECTS · V2.5.0 · MCP SERVER &amp; STUDIO</text>
+<text x="128" y="80" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13" font-weight="700" letter-spacing="1.1" fill="#1D4ED8">OAW PROJECTS · V2.5.1 · MCP SERVER &amp; STUDIO</text>
 <text x="72" y="138" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="44" font-weight="700" fill="#0F172A">Advanced Network</text>
 <text x="72" y="192" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="44" font-weight="700" fill="#0F172A">Utilities</text>
 <text x="72" y="260" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="21" fill="#334155">Outage triage, Saved Destinations, interactive</text>
@@ -37,7 +37,7 @@
 <rect x="360" y="468" width="134" height="32" rx="6" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
 <text x="427" y="489" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13" font-weight="600" fill="#1E293B">Saved Targets</text>
 <rect x="504" y="468" width="118" height="32" rx="6" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
-<text x="563" y="489" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13" font-weight="600" fill="#1E293B">Pure-Go WAL</text>
+<text x="563" y="489" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13" font-weight="600" fill="#1E293B">30d History</text>
 <line x1="72" y1="534" x2="700" y2="534" stroke="#E2E8F0" stroke-width="1"/>
 <text x="72" y="562" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14" fill="#64748B">projects.oaworkbench.org/mcp-adv-netutils</text>
 <rect x="768" y="68" width="440" height="504" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>

@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light" />
   <meta name="theme-color" content="#ffffff" />
-  <title>Advanced Network Utilities v2.5.0 — Overview</title>
-  <meta name="description" content="Advanced Network Utilities v2.5.0: pure-Go L2-L7 diagnostics across 38 MCP tools, 8 Diagnostic Recipes, Three-Tier ASCII terminal cards, 20-view Network Studio (/web), Saved Destinations, and 30-day two-tick monitoring." />
+  <title>Advanced Network Utilities v2.5.1 — Overview</title>
+  <meta name="description" content="Advanced Network Utilities v2.5.1: pure-Go L2-L7 diagnostics across 38 MCP tools, 8 Diagnostic Recipes, Three-Tier ASCII terminal cards, 20-view Network Studio (/web), Saved Destinations, and 30-day two-tick monitoring." />
   <link rel="canonical" href="https://projects.oaworkbench.org/mcp-adv-netutils/" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Advanced Network Utilities v2.5.0 (mcp-adv-netutils)" />
-  <meta property="og:description" content="v2.5.0: 38 MCP tools, 20 Studio views, Three-Tier ASCII cards, global Geo-Ping, pure-Go iPerf3, WAN bufferbloat grading, Saved Destinations, and 30-day monitoring." />
+  <meta property="og:title" content="Advanced Network Utilities v2.5.1 (mcp-adv-netutils)" />
+  <meta property="og:description" content="v2.5.1: 38 MCP tools, 20 Studio views, Three-Tier ASCII cards, global Geo-Ping, pure-Go iPerf3, lag-under-load grading, Saved Destinations, and 30-day monitoring." />
   <meta property="og:url" content="https://projects.oaworkbench.org/mcp-adv-netutils/" />
   <meta property="og:image" content="https://projects.oaworkbench.org/mcp-adv-netutils/assets/social-preview.png" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="640" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Advanced Network Utilities v2.5.0 (mcp-adv-netutils)" />
-  <meta name="twitter:description" content="v2.5.0: 38 MCP tools, 20 Studio views, Three-Tier ASCII cards, bufferbloat grading, LAN radar, and scheduled monitoring." />
+  <meta name="twitter:title" content="Advanced Network Utilities v2.5.1 (mcp-adv-netutils)" />
+  <meta name="twitter:description" content="v2.5.1: 38 MCP tools, 20 Studio views, Three-Tier ASCII cards, lag-under-load grading, LAN radar, and scheduled monitoring." />
   <meta name="twitter:image" content="https://projects.oaworkbench.org/mcp-adv-netutils/assets/social-preview.png" />
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
   <script>(function(){try{var a={white:1,paper:1,"dark-paper":1,dark:1},p=new URLSearchParams(location.search).get("theme"),ks=["oaw_theme_v99","quiet-ui-site-theme","netutils_theme"],s="",i,v;if(p&&Object.hasOwn(a,p))s=p;for(i=0;!s&&i<ks.length;i++){v=localStorage.getItem(ks[i]);if(v&&Object.hasOwn(a,v))s=v;}var t=s||"white";document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute("content",(t==="dark"||t==="dark-paper")?"dark":"light");}catch(_e){document.documentElement.dataset.theme="white";}})();</script>
@@ -26,7 +26,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "Advanced Network Utilities (mcp-adv-netutils)",
-    "softwareVersion": "2.5.0",
+    "softwareVersion": "2.5.1",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Linux, Docker",
     "url": "https://projects.oaworkbench.org/mcp-adv-netutils/",
@@ -37,10 +37,10 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&amp;display=swap" rel="stylesheet" referrerpolicy="no-referrer" />
-  <link rel="stylesheet" href="./assets/site.css?v=2.5.0" />
-  <link rel="stylesheet" href="./assets/oaw_topbar.css?v=2.5.0" />
-  <link rel="stylesheet" href="./assets/oaw_search.css?v=2.5.0" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&amp;display=swap" rel="stylesheet" referrerpolicy="no-referrer" />
+  <link rel="stylesheet" href="./assets/site.css?v=2.5.1" />
+  <link rel="stylesheet" href="./assets/oaw_topbar.css?v=2.5.1" />
+  <link rel="stylesheet" href="./assets/oaw_search.css?v=2.5.1" />
 </head>
 <body>
   <a class="oaw-skip-link" href="#mainContent">Skip to content</a>
@@ -194,11 +194,11 @@
   <main id="mainContent">
     <div class="site-container">
       <section class="portal-hero" aria-labelledby="heroTitle">
-        <p class="portal-hero-kicker">OPEN AGENTIC WORKBENCH &middot; v2.5.0 &middot; 38 MCP TOOLS &middot; 20 STUDIO VIEWS &middot; MIT</p>
+        <p class="portal-hero-kicker">OPEN AGENTIC WORKBENCH &middot; v2.5.1 &middot; 38 MCP TOOLS &middot; 20 STUDIO VIEWS &middot; MIT</p>
         <h1 id="heroTitle" class="portal-hero-title">Advanced Network Utilities</h1>
-        <p class="portal-hero-subtitle">Diagnose split-horizon DNS, redirect and TLS regressions, 30-hop path loss, physical vs container LANs, and loaded bufferbloat from one pure-Go binary over <strong>MCP</strong> and <strong>Network Studio (<code>/web</code>)</strong>.</p>
+        <p class="portal-hero-subtitle">Diagnose split-horizon DNS, redirect and TLS regressions, 30-hop path loss, physical vs container LANs, and lag under load (bufferbloat) from one pure-Go binary over <strong>MCP</strong> and <strong>Network Studio (<code>/web</code>)</strong>.</p>
         <div class="hero-cmd-strip" role="group" aria-label="Quickstart launch modes">
-          <button type="button" class="hero-cmd-pill is-selected" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:2.5.0 --stdio" data-quickstart-caption="Runs all 38 diagnostic, saved destination, and monitoring tools locally over --stdio with zero open ports." aria-pressed="true">
+          <button type="button" class="hero-cmd-pill is-selected" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:2.5.1 --stdio" data-quickstart-caption="Runs all 38 diagnostic, saved destination, and monitoring tools locally over --stdio with zero open ports." aria-pressed="true">
             <span class="cmd-caret" aria-hidden="true">&gt;</span> mcp-adv-netutils --stdio<span class="cmd-cursor" aria-hidden="true">_</span>
           </button>
           <button type="button" class="hero-cmd-pill" data-quickstart-mode="http" data-quickstart-cmd="./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data" data-quickstart-caption="Starts Network Studio (/web), Saved Destinations, 30-day SQLite history, Cron Watcher, and remote/LAN MCP doorways." aria-pressed="false">
@@ -215,7 +215,7 @@
 
       <section class="site-section" aria-labelledby="howTitle">
         <div class="section-header">
-          <span class="section-kicker">Three-Step Flow &middot; v2.5.0</span>
+          <span class="section-kicker">Three-Step Flow &middot; v2.5.1</span>
           <h2 id="howTitle" class="section-title">One static binary from first probe to 30-day watchlists</h2>
           <p class="section-lead">Built for everyday operators and AI assistants working across desktop browsers, phones, and locked remote doorways.</p>
         </div>
@@ -224,12 +224,12 @@
             <article class="how-step-item">
               <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="3" width="11" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5" /><path d="M5 6.5h6M5 9.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg></div>
               <h3 class="how-step-title">1 &mdash; Run One Container</h3>
-              <p class="how-step-desc">Launch <code>ghcr.io/frankxlt/mcp-adv-netutils:2.5.0</code> over <code>--stdio</code> or <code>--http</code> with <code>NET_RAW</code> and a persistent <code>/data</code> SQLite volume.</p>
+              <p class="how-step-desc">Launch <code>ghcr.io/frankxlt/mcp-adv-netutils:2.5.1</code> over <code>--stdio</code> or <code>--http</code> with <code>NET_RAW</code> and a persistent <code>/data</code> SQLite volume.</p>
             </article>
             <article class="how-step-item">
               <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.5" /><path d="M8 5v3M8 8l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg></div>
               <h3 class="how-step-title">2 &mdash; Check Path, DNS &amp; TLS</h3>
-              <p class="how-step-desc">Verify <strong>Auto (HTTP + HTTPS)</strong> redirects under the <strong>14-day TLS floor</strong>, Split-DNS vs DoH, 4-stage ping ladders, physical vs container MACs, and <code>A+..F</code> bufferbloat.</p>
+              <p class="how-step-desc">Verify <strong>Auto (HTTP + HTTPS)</strong> redirects under the <strong>14-day TLS floor</strong>, Split-DNS vs DoH, 4-stage ping ladders, physical vs container MACs, and <code>A+..F</code> lag under load.</p>
             </article>
             <article class="how-step-item">
               <div class="step-icon-tile" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 11.5h10M4.5 9V6.5M8 9V4.5M11.5 9V5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></div>
@@ -258,11 +258,11 @@
             </figcaption>
           </figure>
           <figure class="ov-figure-card">
-            <img src="./assets/studio-wanspeed-desktop.png" width="2880" height="1800" loading="lazy" decoding="async" alt="Network Studio 1440px WAN Speed throughput and Grade A loaded bufferbloat ECharts visualization" />
+            <img src="./assets/studio-wanspeed-desktop.png" width="2880" height="1800" loading="lazy" decoding="async" alt="Network Studio 1440px WAN Speed throughput and Grade A lag under load ECharts visualization" />
             <figcaption>
               <div class="ov-figure-meta">
-                <strong>Plate 2 &mdash; WAN Speed &amp; Loaded Bufferbloat</strong>
-                <span>1440px dual-band Mbps sweep with simultaneous RTT delta and Grade A bloat scoring</span>
+                <strong>Plate 2 &mdash; WAN Speed &amp; Lag Under Load</strong>
+                <span>1440px dual-band speed sweep showing added lag under load (Grade A)</span>
               </div>
               <a class="ov-figure-link" href="./demo/#tool=wan-speed">Open WAN Speed</a>
             </figcaption>
@@ -323,7 +323,7 @@
             </div>
             <pre class="ascii-preview" role="region" tabindex="0" aria-label="72-column default Website and TLS terminal output">WEBSITE &amp; TLS — Redirect Verified                              [OK] 39ms
 ════════════════════════════════════════════════════════════════════════
-Tool: diff_http | Target: example.com                                   
+Tool: recipe_diff_http | Target: example.com                            
 HTTP 301 redirects to HTTPS · HTTPS 200 (TLS 1.3)                       
 Protocol: HTTP + HTTPS               Verdict: Redirect Verified         
 Status: OK                                                              
@@ -331,9 +331,7 @@ Status: OK
 STAT   Endpoint            Verdict          Phases    Total Cert        
 ────────────────────────────────────────────────────────────────────────
 [OK]   http://example.com  301 → HTTPS      4/7/-/5   16ms  n/a         
-[OK]   https://example.com 200 OK · TLS 1.3 4/7/14/13 39ms  valid (74d) 
-────────────────────────────────────────────────────────────────────────
-job_id: job-20261205-140000-dh04 | expires_in: 29d                      </pre>
+[OK]   https://example.com 200 OK · TLS 1.3 4/7/14/13 39ms  valid (74d) </pre>
             <p class="ascii-card-foot">Full-width 72-column banner, continuous divider &amp; protected numeric timing columns.</p>
           </article>
           <article class="ascii-card">
@@ -341,26 +339,25 @@ job_id: job-20261205-140000-dh04 | expires_in: 29d                      </pre>
               <span class="ascii-tier-badge">rich &middot; 76 columns</span>
               <span class="ascii-tier-meta">wan_speed_test</span>
             </div>
-            <pre class="ascii-preview" role="region" tabindex="0" aria-label="76-column rich WAN Speed and Bufferbloat terminal output">╔══════════════════════════════════════════════════════════════════════════╗
-║ WAN SPEED &amp; BUFFERBLOAT — Grade A                            [OK] 9600ms ║
+            <pre class="ascii-preview" role="region" tabindex="0" aria-label="76-column rich WAN Speed and Lag Under Load terminal output">╔══════════════════════════════════════════════════════════════════════════╗
+║ WAN SPEED &amp; LAG UNDER LOAD — Grade A                         [OK] 9600ms ║
 ║ Tool: wan_speed_test | Target: speed.cloudflare.com                      ║
 ╠══════════════════════════════════════════════════════════════════════════╣
-║ Download 486.4 Mbps / Upload 118.9 Mbps — bufferbloat grade A (idle 14.2 ║
-║ ms, +12.3 ms max bloat)                                                  ║
+║ Download 486.4 Mbps / Upload 118.9 Mbps — Grade A lag under load (idle   ║
+║ 14.2 ms, +12.3 ms under load)                                            ║
 ╟──────────────────────────────────────────────────────────────────────────╢
-║ Download: 486.4 Mbps                   │ Trend:  ▁▁▁▃▅▆▅▅▇█▇▇─────────── ║
-║ Upload: 118.9 Mbps                     │ Peak:   █████████░░░ 13.8..28.4 ║
+║ Download: 486.4 Mbps                   │ Trend:  ▁▁▅▆▅█▇▇─────────────── ║
+║ Upload: 118.9 Mbps                     │ Peak:   █████████▓░░ 13.8..28.4 ║
 ║ Idle RTT: 14.2 ms                      │                                 ║
-║ Bloat Grade: A                         │                                 ║
+║ Lag Grade: A                           │                                 ║
 ╟──────────────────────────────────────────────────────────────────────────╢
-║ STAT   Phase    Throughput Median RTT P95 RTT Bloat                      ║
+║ STAT   Phase    Throughput Median RTT P95 RTT Added Lag                  ║
 ║ ──────────────────────────────────────────────────────────────────────── ║
-║ [OK]   Idle     -          14.2 ms    17.8 ms -                          ║
-║ [OK]   Download 486.4 Mbps 21.8 ms    29.4 ms +7.6 ms                    ║
-║ [OK]   Upload   118.9 Mbps 26.5 ms    36.2 ms +12.3 ms                   ║
+║ [OK]   Idle     -          14.2 ms    16.4 ms -                          ║
+║ [OK]   Download 486.4 Mbps 21.8 ms    31.0 ms +7.6 ms                    ║
+║ [OK]   Upload   118.9 Mbps 26.5 ms    38.2 ms +12.3 ms                   ║
 ╟──────────────────────────────────────────────────────────────────────────╢
 ║ Legend: ▁..█ trend  ─ none                                               ║
-║ job_id: job-20261205-141200-ws01 | expires_in: 29d                       ║
 ╚══════════════════════════════════════════════════════════════════════════╝</pre>
             <p class="ascii-card-foot">Boxed 76-column series report with side-by-side trend sparkline &amp; peak range.</p>
           </article>
@@ -378,7 +375,7 @@ job_id: job-20261205-140000-dh04 | expires_in: 29d                      </pre>
             <div class="quickstart-box-top">
               <span class="quickstart-kicker">Launch Mode</span>
               <div class="quickstart-toggle" role="group" aria-label="Deployment quickstart mode">
-                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:2.5.0 --stdio" data-quickstart-caption="Runs all 38 diagnostic, saved destination, and monitoring tools locally over --stdio with zero open ports." aria-pressed="true">--stdio (Docker)</button>
+                <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="stdio" data-quickstart-cmd="docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:2.5.1 --stdio" data-quickstart-caption="Runs all 38 diagnostic, saved destination, and monitoring tools locally over --stdio with zero open ports." aria-pressed="true">--stdio (Docker)</button>
                 <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="http" data-quickstart-cmd="./mcp-adv-netutils --http --http-addr=:8000 --data-dir=./data" data-quickstart-caption="Starts Network Studio (/web), Saved Destinations, 30-day SQLite history, Cron Watcher, and remote/LAN MCP doorways." aria-pressed="false">--http (Binary)</button>
                 <button type="button" class="quickstart-toggle-btn" data-quickstart-mode="compose" data-quickstart-cmd="docker compose up -d" data-quickstart-caption="Launches the single compact container with persistent /data history, scheduled monitoring, and Network Studio (/web)." aria-pressed="false">Docker Compose</button>
               </div>
@@ -392,7 +389,7 @@ job_id: job-20261205-140000-dh04 | expires_in: 29d                      </pre>
                 </button>
                 <span class="copy-tip" role="status" aria-live="polite"></span>
               </div>
-              <pre role="region" aria-label="Quickstart launch command" tabindex="0"><code id="quickstart-cmd">docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:2.5.0 --stdio</code></pre>
+              <pre role="region" aria-label="Quickstart launch command" tabindex="0"><code id="quickstart-cmd">docker run -i --rm ghcr.io/frankxlt/mcp-adv-netutils:2.5.1 --stdio</code></pre>
             </div>
             <div class="quickstart-box-bottom">
               <p id="quickstartCaption" class="quickstart-caption">Runs all 38 diagnostic, saved destination, and monitoring tools locally over --stdio with zero open ports.</p>
@@ -423,7 +420,7 @@ job_id: job-20261205-140000-dh04 | expires_in: 29d                      </pre>
                   </button>
                   <span class="copy-tip" role="status" aria-live="polite"></span>
                 </div>
-                <pre role="region" aria-label="Stdio MCP client config" tabindex="0"><code id="clientCmdStdio">{ "mcpServers": { "netutils": { "command": "docker", "args": ["run", "-i", "--rm", "ghcr.io/frankxlt/mcp-adv-netutils:2.5.0", "--stdio"] } } }</code></pre>
+                <pre role="region" aria-label="Stdio MCP client config" tabindex="0"><code id="clientCmdStdio">{ "mcpServers": { "netutils": { "command": "docker", "args": ["run", "-i", "--rm", "ghcr.io/frankxlt/mcp-adv-netutils:2.5.1", "--stdio"] } } }</code></pre>
               </div>
             </div>
             <div id="clientPanelLan" data-client-panel="clientPanelLan" role="tabpanel" hidden>
@@ -481,7 +478,7 @@ job_id: job-20261205-140000-dh04 | expires_in: 29d                      </pre>
           <article class="bridge-card">
             <span class="bridge-term">04 &middot; 30-Day SQLite &amp; Two-Tick Watcher</span>
             <h3 class="card-title">Pure-Go persistence without alert storms</h3>
-            <p class="card-body">Read-only <code>?mode=ro</code> SQLite WAL readers query 30 days of runs under a 256 MB reaper while raising alerts strictly after 2 consecutive non-OK ticks.</p>
+            <p class="card-body">Saves 30 days of check history (capped at 256 MB) so you can replay any past run, and alerts only when a check fails twice in a row.</p>
           </article>
         </div>
         <div class="doc-table-wrap" role="region" tabindex="0" aria-label="Four-Layer Documentation Map">
@@ -490,15 +487,15 @@ job_id: job-20261205-140000-dh04 | expires_in: 29d                      </pre>
               <tr><th>Layer</th><th>Guide</th><th>Focus</th></tr>
             </thead>
             <tbody>
-              <tr><td>Why &amp; First Run</td><td><a href="./docs/#doc-overview">01 &middot; Overview</a></td><td>Problem space, dual-surface architecture &amp; capabilities</td></tr>
-              <tr><td>Why &amp; First Run</td><td><a href="./docs/#doc-concepts">02 &middot; Use Cases &amp; Concepts</a></td><td>Host-first resolution, 14d TLS floor, ASCII tiers &amp; Deadbolt</td></tr>
+              <tr><td>Why &amp; First Run</td><td><a href="./docs/#doc-overview">01 &middot; Overview</a></td><td>Problem space, MCP + Network Studio workflow &amp; core capabilities</td></tr>
+              <tr><td>Why &amp; First Run</td><td><a href="./docs/#doc-concepts">02 &middot; Use Cases &amp; Concepts</a></td><td>Smart target cleanup, 14d TLS floor, ASCII tiers &amp; Passphrase Unlock</td></tr>
               <tr><td>Why &amp; First Run</td><td><a href="./docs/#doc-quickstart">03 &middot; Quickstart &amp; Clients</a></td><td>Container/binary launch &amp; Claude, Gemini, Cursor, VS Code configs</td></tr>
               <tr><td>Workflows</td><td><a href="./docs/#doc-everyday-workflows">04 &middot; Everyday Workflows</a></td><td>Real terminal outputs &amp; recipe playbooks</td></tr>
-              <tr><td>Workflows</td><td><a href="./docs/#doc-studio-tour">05 &middot; Studio &amp; Card Guide</a></td><td>1440px/900px/390px Studio plates &amp; metric action callouts</td></tr>
-              <tr><td>Architecture</td><td><a href="./docs/#doc-architecture">06 &middot; Architecture &amp; Security</a></td><td>Two-Doorway SVG schematics, Deadbolt FSM &amp; Go packages</td></tr>
+              <tr><td>Workflows</td><td><a href="./docs/#doc-studio-tour">05 &middot; Studio &amp; Card Guide</a></td><td>1440px/900px/390px Studio tours &amp; what each check recommends</td></tr>
+              <tr><td>Architecture</td><td><a href="./docs/#doc-architecture">06 &middot; Architecture &amp; Security</a></td><td>Two-Doorway SVG schematics, Passphrase Lock &amp; Go packages</td></tr>
               <tr><td>Reference</td><td><a href="./docs/#doc-deployment">07 &middot; Deployment &amp; Watcher</a></td><td>Hardened Compose, reverse proxy, <code>watchlist.yaml</code> &amp; triage</td></tr>
               <tr><td>Reference</td><td><a href="./docs/#doc-reference">08 &middot; Tools &amp; Reference</a></td><td>All 38 MCP tools, CLI flags, env vars, ports &amp; 5 bundled skills</td></tr>
-              <tr><td>Reference</td><td><a href="./docs/#doc-changelog">09 &middot; Changelog</a></td><td>Release history through <code>v2.5.0</code></td></tr>
+              <tr><td>Reference</td><td><a href="./docs/#doc-changelog">09 &middot; Changelog</a></td><td>Release history through <code>v2.5.1</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -508,7 +505,7 @@ job_id: job-20261205-140000-dh04 | expires_in: 29d                      </pre>
 
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <span>Advanced Network Utilities v2.5.0 &middot; MIT Open Source &middot; <a href="https://projects.oaworkbench.org/" rel="noopener noreferrer">Open Agentic Workbench Projects</a></span>
+      <span>Advanced Network Utilities v2.5.1 &middot; MIT Open Source &middot; <a href="https://projects.oaworkbench.org/" rel="noopener noreferrer">Open Agentic Workbench Projects</a></span>
       <nav class="site-footer-links" aria-label="Footer navigation">
         <a href="./">Overview</a>
         <a href="./demo/">Demo</a>
@@ -520,7 +517,7 @@ job_id: job-20261205-140000-dh04 | expires_in: 29d                      </pre>
     </div>
   </footer>
 
-  <script defer src="./assets/site.js?v=2.5.0"></script>
-  <script defer src="./assets/oaw_search.js?v=2.5.0"></script>
+  <script defer src="./assets/site.js?v=2.5.1"></script>
+  <script defer src="./assets/oaw_search.js?v=2.5.1"></script>
 </body>
 </html>

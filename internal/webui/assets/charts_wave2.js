@@ -165,8 +165,8 @@
       });
       const grad = (c) => ({ type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: c }, { offset: 1, color: surface }] });
       const titleTxt = compact
-        ? ((grade ? "Grade " + grade + " · " : "") + "+" + u.fmtMs(maxBloat) + " ms loaded bloat")
-        : ((grade ? "Bufferbloat Grade " + grade + " · " : "") + "Idle " + u.fmtMs(baselineMs) + " ms · +" + u.fmtMs(maxBloat) + " ms loaded bloat");
+        ? ((grade ? "Grade " + grade + " · " : "") + "+" + u.fmtMs(maxBloat) + " ms loaded lag")
+        : ((grade ? "Lag Grade " + grade + " · " : "") + "Idle " + u.fmtMs(baselineMs) + " ms · +" + u.fmtMs(maxBloat) + " ms loaded lag");
       return {
         animation: false, backgroundColor: "transparent", textStyle: { fontFamily: tok.fontSans, color: tok.textPrimary },
         title: { text: titleTxt, left: leftPad, top: 0, textStyle: { color: gradeTone, fontSize: narrow ? 11 : 12, fontWeight: 700, fontFamily: tok.fontMono } },
@@ -180,8 +180,8 @@
             const bloatTxt = r.phase === "idle" ? "0 ms (Idle)" : (r.rtt != null && r.baseRtt != null ? "+" + u.fmtMs(r.bloat) + " ms" : "—");
             const lines = ["<strong>Phase: " + u.escHtml(pLbl) + "</strong> · " + u.escHtml(r.sec.toFixed(2)) + " s",
               "Throughput: " + u.escHtml(tpTxt), "Loaded RTT: " + u.escHtml(r.rtt != null ? u.fmtMs(r.rtt) + " ms" : "—"),
-              "Idle Baseline: " + u.escHtml(r.baseRtt != null ? u.fmtMs(r.baseRtt) + " ms" : "—"), "+Bloat: " + u.escHtml(bloatTxt)];
-            if (grade) lines.push("Bufferbloat Grade: <strong>" + u.escHtml(grade) + "</strong>");
+              "Idle Baseline: " + u.escHtml(r.baseRtt != null ? u.fmtMs(r.baseRtt) + " ms" : "—"), "+Added Lag: " + u.escHtml(bloatTxt)];
+            if (grade) lines.push("Lag Grade: <strong>" + u.escHtml(grade) + "</strong>");
             return lines.join("<br/>");
           }
         }),
@@ -218,7 +218,7 @@
   function renderWave2Charts(pfx, run, deps) {
     const r = run && typeof run === "object" ? run : {}, tool = r.tool, isIPerf = tool === "iperf3_probe", isWan = tool === "wan_speed_test";
     if (!isIPerf && !isWan) return false;
-    const title = isIPerf ? "iPerf3 Throughput & Quality" : "WAN Speed & Loaded Bufferbloat";
+    const title = isIPerf ? "iPerf3 Throughput & Quality" : "WAN Speed & Lag Under Load";
     if (pfx === "run") {
       const wrap = document.getElementById("runWhiskersWrap"), host = document.getElementById("runWhiskersHost");
       if (wrap) { wrap.hidden = false; const hdr = wrap.querySelector(".chart-title"); if (hdr) hdr.textContent = title; }

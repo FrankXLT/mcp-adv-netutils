@@ -1,6 +1,6 @@
 # Overview
 
-**Advanced Network Utilities** (`mcp-adv-netutils`, **v2.5.0**) is a single-binary pure-Go diagnostic server providing **38 MCP tools**, **8 multi-probe Diagnostic Recipes**, an interactive **20-view Network Studio (`/web`)**, and a **30-day SQLite incident Watcher**.
+**Advanced Network Utilities** (`mcp-adv-netutils`, **v2.5.1**) is a single-binary pure-Go diagnostic server providing **38 MCP tools**, **8 multi-probe Diagnostic Recipes**, an interactive **20-view Network Studio (`/web`)**, and a **30-day SQLite incident Watcher**.
 
 Traditional troubleshooting jumps between raw `ping`, `dig`, `curl`, `openssl`, `arp`, and `iperf3` across separate terminals while trying to explain cryptic text dumps in chat. **Advanced Network Utilities** turns those scattered checks into one deterministic diagnostic engine built for both human operators in a browser and AI clients over Model Context Protocol (`MCP`).
 
@@ -9,7 +9,7 @@ Traditional troubleshooting jumps between raw `ping`, `dig`, `curl`, `openssl`, 
 - **Outage Isolation Without Guesswork**: Separate local NIC issues, L2 gateway loss, ISP transit drops, firewall ICMP filtering, and remote host failures in a single concurrent ladder (`recipe_diff_ping` / `recipe_path_autopsy`).
 - **Split-Horizon DNS & Website/TLS Drift**: Compare local router answers against public DoH (`1.1.1.1` / `8.8.8.8` over direct IP + TLS SNI) and inspect HTTP-to-HTTPS redirects alongside certificate validity under a **14-day expiry warning floor**.
 - **LAN Physical Hardware vs Containers & VMs**: Merge ARP, NetBIOS (`NBSTAT`), mDNS, SSDP/UPnP XML, and cross-VLAN TCP probes while clearly tagging **Physical Hardware** endpoints separately from ephemeral **Containers & VMs**.
-- **WAN Throughput & Loaded Latency (Bufferbloat)**: Measure regional reachability (`geo_ping`), multi-stream local/WAN bandwidth (`iperf3_probe`), and simultaneous download/upload bloat (`wan_speed_test`, graded **`A+` to `F`**).
+- **WAN Throughput & Lag Under Load (Bufferbloat)**: Measure regional reachability (`geo_ping`), multi-stream local/WAN bandwidth (`iperf3_probe`), and how much extra lag appears on calls and clicks during downloads/uploads (`wan_speed_test`, graded **`A+` to `F`**).
 - **Safe Remote Operations**: Expose a `PATH_SECRET` Web/MCP doorway for mobile and remote work while gating sensitive tools and live discovery behind a **5-layer SHA-256 Deadbolt** with a **30-minute sliding session TTL**.
 
 ## Two Surfaces, One Diagnostic Core

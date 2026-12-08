@@ -1,10 +1,10 @@
 # Quickstart & MCP Client Setup
 
-Get **Advanced Network Utilities (v2.5.0)** running in two minutes over Docker or a native Go binary, wire up your AI client, and run your first diagnostics. Licensed under the MIT License.
+Get **Advanced Network Utilities (v2.5.1)** running in two minutes over Docker or a native Go binary, wire up your AI client, and run your first diagnostics. Licensed under the MIT License.
 
 ## 1. Generate Credentials
 
-Before exposing HTTP or `/web` Operator Studio, generate:
+Before exposing HTTP or `/web` Network Studio, generate:
 
 1. **`PASS_HASH`** — a 64-character lowercase SHA-256 hex digest of your normalized (`[a-z0-9]`, lowercase) passphrase for Deadbolt unlocks and `/web` Studio login.
 2. **`PATH_SECRET`** — at least 32 characters (48 hex chars shown) for the Remote MCP doorway `/{PATH_SECRET}/mcp`.
@@ -25,7 +25,7 @@ Omit `PASS_HASH` to disable Deadbolt during local loopback testing; whenever `PA
 
 ### Option A: 2-Minute Docker Run (Recommended)
 
-Use `ghcr.io/frankxlt/mcp-adv-netutils:2.5.0` with `NET_RAW` for ICMP ping/traceroute and a persistent `/data` volume for the SQLite job store and Deadbolt state:
+Use `ghcr.io/frankxlt/mcp-adv-netutils:2.5.1` with `NET_RAW` for ICMP ping/traceroute and a persistent `/data` volume for the SQLite job store and Deadbolt state:
 
 ```bash
 docker run -d \
@@ -38,7 +38,7 @@ docker run -d \
   -e PATH_SECRET='replace_with_48_char_hex_path_secret_from_openssl' \
   -e LAN_MCP_TOKEN='replace_with_48_char_hex_lan_token_from_openssl' \
   -e NETUTILS_TTL_SECONDS=1800 \
-  ghcr.io/frankxlt/mcp-adv-netutils:2.5.0 \
+  ghcr.io/frankxlt/mcp-adv-netutils:2.5.1 \
   --http --http-addr :8000
 ```
 
@@ -48,14 +48,14 @@ Verify the container is healthy:
 curl -fsS http://127.0.0.1:8000/healthz
 ```
 
-Open Operator Studio in your browser at `http://127.0.0.1:8000/web/`.
+Open Network Studio in your browser at `http://127.0.0.1:8000/web/`.
 
 ### Option B: Native Go Binary (`--stdio` & `--http`)
 
-Install v2.5.0 directly with Go:
+Install v2.5.1 directly with Go:
 
 ```bash
-go install github.com/FrankXLT/mcp-adv-netutils@v2.5.0
+go install github.com/FrankXLT/mcp-adv-netutils@v2.5.1
 ```
 
 Run in **stdio** mode (default; ideal for local desktop clients):
@@ -64,7 +64,7 @@ Run in **stdio** mode (default; ideal for local desktop clients):
 ./mcp-adv-netutils --stdio --data-dir ./data
 ```
 
-Or start the **Two-Doorway HTTP server** and `/web` Operator Studio:
+Or start the **Two-Doorway HTTP server** and `/web` Network Studio:
 
 ```bash
 PASS_HASH='0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef' \
@@ -76,7 +76,7 @@ LAN_MCP_TOKEN='replace_with_48_char_hex_lan_token_from_openssl' \
 Key flags & routes:
 
 - `--stdio` — JSON-RPC MCP over stdin/stdout (default when `--http` is not set).
-- `--http` & `--http-addr :8000` — HTTP transport + `/web` Operator Studio.
+- `--http` & `--http-addr :8000` — HTTP transport + `/web` Network Studio.
 - `/{PATH_SECRET}/mcp` — Remote doorway (requires `PATH_SECRET` >= 32 characters; put behind TLS reverse proxy).
 - `/lan/{LAN_MCP_TOKEN}/mcp` — LAN doorway for local-network / loopback clients (RFC 1918, loopback, or ULA sources).
 - `--sse-compat` (or legacy `--sse`) — enables optional `/sse` Streamable HTTP route on the LAN doorway.

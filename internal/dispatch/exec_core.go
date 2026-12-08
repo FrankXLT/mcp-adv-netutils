@@ -294,7 +294,7 @@ func buildReverseBatchExec(res *dns.ReverseDNSBatchResponse, target string, durM
 		tool: "dns_reverse_batch", title: "REVERSE DNS BATCH", target: target, status: status, durMS: durMS, raw: res,
 		summary: formatReverseBatchSummary(resolved, res.Count),
 		metrics: []ascii.MetricKV{{Label: "IPs", Value: strconv.Itoa(res.Count)}, {Label: "Resolved", Value: strconv.Itoa(resolved)}},
-		headers: []string{"IP", "PTR"}, rows: rows,
+		headers: []string{"IP Address", "Hostname"}, rows: rows,
 	})
 }
 

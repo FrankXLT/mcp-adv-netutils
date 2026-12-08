@@ -379,7 +379,7 @@ func buildSplitDNSExec(res *probe.SplitDNSResult, durMS int64) *toolExec {
 		case "SPLIT-LOCAL", "LOCAL-ONLY", "PUBLIC-ONLY", "PUBLIC-UNREACHABLE":
 			st = statusWARN
 		}
-		rows = append(rows, ascii.TableRow{Status: st, Cells: []string{c.RecordType, c.Status, firstNonEmpty(strings.Join(c.LocalAnswers, ", "), c.LocalErr, "-"), firstNonEmpty(strings.Join(c.RemoteAnswers, ", "), c.RemoteErr, "-")}})
+		rows = append(rows, ascii.TableRow{Status: st, Cells: []string{c.RecordType, probe.FormatSplitDNSLabel(c.Status), firstNonEmpty(strings.Join(c.LocalAnswers, ", "), c.LocalErr, "-"), firstNonEmpty(strings.Join(c.RemoteAnswers, ", "), c.RemoteErr, "-")}})
 		health = append(health, st)
 	}
 	splitVal := strconv.FormatBool(res.SplitDetected)
@@ -397,7 +397,7 @@ func buildSplitDNSExec(res *probe.SplitDNSResult, durMS int64) *toolExec {
 		tool: "split_dns_audit", title: "SPLIT DNS AUDIT", subtitle: res.OverallStatus, target: res.Domain, status: status, durMS: durMS, raw: res,
 		summary: formatSplitDNSSummary(res),
 		metrics: []ascii.MetricKV{{Label: "Overall", Value: res.OverallStatus}, {Label: "Split", Value: splitVal}},
-		headers: []string{"Type", "Status", "Local", "Remote"}, rows: rows, health: health, notes: notes,
+		headers: []string{"Type", "Result", "Local", "Remote"}, rows: rows, health: health, notes: notes,
 		dnsComparisons: extractSplitDNSComparisons(res.Comparisons), suppressVisuals: true,
 	})
 }
@@ -419,7 +419,7 @@ func buildSNMPExec(res *probe.SNMPResult, durMS int64) *toolExec {
 		tool: "snmp_switch_port", title: "SNMP SWITCH PORT", subtitle: res.SysName, target: res.Target, status: status, durMS: durMS, raw: res,
 		summary: formatSNMPSummary(res),
 		metrics: []ascii.MetricKV{{Label: "UpTime", Value: res.SysUpTime}, {Label: "Ifaces", Value: strconv.Itoa(len(res.Interfaces))}, {Label: "MAC Table", Value: strconv.Itoa(len(res.FDB))}},
-		headers: []string{"Idx", "Name", "Oper", "Speed"}, rows: rows, notes: res.Warnings, suppressVisuals: true,
+		headers: []string{"Port", "Name", "Status", "Speed"}, rows: rows, notes: res.Warnings, suppressVisuals: true,
 	})
 }
 

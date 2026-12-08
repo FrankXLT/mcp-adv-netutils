@@ -64,8 +64,8 @@ Use `style: "quick"` (`<= 40` cols) on mobile or `style: "default"` / `"rich"` f
 To eliminate alert fatigue from single-packet WAN blips or transient container restarts, `mcp-adv-netutils` enforces **Two-Tick Alert Filtering**:
 
 - **Never run yet**: Newly scheduled targets stay in **`Pending`** (`Not run yet`) with blank uptime and 8 empty history segments until their first scheduled run completes.
-- **1st non-OK tick**: Recorded as `1/2 failed` / soft pending anomaly (`consecutive_failures = 1`). **No alert is emitted.**
-- **`>= 2` consecutive non-OK ticks**: Escalates state to **`Alerting`** (`FAIL`), confirming a persistent condition rather than single-probe jitter.
+- **1st failed check**: Recorded as `1/2 failed` / soft pending anomaly (`consecutive_failures = 1`). **No alert is emitted.**
+- **`>= 2` consecutive failed checks**: Escalates state to **`Alerting`** (`FAIL`), confirming a persistent condition rather than single-probe jitter.
 - **Recovery**: A subsequent `OK` tick resets the consecutive non-OK counter, restores **`Healthy`**, and logs the recovery transition in `cron_incidents`.
 
 When triaging a `WARN` in `get_cron_status`, check whether it is a single-tick blip (`1/2 failed`) or an active `Alerting` streak before escalating.

@@ -1,6 +1,6 @@
 ---
 name: netutils-ascii-display
-description: Format, render, and present mcp-adv-netutils diagnostic output using deterministic ASCII/TUI styles (default, quick, rich, json), verbatim fenced text blocks, and render_run_digest (job_ids re-rendering + historical time-window auditing across the 38-tool v2.5.0 suite including geo_ping, iperf3_probe, and wan_speed_test).
+description: Format, render, and present mcp-adv-netutils diagnostic output using deterministic ASCII/TUI styles (default, quick, rich, json), verbatim fenced text blocks, and render_run_digest (job_ids re-rendering + historical time-window auditing across the 38-tool v2.5.1 suite including geo_ping, iperf3_probe, and wan_speed_test).
 ---
 
 # `netutils-ascii-display`
@@ -50,7 +50,7 @@ Use `render_run_digest` either to re-render stored `job_ids` (from `get_cron_sta
 
 - **Persisted Run Re-Rendering (`job_ids`)**: Pass stored `job_ids` to switch layouts cleanly:
   - **Mobile Triage** (`style: "quick"`, `<= 40` cols) for quick status checks on phones.
-  - **Incident Review** (`style: "rich"`, `76` cols) for boxed hop ladders, latency histograms, throughput/bufferbloat summaries, and badge context.
+  - **Incident Review** (`style: "rich"`, `76` cols) for boxed hop ladders, latency histograms, throughput and lag under load (bufferbloat) summaries, and badge context.
   - **Automation / Diffing** (`style: "json"`, `< 18.5 KB`) for severity-sorted `FAIL`/`WARN` records.
 - **Historical Time-Window Audits**: Pass `window` (`"1h"`, `"6h"`, `"24h"`, `"7d"`, `"30d"`), optional `since`/`until`, `target`, `tool_name`, `status`, `incidents_only`, and `limit` (default `25`, max `100`) to emit a **1-call severity-sorted digest + `window_summary` trend readout** (`< 18.5 KB` `json` or fixed `72c` `default` / `<= 40c` `quick` / `76c` `rich` ASCII).
 
@@ -58,5 +58,5 @@ Use `render_run_digest` either to re-render stored `job_ids` (from `get_cron_sta
 
 - Is the user on mobile or asking for a quick summary? -> `style: "quick"` (`<= 40` cols).
 - Standard desktop / agent summary? -> `style: "default"` (`72` cols).
-- Deep path/sweep/throughput/bufferbloat review or archived postmortem? -> `style: "rich"` (`76` cols).
+- Deep path/sweep/throughput and lag under load (bufferbloat) review or archived postmortem? -> `style: "rich"` (`76` cols).
 - Need machine-readable triage sorted by severity? -> `style: "json"` (`< 18.5 KB`).

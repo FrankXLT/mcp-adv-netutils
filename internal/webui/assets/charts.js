@@ -241,7 +241,7 @@
           if (!p) return "";
           const lines = ["<strong>Hop " + escHtml(p.hop) + " · " + escHtml(p.ip) + "</strong>"];
           if (p.host) lines.push("Host: " + escHtml(p.host));
-          if (p.ecmp) lines.push("ECMP Responders: " + escHtml(p.ecmp));
+          if (p.ecmp) lines.push("Multi-Path Routers: " + escHtml(p.ecmp));
           lines.push("Min / Avg / Max: " + escHtml(fmtMs(p.min) + " / " + fmtMs(p.avg) + " / " + fmtMs(p.max)) + " ms");
           if (p.loss > 0) lines.push("Loss: " + escHtml(fmtMs(p.loss)) + "%");
           if (p.silentBefore > 0) lines.push("Preceded by " + escHtml(p.silentBefore) + " silent transit hop(s)");

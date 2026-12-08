@@ -106,7 +106,7 @@ func ExecuteDiffPing(ctx context.Context, deps Dependencies, params *DiffPingPar
 		notes = append(notes, "Default gateway not detected (pass gateway explicitly if needed)")
 	}
 	return makeRecipeResult(&cardSpec{
-		ToolName: "diff_ping", Title: "DIFF PING LADDER", Subtitle: "Hop-by-Hop + TCP L3", Target: cleanTarget,
+		ToolName: "diff_ping", Title: "DIFF PING LADDER", Subtitle: "4-Stage Path & Port Check", Target: cleanTarget,
 		Status: status, Summary: diag, DurationMS: time.Since(started).Milliseconds(),
 		Metrics: []ascii.MetricKV{{Label: "Target IP", Value: targetIP.String()}, {Label: "ARP Cache", Value: strconv.Itoa(arpCount)}},
 		Headers: []string{"Stage", "Address", "Mode", "Loss%", "RTT", "Detail"}, Rows: rows, SparkValues: spark, HealthStates: health, Notes: notes,

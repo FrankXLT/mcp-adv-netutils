@@ -1,5 +1,29 @@
 /* SPDX-License-Identifier: MIT */
 /* mcp-adv-netutils Public Site & Docs - 4-Theme Tokens, M2 1080px Editorial & Searchable Docs */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/JetBrainsMono-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/JetBrainsMono-SemiBold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/JetBrainsMono-Bold.woff2') format('woff2');
+}
+
 @layer reset, tokens, shell, archetypes, evidence, views, utilities;
 
 @layer reset {
@@ -21,7 +45,12 @@
   h1, h2, h3, h4 { text-wrap: balance; }
   ul, ol { list-style: none; }
   table { border-collapse: collapse; border-spacing: 0; }
-  pre, code, kbd, samp { font-family: var(--font-mono); }
+  pre, code, kbd, samp {
+    font-family: var(--font-mono);
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
+    font-size-adjust: from-font;
+  }
   dialog { margin: auto; border: none; padding: 0; background: transparent; color: inherit; }
   dialog::backdrop { background: transparent; }
   @media (max-width: 679px) { html { scroll-padding-top: 6rem; } }
@@ -34,7 +63,7 @@
     scrollbar-gutter: stable; -webkit-font-smoothing: antialiased;
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-serif: 'Newsreader', 'Charter', 'Source Serif 4', Georgia, serif;
-    --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --font-nums: tabular-nums slashed-zero;
     --ts-xs: max(11px, 0.6875rem); --ts-sm: max(12px, 0.78125rem);
     --ts-nav: max(12.5px, 0.8125rem); --ts-base: max(13.5px, 0.875rem);
@@ -271,14 +300,15 @@
   .ascii-preview, .tier-preview {
     margin: 0; padding: 0.75rem 0.85rem; background: var(--bg-surface); border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: max(11px, 0.72rem); line-height: 1.42;
-    font-variant-numeric: var(--font-nums); white-space: pre; overflow-x: auto; max-inline-size: 100%; color: var(--text-primary);
+    font-variant-numeric: var(--font-nums); font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;
+    font-size-adjust: from-font; white-space: pre; overflow-wrap: normal; overflow-x: auto; min-inline-size: 0; max-inline-size: 100%; color: var(--text-primary);
   }
   .ascii-card-foot { font-size: var(--ts-xs); color: var(--text-muted); margin-block-start: auto; }
 
   pre {
     margin: 0; padding: 0.9rem 1rem; background: var(--bg-subtle); color: var(--text-primary);
     border: 1px solid var(--border-subtle); border-radius: var(--radius-card);
-    font-family: var(--font-mono); font-size: var(--ts-sm); line-height: 1.55; overflow-x: auto; max-inline-size: 100%;
+    font-family: var(--font-mono); font-size: var(--ts-sm); line-height: 1.55; overflow-x: auto; min-inline-size: 0; max-inline-size: 100%;
   }
   pre code { background: transparent; padding: 0; border: 0; font-size: inherit; }
   code { font-family: var(--font-mono); font-size: 0.9em; background: var(--bg-subtle); color: var(--text-primary); padding: 0.1em 0.35em; border-radius: 4px; }
@@ -295,8 +325,8 @@
   .docs-prose h4 { margin-block: 1.25rem 0.4rem; font-size: var(--ts-base); font-weight: 700; color: var(--text-primary); }
   .docs-prose strong { color: var(--text-primary); font-weight: 600; }
   .docs-prose a { color: var(--accent-primary); text-decoration: underline; text-underline-offset: 0.2em; overflow-wrap: anywhere; }
-  .docs-prose .copy-box { margin-block: 1rem; max-inline-size: 100%; }
-  .docs-prose .copy-box pre { margin: 0; padding-inline-end: 3.5rem; max-inline-size: 100%; overflow-x: auto; }
+  .docs-prose .copy-box { margin-block: 1rem; inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; }
+  .docs-prose .copy-box pre { margin: 0; padding-inline-end: 3.5rem; min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; }
   .docs-prose blockquote {
     margin-block: 1rem; padding: 0.85rem 1rem; border: 1px solid var(--border-subtle);
     border-inline-start: 3px solid var(--accent-primary); border-radius: var(--radius-sm);
@@ -312,12 +342,16 @@
     .doc-table-wrap table, .va-table-wrap table, .doc-table-wrap :is(td, th) code, .va-table-wrap :is(td, th) code { font-size: var(--ts-xs); }
     .doc-table-wrap th, .doc-table-wrap td, .va-table-wrap th, .va-table-wrap td { padding: 0.42rem 0.55rem; white-space: normal; }
   }
-  .doc-details { border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-surface); overflow: hidden; }
-  .doc-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.85rem 1rem; min-block-size: 44px; cursor: pointer; font-size: var(--ts-sm); font-weight: 600; color: var(--text-primary); background: var(--bg-elevated); list-style: none; }
+  .doc-details { border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-surface); min-inline-size: 0; max-inline-size: 100%; overflow: hidden; }
+  .docs-prose .doc-details { margin-block: 0.75rem 0.5rem; }
+  .doc-details + .doc-details { margin-block: 0.5rem; }
+  .doc-details > summary { display: flex; align-items: center; justify-content: flex-start; gap: 0.45rem; flex-wrap: wrap; padding: 0.85rem 1rem; min-block-size: 44px; cursor: pointer; font-size: var(--ts-sm); font-weight: 600; color: var(--text-primary); background: var(--bg-elevated); list-style: none; }
   .doc-details > summary::-webkit-details-marker { display: none; }
-  .doc-details > summary::after { content: "+"; font-family: var(--font-mono); font-weight: 700; color: var(--accent-primary); }
+  .doc-details > summary::after { content: "+"; margin-inline-start: auto; flex: 0 0 auto; font-family: var(--font-mono); font-weight: 700; color: var(--accent-primary); }
   .doc-details[open] > summary::after { content: "−"; }
-  .doc-details-body { padding: 1rem; border-block-start: 1px solid var(--border-subtle); }
+  .doc-details > summary code { background: var(--bg-surface); border: 1px solid var(--border-subtle); font-size: 0.9em; }
+  .doc-details-body { padding: 1rem; border-block-start: 1px solid var(--border-subtle); min-inline-size: 0; }
+  .doc-details-body .copy-box { margin-block: 0; inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; }
 
   /* Minimal Borderless Footer */
   .site-footer { margin-block-start: 1rem; padding-block: 1.5rem 2.25rem; background: var(--bg-elevated); color: var(--text-secondary); font-size: var(--ts-sm); }

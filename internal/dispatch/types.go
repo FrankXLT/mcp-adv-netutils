@@ -67,7 +67,7 @@ type WaterfallPhase struct {
 	IsTotal    bool    `json:"isTotal,omitempty"`
 }
 
-// LANHostView represents a discovered LAN host formatted for Operator Studio tables.
+// LANHostView represents a discovered LAN host formatted for Network Studio tables.
 type LANHostView struct {
 	IP              string                    `json:"ip"`
 	Hostname        string                    `json:"hostname,omitempty"`
@@ -135,7 +135,7 @@ type DNSComparisonRow struct {
 	Match     bool     `json:"match"`
 }
 
-// Outcome is the unified result returned across MCP, Operator Studio HTTP API, and cron execution.
+// Outcome is the unified result returned across MCP, Network Studio HTTP API, and cron execution.
 type Outcome struct {
 	JobID          string                   `json:"job_id"`
 	Tool           string                   `json:"tool"`

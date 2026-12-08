@@ -345,6 +345,6 @@ func formatWanSpeedSummary(res *speedtest.Result) string {
 		idle = res.UnloadedRTT.AvgMS
 	}
 	maxBloat := max(res.DownloadBloatMS, res.UploadBloatMS)
-	return fmt.Sprintf("Download %.1f Mbps / Upload %.1f Mbps — bufferbloat grade %s (idle %.1f ms, +%.1f ms max bloat)",
+	return fmt.Sprintf("Download %.1f Mbps / Upload %.1f Mbps — Grade %s lag under load (idle %.1f ms, +%.1f ms under load)",
 		res.DownloadMbps, res.UploadMbps, firstNonEmpty(res.BufferbloatGrade, "?"), idle, maxBloat)
 }

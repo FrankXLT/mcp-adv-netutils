@@ -177,7 +177,12 @@ func TestWave2GeoPingIPerf3AndWanSpeedStyles(t *testing.T) {
 	assert.Equal(t, "OK", ipOut.Status)
 
 	spOut := assertWave2Styles(t, ctx, d, "wan_speed_test", map[string]any{"duration_seconds": 2, "parallel": 1, "probe_interval_ms": 50})
-	assert.Contains(t, spOut.Output, "WAN SPEED")
+	assert.Contains(t, spOut.Output, "WAN SPEED & LAG UNDER LOAD")
+	assert.Contains(t, spOut.Output, "Lag Grade")
+	assert.Contains(t, spOut.Output, "Added Lag")
+	assert.Contains(t, spOut.Summary, "lag under load")
+	assert.NotContains(t, spOut.Output, "BUFFERBLOAT")
+	assert.NotContains(t, spOut.Output, "Bloat Grade")
 }
 
 func TestWave2DeadboltBlocksIPerf3AndWanSpeed(t *testing.T) {

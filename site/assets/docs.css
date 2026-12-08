@@ -214,12 +214,21 @@
   :is(.doc-table, .doc-table-wrap table, .va-table-wrap table) tbody tr:last-child td { border-block-end: 0; }
   :is(.doc-table, .doc-table-wrap table, .va-table-wrap table) tbody tr:hover td { background: var(--bg-subtle); }
 
-  .doc-pre, .docs-article pre {
+  .doc-pre, .docs-prose pre, .docs-article pre, .doc-details pre {
     margin: 0; padding: 0.9rem 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius-card);
     background: var(--bg-elevated); color: var(--text-primary); font-family: var(--font-mono);
-    font-size: var(--ts-sm); line-height: 1.55; overflow-x: auto; max-inline-size: 100%;
+    font-size: var(--ts-sm); line-height: 1.55; font-variant-numeric: var(--font-nums);
+    font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; font-size-adjust: from-font;
+    white-space: pre; overflow-wrap: normal; overflow-x: auto; min-inline-size: 0; max-inline-size: 100%;
   }
-  .doc-pre code, .docs-article pre code { background: transparent; border: 0; padding: 0; color: inherit; font-size: inherit; }
+  .doc-pre code, .docs-prose pre code, .docs-article pre code, .doc-details pre code {
+    background: transparent; border: 0; padding: 0; color: inherit; font-size: inherit; overflow-wrap: normal;
+  }
+  .copy-box > :is(.doc-pre, pre),
+  .docs-prose .copy-box > :is(.doc-pre, pre),
+  .doc-details-body .copy-box > :is(.doc-pre, pre) {
+    margin: 0; padding: 0.85rem 3.5rem 0.85rem 1rem; border: 0; border-radius: 0; background: transparent;
+  }
 
   /* Tool Catalog Filter Bar & Cards */
   .doc-tool-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
@@ -292,21 +301,33 @@
   .doc-arch-svg .arch-edge { fill: none; stroke: var(--border-strong); stroke-width: 1.5; }
   .doc-arch-svg .arch-edge-accent { fill: none; stroke: var(--accent-primary); stroke-width: 1.75; }
 
-  /* Progressive disclosure accordions and Practical Action callouts */
+  /* Progressive disclosure accordions and practical reading tips */
   .doc-details {
     margin-block: 1rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-card);
-    background: var(--bg-surface); overflow: hidden;
+    background: var(--bg-surface); min-inline-size: 0; max-inline-size: 100%; overflow: hidden;
   }
+  .docs-prose .doc-details { margin-block: 0.75rem 0.5rem; }
+  .doc-details + .doc-details,
+  .docs-prose .doc-details + .doc-details { margin-block: 0.5rem; }
   .doc-details > summary {
-    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+    display: flex; align-items: center; justify-content: flex-start; gap: 0.45rem; flex-wrap: wrap;
     padding: 0.85rem 1rem; min-block-size: 44px; cursor: pointer;
     font-size: var(--ts-sm); font-weight: 600; color: var(--text-primary);
     background: var(--bg-elevated); list-style: none;
   }
   .doc-details > summary::-webkit-details-marker { display: none; }
-  .doc-details > summary::after { content: "+"; font-family: var(--font-mono); font-weight: 700; color: var(--accent-primary); }
+  .doc-details > summary::after {
+    content: "+"; margin-inline-start: auto; flex: 0 0 auto;
+    font-family: var(--font-mono); font-weight: 700; color: var(--accent-primary);
+  }
   .doc-details[open] > summary::after { content: "−"; }
-  .doc-details-body { padding: 1rem; display: flex; flex-direction: column; gap: 0.9rem; border-block-start: 1px solid var(--border-subtle); }
+  .doc-details > summary code { background: var(--bg-surface); border: 1px solid var(--border-subtle); font-size: 0.9em; }
+  .doc-details-body {
+    padding: 1rem; display: flex; flex-direction: column; gap: 0.9rem;
+    min-inline-size: 0; max-inline-size: 100%; border-block-start: 1px solid var(--border-subtle);
+  }
+  .doc-details-body > * { min-inline-size: 0; max-inline-size: 100%; }
+  .doc-details-body .copy-box { margin-block: 0; inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; }
   .doc-callout {
     margin-block: 0.9rem; padding: 0.85rem 1rem; border-inline-start: 3px solid var(--border-strong);
     border-radius: var(--radius-sm); background: var(--bg-elevated); font-size: var(--ts-sm); color: var(--text-secondary);
@@ -347,6 +368,13 @@
     .doc-tool-chip, .doc-figure-card figcaption a { min-block-size: 44px; }
     .docs-modal-close { min-inline-size: 44px; }
   }
+  @media (max-width: 767px), (hover: none) {
+    .copy-box:has(> .copy-control) > :is(.doc-pre, pre),
+    .docs-prose .copy-box:has(> .copy-control) > :is(.doc-pre, pre),
+    .doc-details-body .copy-box:has(> .copy-control) > :is(.doc-pre, pre) {
+      padding: 0.7rem 0.85rem; min-inline-size: 0;
+    }
+  }
   @media (max-width: 599px) {
     .docs-pager { grid-template-columns: minmax(0, 1fr); }
     .docs-pager-link[data-dir="next"] { text-align: start; align-items: flex-start; }
@@ -361,7 +389,7 @@
   }
   @media (forced-colors: active) {
     .docs-rail, #docsEmptyState, .doc-table-wrap, .va-table-wrap, .doc-diagram-frame, .doc-figure-card,
-    .doc-card, .doc-tool-card, .docs-pager-link, .doc-tool-chip, .docs-mobile-menu-btn,
+    .doc-card, .doc-tool-card, .doc-details, .docs-pager-link, .doc-tool-chip, .docs-mobile-menu-btn,
     dialog.docs-toc-dialog, dialog.va-modal-sheet { border: 1px solid CanvasText; }
     #docsMobileSubbar, .docs-mobile-subbar { border-block-end: 1px solid CanvasText; }
     :is(.docs-rail-item, .docs-rail-sub, .docs-toc-link):is(.is-active, [aria-current="true"], [aria-current="location"], [aria-current="page"]),
@@ -373,7 +401,7 @@
     .docs-shell, .site-container.docs-layout, .docs-layout { display: block; padding-block: 0; max-inline-size: none; }
     .doc-section, .docs-chapter, .doc-figure-card, .doc-diagram-frame { break-inside: avoid; }
     .doc-table-wrap, .va-table-wrap { overflow-x: clip; border: 0; }
-    .doc-pre, .docs-article pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .doc-pre, .docs-prose pre, .docs-article pre, .doc-details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   }
 }
 

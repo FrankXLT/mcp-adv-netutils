@@ -1,6 +1,6 @@
 # Everyday Workflows
 
-Six repeatable diagnostic workflows using **Advanced Network Utilities (v2.5.0)** MCP recipes and `/web` Operator Studio. Every ASCII card below is captured verbatim in **default** (72 columns), **quick** (`<= 40` columns), or **rich** (76-column boxed) mode.
+Repeatable diagnostic workflows using **Advanced Network Utilities (v2.5.1)** MCP recipes and `/web` Network Studio. Every ASCII card below is captured verbatim in **default** (72 columns), **quick** (`<= 40` columns), or **rich** (76-column boxed) mode.
 
 ## 1. Website & TLS Triage
 
@@ -11,7 +11,7 @@ Use `recipe_diff_http` (or Studio's **Auto (HTTP + HTTPS)** toggle) to verify th
 ```text
 WEBSITE & TLS — Redirect Verified                              [OK] 39ms
 ════════════════════════════════════════════════════════════════════════
-Tool: diff_http | Target: example.com                                   
+Tool: recipe_diff_http | Target: example.com                            
 HTTP 301 redirects to HTTPS · HTTPS 200 (TLS 1.3)                       
 Protocol: HTTP + HTTPS               Verdict: Redirect Verified         
 Status: OK                                                              
@@ -20,15 +20,14 @@ STAT   Endpoint            Verdict          Phases    Total Cert
 ────────────────────────────────────────────────────────────────────────
 [OK]   http://example.com  301 → HTTPS      4/7/-/5   16ms  n/a         
 [OK]   https://example.com 200 OK · TLS 1.3 4/7/14/13 39ms  valid (74d) 
-────────────────────────────────────────────────────────────────────────
-job_id: job-20261205-140000-dh04 | expires_in: 29d                      
 ```
 
 For narrow mobile terminals or compact chat cards, pass `style="quick"` (`<= 40` columns):
 
 ```text
 [OK] WEBSITE & TLS 39ms
-Tool: diff_http | Target: example.com
+Tool: recipe_diff_http | Target:
+example.com
 ────────────────────────────────────────
 HTTP 301 redirects to HTTPS · HTTPS 200
 (TLS 1.3)
@@ -41,8 +40,6 @@ Status: OK
 [OK] https://example.com
   200 OK · TLS 1.3 4/7/14/13 39ms
   valid (74d)
-────────────────────────────────────────
-job: job-20261205-140000-dh04 (29d)
 ```
 
 - **Warning (`WARN`)** — when a certificate drops below 14 days remaining (here `11d` on `api.example.com`), `recipe_diff_http` flags `[WARN]` before expiry causes an outage:
@@ -50,8 +47,8 @@ job: job-20261205-140000-dh04 (29d)
 ```text
 WEBSITE & TLS — Cert Expiring Soon                           [WARN] 37ms
 ════════════════════════════════════════════════════════════════════════
-Tool: diff_http | Target: api.example.com                               
-TLS certificate expires in 11d                                          
+Tool: recipe_diff_http | Target: api.example.com                        
+TLS certificate expires in 11d (minimum 14d)                            
 Protocol: HTTP + HTTPS               Verdict: Cert Expiring Soon        
 Status: WARN                                                            
 ────────────────────────────────────────────────────────────────────────
@@ -59,8 +56,6 @@ STAT   Endpoint        Verdict            Phases    Total Cert
 ────────────────────────────────────────────────────────────────────────
 [WARN] https://api.ex… Cert Expiring Soon 4/7/14/11 36ms  expiring (11d)
 [OK]   http://api.exa… 301 → HTTPS        4/7/-/4   15ms  n/a           
-────────────────────────────────────────────────────────────────────────
-job_id: job-20261205-140210-dh09 | expires_in: 29d                      
 ```
 
 ![Network Studio Auto HTTP and HTTPS desktop view](assets/studio-http-auto-desktop.png)
@@ -69,182 +64,208 @@ job_id: job-20261205-140210-dh09 | expires_in: 29d
 
 When internal clients resolve a hostname differently than public resolvers, compare your system resolver against public DNS-over-HTTPS using `recipe_diff_dns`, or run `local_dns_query(record_type="AUTO")` to sweep `A`, `AAAA`, `CNAME`, `MX`, `TXT`, and `NS` in a single call.
 
-- **Default 72-column audit** (`nas.example.com` shows `SPLIT-LOCAL` on `A` while `AAAA` matches):
+- **Default 72-column audit** (`app.example.com` shows `Local Differs` (`SPLIT-LOCAL` in wire JSON) on `A`/`AAAA` while `TXT`/`MX` match):
 
 ```text
-DIFF DNS AUDIT — Local vs Public DoH                         [WARN] 16ms
+DIFF DNS AUDIT — Local vs Public DoH                         [WARN] 34ms
 ════════════════════════════════════════════════════════════════════════
-Tool: diff_dns | Target: nas.example.com                                
-nas.example.com: SPLIT-DNS (3 record types checked)                     
-Audit Status: SPLIT-DNS              Split DNS: true                    
+Tool: recipe_diff_dns | Target: app.example.com                         
+app.example.com: SPLIT-DETECTED (4 record types checked)                
+Audit Status: SPLIT-DETECTED         Split DNS: true                    
 ────────────────────────────────────────────────────────────────────────
-STAT   Type  Classification Local        Remote                         
+STAT   Type Result        Local                Remote                   
 ────────────────────────────────────────────────────────────────────────
-[WARN] A     SPLIT-LOCAL    192.0.2.10   203.0.113.44                   
-[OK]   AAAA  MATCH          2001:db8::10 2001:db8::10                   
-[OK]   CNAME MATCH          -            -                              
-• System resolver: IPv4=[192.0.2.10] IPv6=[2001:db8::10]                
-────────────────────────────────────────────────────────────────────────
-job_id: job-20261205-140500-dd05 | expires_in: 29d                      
+[WARN] A    Local Differs 192.0.2.10           203.0.113.10             
+[WARN] AAAA Local Differs 2001:db8:1::10       2001:db8:2::10           
+[OK]   TXT  Match         v=spf1 -all          v=spf1 -all              
+[OK]   MX   Match         10 mail.example.com. 10 mail.example.com.     
+• System resolver: IPv4=[192.0.2.10] IPv6=[2001:db8:1::10]              
 ```
 
 - **Quick (`<= 40`-column) view** for fast inline triage:
 
 ```text
-[WARN] DIFF DNS AUDIT 16ms
-Tool: diff_dns | Target: nas.example.com
+[WARN] DIFF DNS AUDIT 34ms
+Tool: recipe_diff_dns | Target:
+app.example.com
 ────────────────────────────────────────
-nas.example.com: SPLIT-DNS (3 record
-types checked)
-Audit Status: SPLIT-DNS
+app.example.com: SPLIT-DETECTED (4
+record types checked)
+Audit Status: SPLIT-DETECTED
 Split DNS: true
 ────────────────────────────────────────
-[WARN] A SPLIT-LOCAL 192.0.2.10
-  203.0.113.44
-[OK] AAAA MATCH 2001:db8::10
-  2001:db8::10
-[OK] CNAME MATCH - -
+[WARN] A Local Differs 192.0.2.10
+  203.0.113.10
+[WARN] AAAA Local Differs 2001:db8:1::10
+  2001:db8:2::10
+[OK] TXT Match v=spf1 -all v=spf1 -all
+[OK] MX Match 10 mail.example.com.
+  10 mail.example.com.
 • System resolver: IPv4=[192.0.2.10]
-  IPv6=[2001:db8::10]
-────────────────────────────────────────
-job: job-20261205-140500-dd05 (29d)
+  IPv6=[2001:db8:1::10]
 ```
 
 ## 3. Path & Outage Localization
 
-Isolate where packet loss or latency spikes start with `recipe_diff_ping`. It probes a **4-stage ladder** — `[1] Local Adapter` (`127.0.0.1`), `[2] Gateway` (with ARP neighbor check), `[3] WAN Reference` (`1.1.1.1`), and `[4] Target` (`198.51.100.44`) — plus TCP `:80`/`:443` SYN-ACK checks when ICMP is filtered.
+Isolate where packet loss or latency spikes start with `recipe_diff_ping`. It probes a **4-stage ladder** — `[1] Local Adapter` (`127.0.0.1`), `[2] Gateway` (with ARP neighbor check), optional `[3] WG/WAN Peer`, `[4] WAN Reference` (`203.0.113.1`), and `[5] Target` (`api.example.com`) — plus TCP `:80`/`:443` SYN-ACK checks when ICMP is filtered.
 
 - **Default 72-column ladder**:
 
 ```text
-DIFF PING LADDER — Hop-by-Hop + TCP L3                         [OK] 42ms
+DIFF PING LADDER — 4-Stage Path & Port Check                   [OK] 48ms
 ════════════════════════════════════════════════════════════════════════
-Tool: diff_ping | Target: 198.51.100.44                                 
+Tool: recipe_diff_ping | Target: api.example.com                        
 All probed path hops healthy                                            
-Target IP: 198.51.100.44             ARP Cache: 6                       
-Trend: ▁▁▅█────────────────────  Health: ██████··················       
+Target IP: 198.51.100.10             ARP Cache: 3                       
+Trend: ▁▁▄▆█───────────────────  Health: ███████·················       
 ────────────────────────────────────────────────────────────────────────
-STAT   Stage         Address    Mode Loss% RTT     Detail               
+STAT   Stage         Address     Mode Loss% RTT     Detail              
 ────────────────────────────────────────────────────────────────────────
-[OK]   [1] Local Ad… 127.0.0.1  icmp 0%    0.04ms  3/3 ok               
-[OK]   [2] Gateway   192.0.2.1  icmp 0%    0.45ms  3/3 ok arp=00:00:5e:…
-[OK]   [3] WAN Refe… 1.1.1.1    icmp 0%    11.40ms 3/3 ok               
-[OK]   [4] Target    198.51.10… tcp  0%    18.70ms 3/3 ok               
-[OK]   TCP Check     :80        tcp  -     18.40ms SYN-ACK              
-[OK]   TCP Check     :443       tcp  -     19.10ms SYN-ACK              
-────────────────────────────────────────────────────────────────────────
-job_id: job-20261205-140800-dp02 | expires_in: 29d                      
+[OK]   [1] Local Ad… 127.0.0.1   icmp 0%    0.18ms  3/3 ok              
+[OK]   [2] Gateway   192.0.2.1   icmp 0%    1.42ms  3/3 ok arp=00:00:5e…
+[OK]   [3] WG/WAN P… 198.51.100… icmp 0%    11.65ms 3/3 ok              
+[OK]   [4] WAN Refe… 203.0.113.1 icmp 0%    18.30ms 3/3 ok              
+[OK]   [5] Target    api.exampl… icmp 0%    24.85ms 3/3 ok              
+[OK]   TCP Check     :80         tcp  -     22.14ms SYN-ACK             
+[OK]   TCP Check     :443        tcp  -     23.40ms SYN-ACK             
 ```
 
 - **Rich 76-column ladder** (`style="rich"`, adding Peak distribution & Legend):
 
 ```text
 ╔══════════════════════════════════════════════════════════════════════════╗
-║ DIFF PING LADDER — Hop-by-Hop + TCP L3                         [OK] 42ms ║
-║ Tool: diff_ping | Target: 198.51.100.44                                  ║
+║ DIFF PING LADDER — 4-Stage Path & Port Check                   [OK] 48ms ║
+║ Tool: recipe_diff_ping | Target: api.example.com                         ║
 ╠══════════════════════════════════════════════════════════════════════════╣
 ║ All probed path hops healthy                                             ║
 ╟──────────────────────────────────────────────────────────────────────────╢
-║ Target IP: 198.51.100.44               │ Trend:  ▁▁▅█─────────────────── ║
-║ ARP Cache: 6                           │ Health: ██████················· ║
-║                                        │ Peak:   ████▓░░░░░░░ 0.04..18.7 ║
+║ Target IP: 198.51.100.10               │ Trend:  ▁▁▄▆█────────────────── ║
+║ ARP Cache: 3                           │ Health: ███████················ ║
+║                                        │ Peak:   █████▓░░░░░░░ 0.2..24.9 ║
 ╟──────────────────────────────────────────────────────────────────────────╢
-║ STAT   Stage         Address    Mode Loss% RTT     Detail                ║
+║ STAT   Stage         Address     Mode Loss% RTT     Detail               ║
 ║ ──────────────────────────────────────────────────────────────────────── ║
-║ [OK]   [1] Local Ad… 127.0.0.1  icmp 0%    0.04ms  3/3 ok                ║
-║ [OK]   [2] Gateway   192.0.2.1  icmp 0%    0.45ms  3/3 ok arp=00:00:5e:… ║
-║ [OK]   [3] WAN Refe… 1.1.1.1    icmp 0%    11.40ms 3/3 ok                ║
-║ [OK]   [4] Target    198.51.10… tcp  0%    18.70ms 3/3 ok                ║
-║ [OK]   TCP Check     :80        tcp  -     18.40ms SYN-ACK               ║
-║ [OK]   TCP Check     :443       tcp  -     19.10ms SYN-ACK               ║
+║ [OK]   [1] Local Ad… 127.0.0.1   icmp 0%    0.18ms  3/3 ok               ║
+║ [OK]   [2] Gateway   192.0.2.1   icmp 0%    1.42ms  3/3 ok arp=00:00:5e… ║
+║ [OK]   [3] WG/WAN P… 198.51.100… icmp 0%    11.65ms 3/3 ok               ║
+║ [OK]   [4] WAN Refe… 203.0.113.1 icmp 0%    18.30ms 3/3 ok               ║
+║ [OK]   [5] Target    api.exampl… icmp 0%    24.85ms 3/3 ok               ║
+║ [OK]   TCP Check     :80         tcp  -     22.14ms SYN-ACK              ║
+║ [OK]   TCP Check     :443        tcp  -     23.40ms SYN-ACK              ║
 ╟──────────────────────────────────────────────────────────────────────────╢
 ║ Legend: █ OK  · empty  ▁..█ trend  ─ none                                ║
-║ job_id: job-20261205-140800-dp02 | expires_in: 29d                       ║
 ╚══════════════════════════════════════════════════════════════════════════╝
 ```
 
-When stage `[4]` degrades while stages `[1]`–`[3]` stay clean, escalate to `recipe_path_autopsy` (**Path Quality & MTU** in Network Studio) for per-hop traceroute, ASN ownership, and loss localization.
+### Path Quality & MTU (`recipe_path_autopsy`)
+
+When the target stage degrades while local and WAN reference hops stay clean, escalate to `recipe_path_autopsy` (**Path Quality & MTU** in Network Studio). It combines 30-hop path quality, hop loss and jitter trend bars, and Path MTU discovery into a single terminal report:
+
+```text
+╔══════════════════════════════════════════════════════════════════════════╗
+║ PATH QUALITY & MTU — MTR + Path MTU + Trace                 [WARN] 164ms ║
+║ Tool: recipe_path_autopsy | Target: 203.0.113.10                         ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║ Path quality & MTU for 203.0.113.10 (203.0.113.10): status WARN,         ║
+║ MTU=1500 (WG=1420)                                                       ║
+╟──────────────────────────────────────────────────────────────────────────╢
+║ IP: 203.0.113.10                       │ Trend:  ▁▃█▆─────────────────── ║
+║ Probe Mode: icmp_recverr               │ Health: ██▒█··················· ║
+║ Dest Loss: 0%                          │ Peak:   ██████▓░░░░░░ 1.1..28.4 ║
+║ Silent Transit: 0                      │                                 ║
+║ Loss Hops: 1                           │                                 ║
+║ Blackhole: false                       │                                 ║
+╟──────────────────────────────────────────────────────────────────────────╢
+║ STAT   Hop IP            Loss% AvgMs Jitter Flag                         ║
+║ ──────────────────────────────────────────────────────────────────────── ║
+║ [WARN] 3   198.51.100.25 20%   28.40 14.20  loss                         ║
+║ [OK]   1   192.0.2.1     0%    1.10  0.30   ok                           ║
+║ [OK]   2   198.51.100.1  0%    9.20  1.80   ok                           ║
+║ [OK]   4   203.0.113.10  0%    21.30 2.40   ok                           ║
+╟──────────────────────────────────────────────────────────────────────────╢
+║ • Path MTU=1500 WG=1420 blackhole=false                                  ║
+║ • Traceroute hops=4 reached=true                                         ║
+╟──────────────────────────────────────────────────────────────────────────╢
+║ Legend: █ OK  ▒ WARN  · empty  ▁..█ trend  ─ none                        ║
+╚══════════════════════════════════════════════════════════════════════════╝
+```
 
 ![Network Studio Path Quality and MTU desktop view](assets/studio-traceroute-desktop.png)
 
 ## 4. Physical Hardware vs Containers & VMs in LAN Discovery
 
-`recipe_lan_radar` sweeps a local CIDR (`192.0.2.0/24`) and separates **Physical Hardware** MACs (`[PHYSICAL]`, e.g. `00:00:5e:00:53:*`) from **Containers & VMs** (`[CONTAINER/VM]`, e.g. `02:42:00:00:02:*`), alongside advertised mDNS services:
+`recipe_lan_radar` sweeps a local CIDR (`192.0.2.0/24`) and separates **Physical Hardware** MACs (`[PHYSICAL]`, e.g. `00:00:5e:00:53:*`) from **Containers & VMs** (`[CONTAINER/VM]`, e.g. `02:42:00:00:02:*`), alongside advertised mDNS services (here finding 4 devices: 2 physical hardware, 2 containers & VMs, and 1 service):
 
 ```text
-LAN RADAR — Physical vs Container / VM                         [OK] 61ms
+LAN RADAR — Physical vs Container / VM                        [OK] 112ms
 ════════════════════════════════════════════════════════════════════════
-Tool: lan_radar | Target: 192.0.2.0/24                                  
-LAN Radar: 4 device(s) (3 physical, 1 container/VM, 0 routed), 1        
+Tool: recipe_lan_radar | Target: 192.0.2.0/24                           
+LAN Radar: 4 device(s) (2 physical, 2 container/VM, 0 routed), 1        
 service(s)                                                              
-Physical: 3                          Container/VM: 1                    
+Physical: 2                          Container/VM: 2                    
 Routed: 0                            Devices: 4                         
 Services: 1                                                             
 ────────────────────────────────────────────────────────────────────────
-STAT   Group          IP         MAC               Vendor / Service     
+STAT   Group        IP       MAC          Vendor / Service              
 ────────────────────────────────────────────────────────────────────────
-[OK]   [PHYSICAL]     192.0.2.1  00:00:5e:00:53:01 gw-core.example      
-[OK]   [PHYSICAL]     192.0.2.10 00:00:5e:00:53:10 nas-01.example       
-[OK]   [PHYSICAL]     192.0.2.21 00:00:5e:00:53:21 edge-ap.example      
-[INFO] [CONTAINER/VM] 192.0.2.99 02:42:00:00:02:63 container-veth       
-[INFO] [SERVICE - MDNS] 192.0.2.10 :0              Storage NAS-01       
-────────────────────────────────────────────────────────────────────────
-job_id: job-20261205-141000-lr03 | expires_in: 29d                      
+[OK]   [PHYSICAL]   192.0.2… 00:00:5e:00… gw.example.com                
+[OK]   [PHYSICAL]   192.0.2… 00:00:5e:00… nas.example.com (open=[22 80 …
+[INFO] [CONTAINER/… 192.0.2… 02:42:00:00… web-c1 (_http._tcp.local) (op…
+[INFO] [CONTAINER/… 192.0.2… 02:42:00:00… api-c2.example.com            
+[INFO] [SERVICE - … 192.0.2… :80          web-c1 (_http._tcp.local)     
 ```
 
-## 5. WAN Speed & Loaded Bufferbloat
+## 5. WAN Speed & Lag Under Load
 
-Measure raw throughput alongside **latency under load** using `wan_speed_test` (`style="rich"` shown below), then pair it with `geo_ping` (multi-region reachability) or `iperf3_probe` (LAN/WAN point-to-point throughput) to separate ISP queue bloat from local link saturation:
+Measure raw throughput alongside **latency under load** using `wan_speed_test` (`style="rich"` shown below), then pair it with `geo_ping` (multi-region reachability) or `iperf3_probe` (LAN/WAN point-to-point throughput) to separate router queue lag from local Wi-Fi or LAN congestion (lag under load / bufferbloat):
 
 ```text
 ╔══════════════════════════════════════════════════════════════════════════╗
-║ WAN SPEED & BUFFERBLOAT — Grade A                            [OK] 9600ms ║
+║ WAN SPEED & LAG UNDER LOAD — Grade A                         [OK] 9600ms ║
 ║ Tool: wan_speed_test | Target: speed.cloudflare.com                      ║
 ╠══════════════════════════════════════════════════════════════════════════╣
-║ Download 486.4 Mbps / Upload 118.9 Mbps — bufferbloat grade A (idle 14.2 ║
-║ ms, +12.3 ms max bloat)                                                  ║
+║ Download 486.4 Mbps / Upload 118.9 Mbps — Grade A lag under load (idle   ║
+║ 14.2 ms, +12.3 ms under load)                                            ║
 ╟──────────────────────────────────────────────────────────────────────────╢
-║ Download: 486.4 Mbps                   │ Trend:  ▁▁▁▃▅▆▅▅▇█▇▇─────────── ║
-║ Upload: 118.9 Mbps                     │ Peak:   █████████░░░ 13.8..28.4 ║
+║ Download: 486.4 Mbps                   │ Trend:  ▁▁▅▆▅█▇▇─────────────── ║
+║ Upload: 118.9 Mbps                     │ Peak:   █████████▓░░ 13.8..28.4 ║
 ║ Idle RTT: 14.2 ms                      │                                 ║
-║ Bloat Grade: A                         │                                 ║
+║ Lag Grade: A                           │                                 ║
 ╟──────────────────────────────────────────────────────────────────────────╢
-║ STAT   Phase    Throughput Median RTT P95 RTT Bloat                      ║
+║ STAT   Phase    Throughput Median RTT P95 RTT Added Lag                  ║
 ║ ──────────────────────────────────────────────────────────────────────── ║
-║ [OK]   Idle     -          14.2 ms    17.8 ms -                          ║
-║ [OK]   Download 486.4 Mbps 21.8 ms    29.4 ms +7.6 ms                    ║
-║ [OK]   Upload   118.9 Mbps 26.5 ms    36.2 ms +12.3 ms                   ║
+║ [OK]   Idle     -          14.2 ms    16.4 ms -                          ║
+║ [OK]   Download 486.4 Mbps 21.8 ms    31.0 ms +7.6 ms                    ║
+║ [OK]   Upload   118.9 Mbps 26.5 ms    38.2 ms +12.3 ms                   ║
 ╟──────────────────────────────────────────────────────────────────────────╢
 ║ Legend: ▁..█ trend  ─ none                                               ║
-║ job_id: job-20261205-141200-ws01 | expires_in: 29d                       ║
 ╚══════════════════════════════════════════════════════════════════════════╝
 ```
 
-![Network Studio WAN Speed and bufferbloat desktop view](assets/studio-wanspeed-desktop.png)
+![Network Studio WAN Speed and lag under load desktop view](assets/studio-wanspeed-desktop.png)
 
 ## 6. Continuous Watchlist & Two-Tick Alerts
 
-Track critical endpoints over 24-hour windows using `watchlist.yaml`, `manage_saved_destinations`, and `get_cron_status`. Watchlist checks apply **two-tick alert filtering** so a single transient blip stays at `1/2 failed` (`Pending: 1`) without paging, while two consecutive non-OK ticks escalate to `Alerting` (`[FAIL]`):
+Track critical endpoints over 24-hour windows using `watchlist.yaml`, `manage_saved_destinations`, and `get_cron_status`. Watchlist checks apply **two-tick alert filtering** so a single transient blip stays at `1/2 failed` (`Pending: 1`) without paging, while two consecutive failed checks escalate to `Alerting` (`[FAIL]`):
 
 ```text
 ╔══════════════════════════════════════════════════════════════════════════╗
-║ CRON WATCHLIST — 24h                                         [FAIL] 14ms ║
+║ CRON WATCHLIST — 24h                                         [FAIL] 18ms ║
 ║ Tool: get_cron_status | Target: 24h                                      ║
 ╠══════════════════════════════════════════════════════════════════════════╣
 ║ 3 checks (24h): 1 alerting, 1 pending.                                   ║
 ╟──────────────────────────────────────────────────────────────────────────╢
-║ Checks: 3                              │ Health: ███▒██!················ ║
+║ Checks: 3                              │ Health: ███████████▒█!········· ║
 ║ Alerts: 1                              │                                 ║
 ║ Pending: 1                             │                                 ║
 ╟──────────────────────────────────────────────────────────────────────────╢
-║ STAT   KEY        TOOL      TARGET          STATE      DETAIL            ║
+║ STAT   KEY        TOOL         TARGET    STATE      DETAIL               ║
 ║ ──────────────────────────────────────────────────────────────────────── ║
-║ [FAIL] relay-path diff_ping 198.51.100.44   Alerting   loss 25%          ║
-║ [WARN] api-tls    diff_http api.example.com 1/2 failed TLS 11d           ║
-║ [OK]   gw-ping    ping      192.0.2.1       Healthy    0.42ms            ║
+║ [FAIL] relay-path recipe_diff… 198.51.1… Alerting   2/2 probes failed (… ║
+║ [WARN] api-tls    tls_certifi… api.exam… 1/2 failed Cert expires in 14d… ║
+║ [OK]   gw-ping    ping         192.0.2.1 Healthy    3/3 ok, avg 0.62ms   ║
 ╟──────────────────────────────────────────────────────────────────────────╢
 ║ Legend: █ OK  ▒ WARN  ! FAIL  · empty                                    ║
-║ job_id: job-20261205-141800-cr04 | expires_in: 29d                       ║
 ╚══════════════════════════════════════════════════════════════════════════╝
 ```
 

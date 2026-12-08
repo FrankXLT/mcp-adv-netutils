@@ -148,7 +148,7 @@ func ExecuteDiffDNS(ctx context.Context, deps Dependencies, params DiffDNSParams
 		ToolName: "diff_dns", Title: "DIFF DNS AUDIT", Subtitle: "Local vs Public DoH", Target: splitRes.Domain,
 		Status: status, Summary: summary, DurationMS: time.Since(started).Milliseconds(),
 		Metrics: []ascii.MetricKV{{Label: "Audit Status", Value: splitRes.OverallStatus}, {Label: "Split DNS", Value: splitDNSVal}},
-		Headers: []string{"Type", "Classification", "Local", "Remote"}, Rows: rows, HealthStates: health, Notes: notes,
+		Headers: []string{"Type", "Result", "Local", "Remote"}, Rows: rows, HealthStates: health, Notes: notes,
 		RawData: DiffDNSData{
 			Domain: splitRes.Domain, OverallStatus: splitRes.OverallStatus, SplitDetected: splitRes.SplitDetected,
 			SplitStatus: splitRes.SplitStatus, SharedLocalError: splitRes.SharedLocalError, SharedRemoteError: splitRes.SharedRemoteError,
@@ -306,7 +306,7 @@ func buildDiffDNSRows(res *probe.SplitDNSResult) ([]ascii.TableRow, []string, st
 		case "ERROR":
 			rowStatus, errCount = StatusFAIL, errCount+1
 		}
-		rows = append(rows, ascii.TableRow{Status: rowStatus, Cells: []string{c.RecordType, c.Status, firstNonEmpty(strings.Join(c.LocalAnswers, ", "), c.LocalErr, "-"), firstNonEmpty(strings.Join(c.RemoteAnswers, ", "), c.RemoteErr, "-")}})
+		rows = append(rows, ascii.TableRow{Status: rowStatus, Cells: []string{c.RecordType, probe.FormatSplitDNSLabel(c.Status), firstNonEmpty(strings.Join(c.LocalAnswers, ", "), c.LocalErr, "-"), firstNonEmpty(strings.Join(c.RemoteAnswers, ", "), c.RemoteErr, "-")}})
 		health = append(health, rowStatus)
 	}
 	overall := StatusOK

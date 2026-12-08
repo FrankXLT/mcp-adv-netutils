@@ -1179,7 +1179,7 @@
     "wan_speed_test": {
       "status": "OK",
       "duration_ms": 9600,
-      "summary": "486.4 Mbps down / 118.9 Mbps up · Bufferbloat Grade A (14.2 ms idle, +7.6 ms download / +12.3 ms upload bloat).",
+      "summary": "486.4 Mbps down / 118.9 Mbps up · Grade A lag under load (14.2 ms idle, +7.6 ms download / +12.3 ms upload).",
       "data": {
         "target": "speed.cloudflare.com",
         "download_mbps": 486.4,
@@ -1722,7 +1722,7 @@
       "target": "speed.cloudflare.com",
       "status": "OK",
       "duration_ms": 9600,
-      "summary": "486.4 Mbps down / 118.9 Mbps up · Bufferbloat Grade A (14.2 ms idle, +7.6 ms download / +12.3 ms upload bloat).",
+      "summary": "486.4 Mbps down / 118.9 Mbps up · Grade A lag under load (14.2 ms idle, +7.6 ms download / +12.3 ms upload).",
       "created_at": "2026-12-01T12:10:00Z",
       "data": {
         "target": "speed.cloudflare.com",

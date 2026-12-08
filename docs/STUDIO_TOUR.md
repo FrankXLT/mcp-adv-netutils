@@ -1,10 +1,10 @@
 # Reading Network Studio & Terminal Cards
 
-**Advanced Network Utilities** (`mcp-adv-netutils`, **v2.5.0**) renders every probe through one shared diagnostic core across two visual surfaces: the browser-based **Network Studio** (`/web`, or `/web?demo=1` for offline preview fixtures) and the **Three-Tier Terminal Card** engine (`default`, `quick`, `rich`) returned over CLI and MCP.
+**Advanced Network Utilities** (`mcp-adv-netutils`, **v2.5.1**) renders every probe through one shared diagnostic core for browsers and terminals: the browser-based **Network Studio** (`/web`, or `/web?demo=1` for offline preview fixtures) and the **Three-Tier Terminal Card** engine (`default`, `quick`, `rich`) returned over CLI and MCP.
 
-This tour walks through each Studio surface, responsive viewport, and terminal card tier—explaining what every signal means and what exact next step to run when a metric shifts.
+This tour walks through each Studio view, responsive viewport, and terminal card tier—explaining what every signal means and what exact next step to run when a metric shifts.
 
-## 1. Dual-Surface Viewport Grammar & Navigation
+## 1. Responsive Layout & Navigation
 
 Network Studio adapts across three calibrated breakpoints without hiding core diagnostic controls:
 
@@ -71,17 +71,17 @@ Clicking `#targetInput` opens the **Saved & Recent Targets** combobox:
 
 > **Practical action when it shifts:** If loss starts at Hop 1 (`192.0.2.1`), inspect local L2/NIC health in **Info** and **Local Network**; if **Path MTU** drops below `1500 B` with elevated Hop N loss, run **Multi-Point Ping** (`recipe_diff_ping`) or test TCP port reachability with **Port Scanner** (`tcp_port_scan`).
 
-## 5. WAN Speed & Bufferbloat Loaded Latency
+## 5. WAN Speed & Lag Under Load
 
-![Network Studio WAN Speed and bufferbloat loaded latency view](assets/studio-wanspeed-desktop.png)
+![Network Studio WAN Speed and lag under load view](assets/studio-wanspeed-desktop.png)
 
 **WAN Speed** (`wan_speed_test`) measures throughput and simultaneous unloaded-vs-loaded latency across three sequential phases:
 
-- **Four-Tile Summary Strip**: Reports **Download** (`486.4 Mbps`), **Upload** (`118.9 Mbps`), **Idle Latency** (`14.2 ms`, `P95 17.8 ms`), and **Bufferbloat Grade** (`A`, `+12.3 ms` delta across `24` probe samples).
+- **Four-Tile Summary Strip**: Reports **Download** (`486.4 Mbps`), **Upload** (`118.9 Mbps`), **Idle Latency** (`14.2 ms`, `P95 17.8 ms`), and **Lag Under Load** (`A`, `+12.3 ms` added lag across `24` probe samples).
 - **Phase Breakdown Table**: Compares `Idle Baseline`, `Download Loaded` (`+7.60 ms`), and `Upload Loaded` (`+12.3 ms`) median/P95 RTTs with inline latency bars.
 - **Dual Synchronized ECharts**: Plots throughput (`Mbps`) above loaded RTT (`ms`) against the dashed `Idle Baseline` across `Idle`, `Download`, and `Upload` windows.
 
-> **Practical action when it shifts:** If **Bufferbloat Grade** drops to **`C`–`F`** (`>+60 ms` loaded bloat) during upload or download saturation, switch to **iPerf3 Probe** (`iperf3_probe`) against a local or edge endpoint to separate LAN Wi-Fi/switch queueing from ISP uplink SQM throttling.
+> **Practical action when it shifts:** If **Lag Under Load** drops to **`C`–`F`** (`>+60 ms` added lag) during upload or download saturation, switch to **iPerf3 Probe** (`iperf3_probe`) against a local or edge endpoint to separate LAN Wi-Fi/switch queueing from ISP uplink queue delays (bufferbloat).
 
 ## 6. Watcher 30-Day Timeline & Two-Tick Alerting
 
@@ -110,7 +110,7 @@ The three cards below show the exact output of `recipe_diff_http` (`example.com`
 ```text
 WEBSITE & TLS — Redirect Verified                              [OK] 39ms
 ════════════════════════════════════════════════════════════════════════
-Tool: diff_http | Target: example.com                                   
+Tool: recipe_diff_http | Target: example.com                            
 HTTP 301 redirects to HTTPS · HTTPS 200 (TLS 1.3)                       
 Protocol: HTTP + HTTPS               Verdict: Redirect Verified         
 Status: OK                                                              
@@ -119,15 +119,14 @@ STAT   Endpoint            Verdict          Phases    Total Cert
 ────────────────────────────────────────────────────────────────────────
 [OK]   http://example.com  301 → HTTPS      4/7/-/5   16ms  n/a         
 [OK]   https://example.com 200 OK · TLS 1.3 4/7/14/13 39ms  valid (74d) 
-────────────────────────────────────────────────────────────────────────
-job_id: job-20261205-140000-dh04 | expires_in: 29d                      
 ```
 
 ### `[quick]` — `<= 40`-Column Mobile & Narrow Sidebar Card
 
 ```text
 [OK] WEBSITE & TLS 39ms
-Tool: diff_http | Target: example.com
+Tool: recipe_diff_http | Target:
+example.com
 ────────────────────────────────────────
 HTTP 301 redirects to HTTPS · HTTPS 200
 (TLS 1.3)
@@ -140,8 +139,6 @@ Status: OK
 [OK] https://example.com
   200 OK · TLS 1.3 4/7/14/13 39ms
   valid (74d)
-────────────────────────────────────────
-job: job-20261205-140000-dh04 (29d)
 ```
 
 ### `[rich]` — 76-Column Boxed Report Card
@@ -149,7 +146,7 @@ job: job-20261205-140000-dh04 (29d)
 ```text
 ╔══════════════════════════════════════════════════════════════════════════╗
 ║ WEBSITE & TLS — Redirect Verified                              [OK] 39ms ║
-║ Tool: diff_http | Target: example.com                                    ║
+║ Tool: recipe_diff_http | Target: example.com                             ║
 ╠══════════════════════════════════════════════════════════════════════════╣
 ║ HTTP 301 redirects to HTTPS · HTTPS 200 (TLS 1.3)                        ║
 ╟──────────────────────────────────────────────────────────────────────────╢
@@ -160,8 +157,6 @@ job: job-20261205-140000-dh04 (29d)
 ║ ──────────────────────────────────────────────────────────────────────── ║
 ║ [OK]   http://example.com  301 → HTTPS      4/7/-/5   16ms  n/a          ║
 ║ [OK]   https://example.com 200 OK · TLS 1.3 4/7/14/13 39ms  valid (74d)  ║
-╟──────────────────────────────────────────────────────────────────────────╢
-║ job_id: job-20261205-140000-dh04 | expires_in: 29d                       ║
 ╚══════════════════════════════════════════════════════════════════════════╝
 ```
 

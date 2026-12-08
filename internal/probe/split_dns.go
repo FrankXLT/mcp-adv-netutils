@@ -76,6 +76,29 @@ const (
 
 var defaultSplitDNSRecordTypes = []string{"A", "AAAA", "CNAME", "TXT", "MX"}
 
+// FormatSplitDNSLabel maps internal split-DNS comparison status constants to
+// human-readable labels for UI and ASCII card display while preserving raw JSON values.
+func FormatSplitDNSLabel(status string) string {
+	switch status {
+	case splitStatusSplitLocal:
+		return "Local Differs"
+	case splitStatusPublicOnly:
+		return "Public Differs"
+	case splitStatusLocalOnly:
+		return "Local Only"
+	case splitStatusMatch:
+		return "Match"
+	case splitStatusPublicUnreachable:
+		return "Public Offline"
+	case splitStatusBothNXDomain:
+		return "Both NXDOMAIN"
+	case splitStatusError:
+		return "Error"
+	default:
+		return status
+	}
+}
+
 // ExecuteSplitDNSAudit queries both local DNS and public DoH resolvers concurrently
 // across the requested record types and classifies split-horizon divergences.
 func ExecuteSplitDNSAudit(ctx context.Context, params SplitDNSParams, dnsCfg *dns.QueryConfig) (*SplitDNSResult, error) {

@@ -49,8 +49,11 @@ _DEMO_WEBUI_ASSETS = (
     "studio_wave2_views.js", "studio_watcher.js", "studio_results.js", "studio_progress.js", "studio_target_combobox.js", "studio.js",
 )
 _DEMO_VENDOR_ASSETS = ("echarts.min.js", "quiet-evidence-bundle.js", "quiet-evidence-bundle.css")
-_REQUIRED_DEMO_FILES = tuple(f"demo/{name}" for name in _DEMO_WEBUI_ASSETS) + tuple(
-    f"demo/vendor/{name}" for name in _DEMO_VENDOR_ASSETS
+_DEMO_FONT_ASSETS = ("JetBrainsMono-Regular.woff2", "JetBrainsMono-SemiBold.woff2", "JetBrainsMono-Bold.woff2", "OFL.txt")
+_REQUIRED_DEMO_FILES = (
+    tuple(f"demo/{n}" for n in _DEMO_WEBUI_ASSETS)
+    + tuple(f"demo/vendor/{n}" for n in _DEMO_VENDOR_ASSETS)
+    + tuple(f"demo/fonts/{n}" for n in _DEMO_FONT_ASSETS)
 )
 _GENERIC_OS_USERS = frozenset({"dev", "root", "user", "runner", "ubuntu", "actions", "docker"})
 _ALLOWED_MAC_PREFIXES = ("00:00:5e:00:53:", "02:42:00:00:02:")
@@ -198,8 +201,8 @@ def _rewrite_demo_index_for_static(html_text: str, topbar_html: str) -> str:
         (
             f'<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">\n'
             f'  {css_anchor}\n'
-            f'  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.5.0" />\n'
-            f'  <link rel="stylesheet" href="../assets/oaw_search.css?v=2.5.0" />'
+            f'  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.5.1" />\n'
+            f'  <link rel="stylesheet" href="../assets/oaw_search.css?v=2.5.1" />'
         ),
         1,
     )
@@ -217,8 +220,8 @@ def _rewrite_demo_index_for_static(html_text: str, topbar_html: str) -> str:
         studio_anchor,
         (
             f'{studio_anchor}\n'
-            f'  <script defer src="../assets/site.js?v=2.5.0"></script>\n'
-            f'  <script defer src="../assets/oaw_search.js?v=2.5.0"></script>'
+            f'  <script defer src="../assets/site.js?v=2.5.1"></script>\n'
+            f'  <script defer src="../assets/oaw_search.js?v=2.5.1"></script>'
         ),
         1,
     )
@@ -379,10 +382,10 @@ def build_showcase(out_dir: Path, sync_site: bool = True) -> dict[str, Any]:
 
     for asset_name in _DEMO_WEBUI_ASSETS:
         shutil.copy2(webui_dir / asset_name, demo_out / asset_name)
-    vendor_src = webui_dir / "vendor"
-    if not vendor_src.is_dir():
-        raise RuntimeError(f"Missing required vendor directory: {vendor_src}")
-    shutil.copytree(vendor_src, demo_out / "vendor", dirs_exist_ok=True)
+    for sub in ("vendor", "fonts"):
+        if not (sub_src := webui_dir / sub).is_dir():
+            raise RuntimeError(f"Missing required {sub} directory: {sub_src}")
+        shutil.copytree(sub_src, demo_out / sub, dirs_exist_ok=True)
 
     _write_demo_snapshot_js(webui_dir / "demo_snapshots" / "demo_snapshot.json", demo_out / "demo_snapshot.js")
     topbar_html = _extract_demo_oaw_topbar(site_dir / "index.html")
@@ -396,7 +399,7 @@ def build_showcase(out_dir: Path, sync_site: bool = True) -> dict[str, Any]:
     write_docs_data_js(docs_payload, docs_out / "docs_data.js")
     write_search_index(search_payload, out_dir / "search-index.json")
 
-    required = (*_REQUIRED_ROUTES, "docs/docs_data.js", "search-index.json", *_REQUIRED_DEMO_FILES)
+    required = (*_REQUIRED_ROUTES, "docs/docs_data.js", "search-index.json", *_REQUIRED_DEMO_FILES, *(f"assets/fonts/{n}" for n in _DEMO_FONT_ASSETS))
     missing = [r for r in required if not (out_dir / r).is_file()]
     if missing:
         raise RuntimeError(f"Missing required showcase files: {', '.join(missing)}")
@@ -478,11 +481,7 @@ def _run_and_report(target: Path, *, check_mode: bool) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build & privacy-audit static GitHub Pages showcase.")
     parser.add_argument("--out", default=str(REPO_ROOT / "build" / "gh-pages"), help="Output directory (default: build/gh-pages)")
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="Build in a temporary directory, verify routes, checked-in site artifacts & 0-leak privacy gate.",
-    )
+    parser.add_argument("--check", action="store_true", help="Build in a temporary directory, verify routes, checked-in site artifacts & 0-leak privacy gate.")
     args = parser.parse_args()
 
     try:
