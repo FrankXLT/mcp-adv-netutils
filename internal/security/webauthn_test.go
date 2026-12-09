@@ -1,6 +1,7 @@
 package security
 
 import (
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -156,7 +157,7 @@ func registerTestPasskey(t *testing.T, mgr *WebAuthnManager, s testSigner, rpID,
 	req.Response.AttestationObject = base64.RawURLEncoding.EncodeToString(attObj)
 	req.Response.Transports = []string{"internal", "hybrid"}
 
-	cred, err := mgr.FinishRegistration(chID, rpID, origin, "My Key", req)
+	cred, err := mgr.FinishRegistration(chID, rpID, origin, "My Key", &req)
 	if err != nil {
 		t.Fatalf("FinishRegistration(%d): %v", s.alg, err)
 	}
@@ -194,7 +195,7 @@ func TestWebAuthnAlgorithmsRoundTrip(t *testing.T) {
 			t.Fatalf("BeginAuthentication(%d): %v", s.alg, err)
 		}
 		req := makeAuthRequest(cred.ID, rpID, opts["challenge"].(string), origin, 2, s.sign)
-		got, newCount, err := mgr.FinishAuthentication(chID, rpID, origin, req, func(id string) (*PasskeyCredential, error) {
+		got, newCount, err := mgr.FinishAuthentication(t.Context(), chID, rpID, origin, &req, func(_ context.Context, id string) (*PasskeyCredential, error) {
 			if id == cred.ID {
 				return cred, nil
 			}
@@ -204,7 +205,7 @@ func TestWebAuthnAlgorithmsRoundTrip(t *testing.T) {
 			t.Fatalf("FinishAuthentication(%d) failed: err=%v count=%d", s.alg, err, newCount)
 		}
 		// Replay same consumed challenge must fail with ErrChallengeNotFound.
-		if _, _, err := mgr.FinishAuthentication(chID, rpID, origin, req, nil); !errors.Is(err, ErrChallengeNotFound) {
+		if _, _, err := mgr.FinishAuthentication(t.Context(), chID, rpID, origin, &req, nil); !errors.Is(err, ErrChallengeNotFound) {
 			t.Fatalf("expected ErrChallengeNotFound on replay, got %v", err)
 		}
 	}
@@ -217,7 +218,7 @@ func TestWebAuthnSecurityRejections(t *testing.T) {
 	cred := registerTestPasskey(t, mgr, s, rpID, origin)
 	cred.SignCount = 5
 
-	lookup := func(id string) (*PasskeyCredential, error) {
+	lookup := func(_ context.Context, id string) (*PasskeyCredential, error) {
 		if id == cred.ID {
 			return cred, nil
 		}
@@ -227,35 +228,35 @@ func TestWebAuthnSecurityRejections(t *testing.T) {
 	// Wrong origin.
 	opts, chID, _ := mgr.BeginAuthentication(rpID, origin, nil)
 	req := makeAuthRequest(cred.ID, rpID, opts["challenge"].(string), "https://evil.local", 6, s.sign)
-	if _, _, err := mgr.FinishAuthentication(chID, rpID, origin, req, lookup); !errors.Is(err, ErrOriginMismatch) {
+	if _, _, err := mgr.FinishAuthentication(t.Context(), chID, rpID, origin, &req, lookup); !errors.Is(err, ErrOriginMismatch) {
 		t.Fatalf("expected ErrOriginMismatch, got %v", err)
 	}
 
 	// Wrong RP ID hash.
 	opts, chID, _ = mgr.BeginAuthentication(rpID, origin, nil)
 	req = makeAuthRequest(cred.ID, "evil.local", opts["challenge"].(string), origin, 6, s.sign)
-	if _, _, err := mgr.FinishAuthentication(chID, rpID, origin, req, lookup); !errors.Is(err, ErrRPIDMismatch) {
+	if _, _, err := mgr.FinishAuthentication(t.Context(), chID, rpID, origin, &req, lookup); !errors.Is(err, ErrRPIDMismatch) {
 		t.Fatalf("expected ErrRPIDMismatch, got %v", err)
 	}
 
 	// Unknown credential ID -> ErrCredentialNotFound.
 	opts, chID, _ = mgr.BeginAuthentication(rpID, origin, nil)
 	req = makeAuthRequest("dW5rbm93bg", rpID, opts["challenge"].(string), origin, 6, s.sign)
-	if _, _, err := mgr.FinishAuthentication(chID, rpID, origin, req, lookup); !errors.Is(err, ErrCredentialNotFound) {
+	if _, _, err := mgr.FinishAuthentication(t.Context(), chID, rpID, origin, &req, lookup); !errors.Is(err, ErrCredentialNotFound) {
 		t.Fatalf("expected ErrCredentialNotFound, got %v", err)
 	}
 
 	// Invalid signature -> ErrSignatureInvalid.
 	opts, chID, _ = mgr.BeginAuthentication(rpID, origin, nil)
 	req = makeAuthRequest(cred.ID, rpID, opts["challenge"].(string), origin, 6, func([]byte) []byte { return []byte("bad-sig") })
-	if _, _, err := mgr.FinishAuthentication(chID, rpID, origin, req, lookup); !errors.Is(err, ErrSignatureInvalid) {
+	if _, _, err := mgr.FinishAuthentication(t.Context(), chID, rpID, origin, &req, lookup); !errors.Is(err, ErrSignatureInvalid) {
 		t.Fatalf("expected ErrSignatureInvalid, got %v", err)
 	}
 
 	// Cloned signCount (5 -> 5).
 	opts, chID, _ = mgr.BeginAuthentication(rpID, origin, nil)
 	req = makeAuthRequest(cred.ID, rpID, opts["challenge"].(string), origin, 5, s.sign)
-	if _, _, err := mgr.FinishAuthentication(chID, rpID, origin, req, lookup); !errors.Is(err, ErrWebAuthnInvalid) {
+	if _, _, err := mgr.FinishAuthentication(t.Context(), chID, rpID, origin, &req, lookup); !errors.Is(err, ErrWebAuthnInvalid) {
 		t.Fatalf("expected ErrWebAuthnInvalid on cloned signCount, got %v", err)
 	}
 
@@ -263,7 +264,7 @@ func TestWebAuthnSecurityRejections(t *testing.T) {
 	opts, chID, _ = mgr.BeginAuthentication(rpID, origin, nil)
 	req = makeAuthRequest(cred.ID, rpID, opts["challenge"].(string), origin, 6, s.sign)
 	req.Response.UserHandle = base64.RawURLEncoding.EncodeToString([]byte("other-user"))
-	if _, _, err := mgr.FinishAuthentication(chID, rpID, origin, req, lookup); !errors.Is(err, ErrWebAuthnInvalid) {
+	if _, _, err := mgr.FinishAuthentication(t.Context(), chID, rpID, origin, &req, lookup); !errors.Is(err, ErrWebAuthnInvalid) {
 		t.Fatalf("expected ErrWebAuthnInvalid on userHandle mismatch, got %v", err)
 	}
 
@@ -271,7 +272,7 @@ func TestWebAuthnSecurityRejections(t *testing.T) {
 	opts, chID, _ = mgr.BeginAuthentication(rpID, origin, nil)
 	req = makeAuthRequest(cred.ID, rpID, opts["challenge"].(string), origin, 6, s.sign)
 	req.Response.UserHandle = cred.UserID
-	if got, count, err := mgr.FinishAuthentication(chID, rpID, origin, req, lookup); err != nil || got.ID != cred.ID || count != 6 {
+	if got, count, err := mgr.FinishAuthentication(t.Context(), chID, rpID, origin, &req, lookup); err != nil || got.ID != cred.ID || count != 6 {
 		t.Fatalf("expected valid UserHandle to succeed, got err=%v count=%d", err, count)
 	}
 }
@@ -332,7 +333,7 @@ func TestWebAuthnChallengeEvictionIsolatedByKind(t *testing.T) {
 	regReq.ID, regReq.RawID, regReq.Type = credIDB64, credIDB64, "public-key"
 	regReq.Response.ClientDataJSON = makeClientDataB64("webauthn.create", regOpts["challenge"].(string), origin)
 	regReq.Response.AttestationObject = base64.RawURLEncoding.EncodeToString(attObj)
-	if _, err := mgr.FinishRegistration(regChID, rpID, origin, "Key", regReq); err != nil {
+	if _, err := mgr.FinishRegistration(regChID, rpID, origin, "Key", &regReq); err != nil {
 		t.Fatalf("FinishRegistration after get flood: %v", err)
 	}
 

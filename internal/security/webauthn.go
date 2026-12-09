@@ -1,6 +1,7 @@
 package security
 
 import (
+	"context"
 	"crypto"
 	"crypto/ecdh"
 	"crypto/ecdsa"
@@ -75,7 +76,7 @@ type webAuthnChallenge struct {
 type WebAuthnManager struct {
 	mu         sync.Mutex
 	ttl        time.Duration
-	challenges map[string]webAuthnChallenge
+	challenges map[string]*webAuthnChallenge
 }
 
 const (
@@ -108,7 +109,7 @@ var (
 
 // NewWebAuthnManager creates a new thread-safe WebAuthn ceremony manager.
 func NewWebAuthnManager() *WebAuthnManager {
-	return &WebAuthnManager{ttl: DefaultWebAuthnChallengeTTL, challenges: make(map[string]webAuthnChallenge)}
+	return &WebAuthnManager{ttl: DefaultWebAuthnChallengeTTL, challenges: make(map[string]*webAuthnChallenge)}
 }
 
 // BeginRegistration initiates a WebAuthn passkey registration ceremony.
@@ -119,7 +120,7 @@ func (m *WebAuthnManager) BeginRegistration(rpID, origin, userID, userName, disp
 	if displayName == "" {
 		displayName = userName
 	}
-	challenge, challengeID, err := m.issueChallenge(webAuthnChallenge{kind: "create", rpID: rpID, origin: origin, userID: userID, userName: userName})
+	challenge, challengeID, err := m.issueChallenge(&webAuthnChallenge{kind: "create", rpID: rpID, origin: origin, userID: userID, userName: userName})
 	if err != nil {
 		return nil, "", err
 	}
@@ -136,7 +137,10 @@ func (m *WebAuthnManager) BeginRegistration(rpID, origin, userID, userName, disp
 }
 
 // FinishRegistration verifies a WebAuthn registration response and returns the new PasskeyCredential.
-func (m *WebAuthnManager) FinishRegistration(challengeID, rpID, expectedOrigin, label string, req RegistrationVerifyRequest) (*PasskeyCredential, error) {
+func (m *WebAuthnManager) FinishRegistration(challengeID, rpID, expectedOrigin, label string, req *RegistrationVerifyRequest) (*PasskeyCredential, error) {
+	if req == nil {
+		return nil, fmt.Errorf("%w: nil registration request", ErrWebAuthnInvalid)
+	}
 	ch, _, err := m.verifyCeremony(challengeID, "create", rpID, expectedOrigin, req.Type, "webauthn.create", req.Response.ClientDataJSON)
 	if err != nil {
 		return nil, err
@@ -150,7 +154,7 @@ func (m *WebAuthnManager) FinishRegistration(challengeID, rpID, expectedOrigin, 
 		return nil, err
 	}
 	authRaw, ok := cborMapString(attObj, "authData")
-	authData, bytesOK := authRaw.([]byte)
+	authData, bytesOK := authRaw.bytes()
 	if !ok || !bytesOK || len(authData) < 55 {
 		return nil, fmt.Errorf("%w: invalid registration authData", ErrWebAuthnInvalid)
 	}
@@ -195,7 +199,7 @@ func (m *WebAuthnManager) BeginAuthentication(rpID, origin string, allow []Passk
 	if rpID == "" || origin == "" {
 		return nil, "", fmt.Errorf("%w: missing authentication parameters", ErrWebAuthnInvalid)
 	}
-	challenge, challengeID, err := m.issueChallenge(webAuthnChallenge{kind: "get", rpID: rpID, origin: origin})
+	challenge, challengeID, err := m.issueChallenge(&webAuthnChallenge{kind: "get", rpID: rpID, origin: origin})
 	if err != nil {
 		return nil, "", err
 	}
@@ -206,7 +210,10 @@ func (m *WebAuthnManager) BeginAuthentication(rpID, origin string, allow []Passk
 }
 
 // FinishAuthentication verifies a WebAuthn assertion response and returns the credential and new signCount.
-func (m *WebAuthnManager) FinishAuthentication(challengeID, rpID, expectedOrigin string, req AuthenticationVerifyRequest, lookup func(credID string) (*PasskeyCredential, error)) (*PasskeyCredential, uint32, error) {
+func (m *WebAuthnManager) FinishAuthentication(ctx context.Context, challengeID, rpID, expectedOrigin string, req *AuthenticationVerifyRequest, lookup func(context.Context, string) (*PasskeyCredential, error)) (*PasskeyCredential, uint32, error) {
+	if req == nil {
+		return nil, 0, fmt.Errorf("%w: nil authentication request", ErrWebAuthnInvalid)
+	}
 	ch, clientBytes, err := m.verifyCeremony(challengeID, "get", rpID, expectedOrigin, req.Type, "webauthn.get", req.Response.ClientDataJSON)
 	if err != nil {
 		return nil, 0, err
@@ -221,7 +228,7 @@ func (m *WebAuthnManager) FinishAuthentication(challengeID, rpID, expectedOrigin
 	if lookup == nil {
 		return nil, 0, ErrCredentialNotFound
 	}
-	cred, err := lookup(credID)
+	cred, err := lookup(ctx, credID)
 	if err != nil {
 		return nil, 0, fmt.Errorf("lookup credential: %w", err)
 	}
@@ -259,7 +266,10 @@ func (m *WebAuthnManager) FinishAuthentication(challengeID, rpID, expectedOrigin
 	return cred, newCount, nil
 }
 
-func (m *WebAuthnManager) issueChallenge(ch webAuthnChallenge) (string, string, error) {
+func (m *WebAuthnManager) issueChallenge(ch *webAuthnChallenge) (string, string, error) {
+	if ch == nil {
+		return "", "", fmt.Errorf("%w: nil challenge", ErrWebAuthnInvalid)
+	}
 	var buf [56]byte
 	if _, err := rand.Read(buf[:]); err != nil {
 		return "", "", fmt.Errorf("generate challenge: %w", err)
@@ -292,29 +302,29 @@ func (m *WebAuthnManager) issueChallenge(ch webAuthnChallenge) (string, string, 
 	return challenge, challengeID, nil
 }
 
-func (m *WebAuthnManager) verifyCeremony(id, kind, rpID, origin, credType, clientType, clientDataB64 string) (webAuthnChallenge, []byte, error) {
+func (m *WebAuthnManager) verifyCeremony(id, kind, rpID, origin, credType, clientType, clientDataB64 string) (*webAuthnChallenge, []byte, error) {
 	if id == "" {
-		return webAuthnChallenge{}, nil, ErrChallengeNotFound
+		return nil, nil, ErrChallengeNotFound
 	}
 	m.mu.Lock()
 	ch, ok := m.challenges[id]
 	delete(m.challenges, id)
 	m.mu.Unlock()
-	if !ok || time.Now().After(ch.expiresAt) {
-		return webAuthnChallenge{}, nil, ErrChallengeNotFound
+	if !ok || ch == nil || time.Now().After(ch.expiresAt) {
+		return nil, nil, ErrChallengeNotFound
 	}
 	if ch.kind != kind || (credType != "" && credType != "public-key") {
-		return webAuthnChallenge{}, nil, fmt.Errorf("%w: invalid ceremony or credential type", ErrWebAuthnInvalid)
+		return nil, nil, fmt.Errorf("%w: invalid ceremony or credential type", ErrWebAuthnInvalid)
 	}
 	if ch.rpID != rpID {
-		return webAuthnChallenge{}, nil, ErrRPIDMismatch
+		return nil, nil, ErrRPIDMismatch
 	}
 	if ch.origin != origin {
-		return webAuthnChallenge{}, nil, ErrOriginMismatch
+		return nil, nil, ErrOriginMismatch
 	}
 	raw, err := decodeB64URL(clientDataB64, "clientDataJSON")
 	if err != nil {
-		return webAuthnChallenge{}, nil, err
+		return nil, nil, err
 	}
 	var cd struct {
 		Type        string `json:"type"`
@@ -323,10 +333,10 @@ func (m *WebAuthnManager) verifyCeremony(id, kind, rpID, origin, credType, clien
 		CrossOrigin bool   `json:"crossOrigin"`
 	}
 	if err := json.Unmarshal(raw, &cd); err != nil || cd.Type != clientType || subtle.ConstantTimeCompare([]byte(cd.Challenge), []byte(ch.challenge)) != 1 {
-		return webAuthnChallenge{}, nil, fmt.Errorf("%w: invalid clientDataJSON", ErrWebAuthnInvalid)
+		return nil, nil, fmt.Errorf("%w: invalid clientDataJSON", ErrWebAuthnInvalid)
 	}
 	if cd.Origin != origin || cd.CrossOrigin {
-		return webAuthnChallenge{}, nil, ErrOriginMismatch
+		return nil, nil, ErrOriginMismatch
 	}
 	return ch, raw, nil
 }
@@ -343,7 +353,7 @@ func verifyAuthData(authData []byte, rpID string, requireAT, requireUV bool) (by
 	return flags, binary.BigEndian.Uint32(authData[33:37]), nil
 }
 
-func parseCOSEKey(coseMap any) (int, string, error) {
+func parseCOSEKey(coseMap cborValue) (int, string, error) {
 	kty, ktyOK := cborInt(coseMap, 1)
 	alg, algOK := cborInt(coseMap, 3)
 	if !ktyOK || !algOK {
@@ -388,7 +398,7 @@ func parseCOSEKey(coseMap any) (int, string, error) {
 	}
 	der, err := x509.MarshalPKIXPublicKey(pub)
 	if err != nil {
-		return 0, "", fmt.Errorf("%w: marshal public key: %v", ErrWebAuthnInvalid, err)
+		return 0, "", fmt.Errorf("%w: marshal public key: %w", ErrWebAuthnInvalid, err)
 	}
 	return int(alg), base64.RawURLEncoding.EncodeToString(der), nil
 }
@@ -402,7 +412,8 @@ func verifyWebAuthnSignature(alg int, pubB64 string, signedData, sig []byte) err
 	if err != nil {
 		return fmt.Errorf("%w: parse stored public key", ErrWebAuthnInvalid)
 	}
-	digest, okSig := sha256.Sum256(signedData), false
+	digest := sha256.Sum256(signedData)
+	var okSig bool
 	switch pub := parsed.(type) {
 	case *ecdsa.PublicKey:
 		if alg != AlgES256 || pub.Curve != elliptic.P256() {

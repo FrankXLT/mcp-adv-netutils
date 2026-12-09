@@ -18,70 +18,96 @@ const (
 	cborMaxBytes    = 65536
 )
 
-func decodeCBOR(data []byte) (any, error) {
+type cborValue struct {
+	v      any
+	isNull bool
+}
+
+func (c cborValue) bytes() ([]byte, bool) {
+	b, ok := c.v.([]byte)
+	return b, ok
+}
+
+func decodeCBOR(data []byte) (cborValue, error) {
 	val, consumed, err := decodeCBORPrefix(data)
 	if err != nil {
-		return nil, err
+		return cborValue{}, err
 	}
 	if consumed != len(data) {
-		return nil, fmt.Errorf("%w: trailing CBOR bytes (%d)", ErrWebAuthnInvalid, len(data)-consumed)
+		return cborValue{}, fmt.Errorf("%w: trailing CBOR bytes (%d)", ErrWebAuthnInvalid, len(data)-consumed)
 	}
 	return val, nil
 }
 
-func decodeCBORPrefix(data []byte) (any, int, error) {
+func decodeCBORPrefix(data []byte) (cborValue, int, error) {
 	if len(data) == 0 {
-		return nil, 0, fmt.Errorf("%w: empty CBOR input", ErrWebAuthnInvalid)
+		return cborValue{}, 0, fmt.Errorf("%w: empty CBOR input", ErrWebAuthnInvalid)
 	}
 	dec := &cborDecoder{data: data}
 	val, err := dec.decodeValue(0)
 	return val, dec.pos, err
 }
 
-func (d *cborDecoder) decodeValue(depth int) (any, error) {
+func (d *cborDecoder) decodeValue(depth int) (cborValue, error) {
 	if depth > cborMaxDepth {
-		return nil, fmt.Errorf("%w: CBOR recursion depth exceeded", ErrWebAuthnInvalid)
+		return cborValue{}, fmt.Errorf("%w: CBOR recursion depth exceeded", ErrWebAuthnInvalid)
 	}
 	if d.pos >= len(d.data) {
-		return nil, fmt.Errorf("%w: unexpected end of CBOR input", ErrWebAuthnInvalid)
+		return cborValue{}, fmt.Errorf("%w: unexpected end of CBOR input", ErrWebAuthnInvalid)
 	}
 	ib := d.data[d.pos]
 	d.pos++
 	major, ai := ib>>5, ib&0x1f
 	switch major {
 	case 0:
-		return d.readUint(ai)
+		v, err := d.readUint(ai)
+		if err != nil {
+			return cborValue{}, err
+		}
+		return cborValue{v: v}, nil
 	case 1:
 		v, err := d.readUint(ai)
 		if err != nil || v > math.MaxInt64 {
-			return nil, fmt.Errorf("%w: invalid CBOR negative integer", ErrWebAuthnInvalid)
+			return cborValue{}, fmt.Errorf("%w: invalid CBOR negative integer", ErrWebAuthnInvalid)
 		}
-		return -1 - int64(v), nil
+		return cborValue{v: -1 - int64(v)}, nil
 	case 2:
-		return d.decodeBytes(ai)
+		b, err := d.decodeBytes(ai)
+		if err != nil {
+			return cborValue{}, err
+		}
+		return cborValue{v: b}, nil
 	case 3:
 		b, err := d.decodeBytes(ai)
 		if err != nil || !utf8.Valid(b) {
-			return nil, fmt.Errorf("%w: invalid CBOR text string", ErrWebAuthnInvalid)
+			return cborValue{}, fmt.Errorf("%w: invalid CBOR text string", ErrWebAuthnInvalid)
 		}
-		return string(b), nil
+		return cborValue{v: string(b)}, nil
 	case 4:
-		return d.decodeArray(ai, depth)
+		arr, err := d.decodeArray(ai, depth)
+		if err != nil {
+			return cborValue{}, err
+		}
+		return cborValue{v: arr}, nil
 	case 5:
-		return d.decodeMap(ai, depth)
+		mp, err := d.decodeMap(ai, depth)
+		if err != nil {
+			return cborValue{}, err
+		}
+		return cborValue{v: mp}, nil
 	case 7:
 		if ai == 20 {
-			return false, nil
+			return cborValue{v: false}, nil
 		}
 		if ai == 21 {
-			return true, nil
+			return cborValue{v: true}, nil
 		}
 		if ai == 22 {
-			return nil, nil
+			return cborValue{isNull: true}, nil
 		}
-		return nil, fmt.Errorf("%w: unsupported CBOR simple value %d", ErrWebAuthnInvalid, ai)
+		return cborValue{}, fmt.Errorf("%w: unsupported CBOR simple value %d", ErrWebAuthnInvalid, ai)
 	default:
-		return nil, fmt.Errorf("%w: unsupported CBOR major type %d", ErrWebAuthnInvalid, major)
+		return cborValue{}, fmt.Errorf("%w: unsupported CBOR major type %d", ErrWebAuthnInvalid, major)
 	}
 }
 
@@ -128,12 +154,12 @@ func (d *cborDecoder) decodeBytes(ai byte) ([]byte, error) {
 	return slices.Clone(raw), nil
 }
 
-func (d *cborDecoder) decodeArray(ai byte, depth int) ([]any, error) {
+func (d *cborDecoder) decodeArray(ai byte, depth int) ([]cborValue, error) {
 	count, err := d.readUint(ai)
 	if err != nil || count > cborMaxElements {
 		return nil, fmt.Errorf("%w: invalid CBOR array length", ErrWebAuthnInvalid)
 	}
-	arr := make([]any, 0, int(count))
+	arr := make([]cborValue, 0, int(count))
 	for range int(count) {
 		item, err := d.decodeValue(depth + 1)
 		if err != nil {
@@ -144,47 +170,47 @@ func (d *cborDecoder) decodeArray(ai byte, depth int) ([]any, error) {
 	return arr, nil
 }
 
-func (d *cborDecoder) decodeMap(ai byte, depth int) (map[any]any, error) {
+func (d *cborDecoder) decodeMap(ai byte, depth int) (map[any]cborValue, error) {
 	count, err := d.readUint(ai)
 	if err != nil || count > cborMaxElements {
 		return nil, fmt.Errorf("%w: invalid CBOR map length", ErrWebAuthnInvalid)
 	}
-	mp := make(map[any]any, int(count))
+	mp := make(map[any]cborValue, int(count))
 	for range int(count) {
 		key, err := d.decodeValue(depth + 1)
 		if err != nil {
 			return nil, err
 		}
-		switch key.(type) {
+		switch key.v.(type) {
 		case int64, uint64, string:
 		default:
-			return nil, fmt.Errorf("%w: invalid CBOR map key type %T", ErrWebAuthnInvalid, key)
+			return nil, fmt.Errorf("%w: invalid CBOR map key type %T", ErrWebAuthnInvalid, key.v)
 		}
-		if _, dup := mp[key]; dup {
+		if _, dup := mp[key.v]; dup {
 			return nil, fmt.Errorf("%w: duplicate CBOR map key", ErrWebAuthnInvalid)
 		}
 		val, err := d.decodeValue(depth + 1)
 		if err != nil {
 			return nil, err
 		}
-		mp[key] = val
+		mp[key.v] = val
 	}
 	return mp, nil
 }
 
-func cborMapString(m any, key string) (any, bool) {
-	mp, ok := m.(map[any]any)
+func cborMapString(m cborValue, key string) (cborValue, bool) {
+	mp, ok := m.v.(map[any]cborValue)
 	if !ok {
-		return nil, false
+		return cborValue{}, false
 	}
 	v, exists := mp[key]
 	return v, exists
 }
 
-func cborMapInt(m any, key int64) (any, bool) {
-	mp, ok := m.(map[any]any)
+func cborMapInt(m cborValue, key int64) (cborValue, bool) {
+	mp, ok := m.v.(map[any]cborValue)
 	if !ok {
-		return nil, false
+		return cborValue{}, false
 	}
 	if v, exists := mp[key]; exists {
 		return v, true
@@ -193,28 +219,27 @@ func cborMapInt(m any, key int64) (any, bool) {
 		v, exists := mp[uint64(key)]
 		return v, exists
 	}
-	return nil, false
+	return cborValue{}, false
 }
 
-func cborInt(m any, key int64) (int64, bool) {
+func cborInt(m cborValue, key int64) (int64, bool) {
 	v, ok := cborMapInt(m, key)
 	if !ok {
 		return 0, false
 	}
-	if n, ok := v.(int64); ok {
+	if n, ok := v.v.(int64); ok {
 		return n, true
 	}
-	if n, ok := v.(uint64); ok && n <= math.MaxInt64 {
+	if n, ok := v.v.(uint64); ok && n <= math.MaxInt64 {
 		return int64(n), true
 	}
 	return 0, false
 }
 
-func cborBytes(m any, key int64) ([]byte, bool) {
+func cborBytes(m cborValue, key int64) ([]byte, bool) {
 	v, ok := cborMapInt(m, key)
 	if !ok {
 		return nil, false
 	}
-	b, ok := v.([]byte)
-	return b, ok
+	return v.bytes()
 }

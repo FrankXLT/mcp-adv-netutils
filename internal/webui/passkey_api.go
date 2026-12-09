@@ -90,7 +90,7 @@ func (h *studioHandler) resolveWebAuthnContext(r *http.Request) webAuthnContext 
 		return webAuthnContext{Reason: "Passkeys require a DNS hostname (localhost or HTTPS domain) rather than an IP address."}
 	}
 	hostForOrigin := hostname
-	if port != "" && !((scheme == "http" && port == "80") || (scheme == "https" && port == "443")) {
+	if port != "" && (scheme != "http" || port != "80") && (scheme != "https" || port != "443") {
 		hostForOrigin = net.JoinHostPort(hostname, port)
 	}
 	if scheme != "https" && hostname != "localhost" && !strings.HasSuffix(hostname, ".localhost") {
@@ -247,7 +247,7 @@ func (h *studioHandler) handlePasskeyRegisterVerify(w http.ResponseWriter, r *ht
 	if req.Credential != nil {
 		credReq = *req.Credential
 	}
-	cred, err := h.webAuthnManager().FinishRegistration(strings.TrimSpace(req.ChallengeID), waCtx.RPID, waCtx.Origin, friendlyName, credReq)
+	cred, err := h.webAuthnManager().FinishRegistration(strings.TrimSpace(req.ChallengeID), waCtx.RPID, waCtx.Origin, friendlyName, &credReq)
 	if err != nil {
 		writeWebAuthnError(w, err, http.StatusBadRequest)
 		return
@@ -297,14 +297,14 @@ func (h *studioHandler) handlePasskeyLoginVerify(w http.ResponseWriter, r *http.
 	if req.Credential != nil {
 		credReq = *req.Credential
 	}
-	lookup := func(credID string) (*security.PasskeyCredential, error) {
-		rec, err := h.store.GetPasskey(r.Context(), waCtx.RPID, credID)
+	lookup := func(ctx context.Context, credID string) (*security.PasskeyCredential, error) {
+		rec, err := h.store.GetPasskey(ctx, waCtx.RPID, credID)
 		if err != nil {
 			return nil, fmt.Errorf("get passkey: %w", err)
 		}
 		return toSecurityCredential(rec), nil
 	}
-	cred, newCount, err := h.webAuthnManager().FinishAuthentication(strings.TrimSpace(req.ChallengeID), waCtx.RPID, waCtx.Origin, credReq, lookup)
+	cred, newCount, err := h.webAuthnManager().FinishAuthentication(r.Context(), strings.TrimSpace(req.ChallengeID), waCtx.RPID, waCtx.Origin, &credReq, lookup)
 	if err != nil {
 		writeWebAuthnError(w, err, http.StatusUnauthorized)
 		return

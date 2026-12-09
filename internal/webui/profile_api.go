@@ -215,7 +215,7 @@ func (h *studioHandler) saveAndWriteTrustedIP(w http.ResponseWriter, r *http.Req
 		return
 	}
 	item := security.TrustedIPEntry{ID: rec.ID, CIDR: rec.CIDR, Label: rec.Label, Source: "saved", CreatedAt: rec.CreatedAt}
-	h.writeTrustedIPMutation(w, r.Context(), "trusted_ip", item)
+	h.writeTrustedIPMutation(r.Context(), w, "trusted_ip", item)
 }
 
 func (h *studioHandler) handleTrustedIPByID(w http.ResponseWriter, r *http.Request, id string) {
@@ -237,10 +237,10 @@ func (h *studioHandler) handleTrustedIPByID(w http.ResponseWriter, r *http.Reque
 		writeAuthStoreError(w, err)
 		return
 	}
-	h.writeTrustedIPMutation(w, r.Context(), "deleted", id)
+	h.writeTrustedIPMutation(r.Context(), w, "deleted", id)
 }
 
-func (h *studioHandler) writeTrustedIPMutation(w http.ResponseWriter, ctx context.Context, key string, val any) {
+func (h *studioHandler) writeTrustedIPMutation(ctx context.Context, w http.ResponseWriter, key string, val any) {
 	entries, err := h.mergedTrustedIPs(ctx)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
