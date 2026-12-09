@@ -1,6 +1,6 @@
 # Tools, Environment & Bundled Skills
 
-`mcp-adv-netutils` v2.5.1 registers **38 MCP tools** in `internal/server/toolspecs.go`. Every tool accepts the optional `style` parameter (`default`, `quick`, `rich`, or `json`; defaults to `default`) and enforces `TargetGuard` CIDR allow/deny rules.
+`mcp-adv-netutils` v2.6.0 registers **38 MCP tools** in `internal/server/toolspecs.go`. Every tool accepts the optional `style` parameter (`default`, `quick`, `rich`, or `json`; defaults to `default`) and enforces `TargetGuard` CIDR allow/deny rules.
 
 ## Registered MCP Tools (38)
 
@@ -698,8 +698,8 @@ STAT   Phase      Target            Channel       Outcome
 | `manage_cron_watchlist` | `action` | `action` (`list` \| `add` \| `update` \| `remove` \| `pause` \| `resume` \| `run_now`), `key`, `schedule`, `tool`, `target`, `args`, `enabled`, `timeout_seconds`, `node`, `assertions` |
 | `manage_saved_destinations` | `action` | `action` (`list` \| `save` \| `delete` \| `run`), `id`, `name`, `target`, `category`, `mac`, `default_check` (`recipe_diff_ping`), `pinned`, `monitor_enabled`, `monitor_schedule` (`*/5 * * * *`), `assertions` |
 | `get_job_report` | `job_id` | Re-fetches an archived SQLite job record (`30d` TTL) and renders in requested `style` |
-| `unlock_netutils` | `passphrase` | Unlocks Deadbolt passphrase protection for the sliding TTL window (`NETUTILS_TTL_SECONDS`) |
-| `lock_netutils` | — | Immediately re-locks Deadbolt protection |
+| `unlock_netutils` | `passphrase` | Unlocks Deadbolt passphrase protection for the sliding TTL window (`NETUTILS_TTL_SECONDS`) and clears `ManualHold` |
+| `lock_netutils` | — | Immediately re-locks Deadbolt protection and persists `ManualHold` (pausing Trusted Local IP auto-unlock until explicit unlock) |
 
 <details>
 <summary>Sample Terminal Output — <code>render_run_digest</code></summary>
@@ -904,7 +904,9 @@ Grounded in `main.go`:
 | `--allow-cidrs` | `""` | `NETUTILS_ALLOW_CIDRS` | Comma-separated allowlist CIDRs (merged with env) |
 | `--deny-cidrs` | `169.254.0.0/16` | `NETUTILS_DENY_CIDRS` | Comma-separated denylist CIDRs (merged with env) |
 | `--allowed-hosts` | `""` | `NETUTILS_ALLOWED_HOSTS` | Comma-separated permitted `Host` values for `/web` (merged with env) |
-| `--ttl-seconds` | `1800` | `NETUTILS_TTL_SECONDS` | Deadbolt sliding unlock TTL in seconds (clamped to `>= 300s` when enabled) |
+| `--trusted-ips` | `""` | `NETUTILS_TRUSTED_IPS` | Comma-separated trusted client IPs/CIDRs for `/web` auto-unlock (merged with env; rejects `0.0.0.0/0` & `::/0`) |
+| `--trusted-proxies` | `""` | `NETUTILS_TRUSTED_PROXIES` | Comma-separated trusted proxy CIDRs for right-to-left `X-Forwarded-For` resolution (merged with env; rejects `0.0.0.0/0` & `::/0`) |
+| `--ttl-seconds` | `1800` | `NETUTILS_TTL_SECONDS` | Deadbolt sliding unlock TTL in seconds (clamped to `>= 300s` when enabled; Studio profile overrides: `15m`/`30m`/`1h`/`4h`/`8h`) |
 | `--remote-server-address` | `""` | — | Custom DNS-over-HTTPS server address |
 | `--custom-whois-server` | `""` | — | Custom WHOIS server address |
 | `--timeout` | `5s` | — | Timeout for DNS queries |
@@ -930,7 +932,7 @@ Default listener: `:8000` (`--http-addr`).
 | `/lan/{LAN_MCP_TOKEN}/mcp` | `POST`, `GET`, `DELETE`, `OPTIONS` | `LAN_MCP_TOKEN` + private/loopback peer + no proxy headers | Internal-only LAN MCP doorway (bypasses Deadbolt) |
 | `/sse` | `POST`, `GET`, `DELETE`, `OPTIONS` | Requires `--sse-compat` / `--sse` + LAN doorway guards | Legacy LAN Streamable HTTP compatibility endpoint |
 | `/web` & `/web/` | `GET`, `HEAD` | `Host` / `Origin` anti-DNS-rebinding (`NETUTILS_ALLOWED_HOSTS`) | Embedded `/web` Network Studio (`/web` redirects to `/web/`) |
-| `/web/api/*` | `GET`, `POST`, `PUT`, `DELETE` | Same-origin / `Sec-Fetch-Site` + Deadbolt session cookie | Studio API: `status`, `info`, `unlock`, `lock`, `run`, `cron`, `jobs`, `jobs/{id}`, `watchlist`, `destinations`, `destinations/{id}`, `scan-pinned`, `demo_snapshot` |
+| `/web/api/*` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | Same-origin / `Sec-Fetch-Site` + Deadbolt session cookie (passphrase, WebAuthn Passkey, or Trusted Local IP) | Studio API: `status`, `info`, `unlock`, `lock`, `profile`, `trusted-ips`, `trusted-ips/current`, `trusted-ips/{id}`, `passkeys*` (`register/options`, `register/verify`, `login/options`, `login/verify`, `{id}`), `run`, `cron`, `jobs`, `jobs/{id}`, `watchlist`, `destinations`, `destinations/{id}`, `scan-pinned`, `demo_snapshot` |
 
 ## Bundled Agent Skills (`skills/*/SKILL.md`)
 
@@ -942,9 +944,9 @@ Default listener: `:8000` (`--http-addr`).
 | `netutils-split-horizon-web` | Split-horizon DNS & edge HTTP/TLS diagnostics via `recipe_diff_dns`, `split_dns_audit`, `local_dns_query`, `remote_dns_query`, `recipe_diff_http`, `tls_certificate_check`, `http_ping`, `recipe_host_card`, `unlock_netutils`, and `lock_netutils`. |
 | `netutils-cron-monitor` | Scheduled watchlist & Saved Destinations operations via `get_cron_status`, `manage_cron_watchlist`, `manage_saved_destinations`, `get_job_report`, and `render_run_digest` (2-tick alert state & `7d->30d` down-aging). |
 
-## Wave 4 Roadmap Outlook (Future / Not Active in v2.5.1)
+## Wave 4 Roadmap Outlook (Future / Not Active in v2.6.0)
 
-Per `ROADMAP.md`, **Wave 4** is a planned future milestone and is **not active in v2.5.1**:
+Per `ROADMAP.md`, **Wave 4** is a planned future milestone and is **not active in v2.6.0**:
 
 - **On-Demand BPF `SPAN` / `ERSPAN` Capture**: Time-, packet-, and CIDR-bounded passive packet capture over mirrored `SPAN` ports or GRE `ERSPAN` streams gated by Deadbolt (`unlock_netutils`).
 - **Pure-Go `parquet-go` Flow Writer**: Streams L2–L7 headers and flow metadata into columnar `.parquet` files while preserving `CGO_ENABLED=0` static builds.

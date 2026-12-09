@@ -4,6 +4,16 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-09
+
+### Added
+- **One-Tap Passkey Unlock (`ES256` / `EdDSA` / `RS256`)**: Pure-Go WebAuthn + CBOR verification (`CGO_ENABLED=0`), permanent SQLite storage (exempt from 30-day retention reaper), dynamic RP ID scoped to validated host, HTTP localhost vs HTTPS eligibility, and Signal API sync alongside Passphrase and `unlock_netutils`.
+- **Trusted Local IPs & Manual Deadbolt Hold**: Added `--trusted-ips` / `NETUTILS_TRUSTED_IPS` and `--trusted-proxies` / `NETUTILS_TRUSTED_PROXIES` right-to-left header resolution (blocking header spoofing from untrusted peers and rejecting `0.0.0.0/0` & `::/0`), live SQLite management with `+ Trust Current IP`, and explicit Lock Studio / `lock_netutils` Manual Deadbolt Hold overriding trusted IPs until re-unlocked.
+- **Right-Edge User Profile Slide-Over Drawer**: Unified top-bar **User Profile** trigger opening a `<dialog>` right-edge drawer containing User Session status & countdown, Color Theme & Spacing, Unlock Timeout (`15m`/`30m`/`1h`/`4h`/`8h`) + Saved History Storage meter, Passkeys & Trusted Local IPs management, and About & Changelog.
+
+### Changed
+- **Clean User, User Profile & Passphrase Wording**: Standardized UI, Showcase, and documentation on `User`, `User Profile`, and `Passphrase`.
+
 ## [2.5.1] - 2026-12-07
 
 ### Added
@@ -21,7 +31,7 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 - **Unified Three-Tier Pure-Go ASCII Engine**: Added full-width `72`-column `default` headers with continuous horizontal dividers (removing the col-41 divider seam), series-only `rich` visualizations (`Trend:`/`Health:`/`Peak:`/`Legend:` omitted on 2-row static checks), unified 5-column Website & TLS table (`Endpoint | Verdict | Phases | Total | Cert`), protected numeric columns, non-clipping `<= 40`-col `quick` wrapping, and the **14-day TLS expiry warning floor** (`<= 14d` or `< min_tls_days`).
 
 ### Changed
-- **Path Quality & MTU & Plain Operator Labels**: Renamed **Path Quality & MTU** (`Check Path` in Network Studio, `PATH QUALITY & MTU` in terminal cards) while preserving `recipe_path_autopsy` MCP wire compatibility and `#tool=path-autopsy` routes; removed synthetic inspector narrative blocks; standardized `Physical Hardware` vs. `Container / VM MAC` classifications, `Run Summary` footer, `Jitter`, `MAC Table`, `WAN reference host`, `(ICMP rate-limited)`, and `Healthy` / `1/2 failed` / `Alerting` state labels.
+- **Path Quality & MTU & Plain User Labels**: Renamed **Path Quality & MTU** (`Check Path` in Network Studio, `PATH QUALITY & MTU` in terminal cards) while preserving `recipe_path_autopsy` MCP wire compatibility and `#tool=path-autopsy` routes; removed synthetic inspector narrative blocks; standardized `Physical Hardware` vs. `Container / VM MAC` classifications, `Run Summary` footer, `Jitter`, `MAC Table`, `WAN reference host`, `(ICMP rate-limited)`, and `Healthy` / `1/2 failed` / `Alerting` state labels.
 - **OAW Website (`site/`) & Concise Narrative `README.md`**: Reworked `README.md` into a concise ~115-line front door and aligned `site/index.html` (`Overview`) and `site/docs/` with the calm four-layer OAW editorial layout, inline CSS-token schematics, and `?v=2.5.0` cache-busted assets.
 - **Version Parity**: Bumped server, CLI, `server.json`, `social-preview.svg`/`png`, bundled `skills/`, and `docs/WORKFLOWS.md` from `2.4.0` to `2.5.0`.
 
@@ -106,7 +116,8 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 ### Fixed
 - golangci-lint v2.15 gosec findings; traceroute installed on Ubuntu CI runners.
 
-[Unreleased]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.5.1...HEAD
+[Unreleased]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.6.0...HEAD
+[2.6.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.5.1...v2.6.0
 [2.5.1]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.3.0...v2.4.0

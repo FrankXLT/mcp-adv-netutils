@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/site_docs_compiler.py — Four-Layer 9-Guide OAW Docs Compiler (v2.5.1)."""
+"""scripts/site_docs_compiler.py — Four-Layer 9-Guide OAW Docs Compiler (v2.6.0)."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -14,11 +14,11 @@ GROUPS = ["Why & First Run", "Workflows", "Architecture", "Reference"]
 
 CHAPTER_SPECS: list[tuple[str, int, str, str, str, str, list[str]]] = [
     ("doc-overview", 1, GROUPS[0], "docs/OVERVIEW.md", "Overview",
-     "Problem space, MCP + Network Studio workflow, and core v2.5.1 capabilities.",
-     ["overview", "v2.5.1", "studio", "recipes", "38 tools", "mcp"]),
+     "Problem space, MCP + Network Studio workflow, and core v2.6.0 capabilities.",
+     ["overview", "v2.6.0", "studio", "recipes", "38 tools", "mcp", "passkeys", "user profile"]),
     ("doc-concepts", 2, GROUPS[0], "docs/CONCEPTS.md", "Use Cases & Concepts",
-     "Auto (HTTP + HTTPS) redirects, Three-Tier ASCII, Saved Destinations & Passphrase Unlock.",
-     ["concepts", "auto", "ascii", "saved destinations", "passphrase unlock", "deadbolt", "watcher"]),
+     "Auto (HTTP + HTTPS) redirects, Three-Tier ASCII, Saved Destinations, Passphrase & Passkey Unlock.",
+     ["concepts", "auto", "ascii", "saved destinations", "passphrase unlock", "passkeys", "deadbolt", "watcher"]),
     ("doc-quickstart", 3, GROUPS[0], "docs/QUICKSTART.md", "Quickstart & Clients",
      "Run a container or pure-Go binary in two minutes and wire Claude, Gemini, Cursor, or VS Code.",
      ["quickstart", "docker", "stdio", "claude", "gemini", "cursor", "vscode", "pass_hash"]),
@@ -26,20 +26,20 @@ CHAPTER_SPECS: list[tuple[str, int, str, str, str, str, list[str]]] = [
      "Website/TLS redirects, Split-DNS audits, 4-stage ping ladders, LAN Radar, Path Quality & MTU, WAN Lag Under Load & Watcher.",
      ["workflows", "diff_http", "diff_dns", "diff_ping", "lan_radar", "wan_speed", "lag under load", "bufferbloat", "cron"]),
     ("doc-studio-tour", 5, GROUPS[1], "docs/STUDIO_TOUR.md", "Studio & Card Guide",
-     "Annotated 1440px, 900px, and 390px Studio captures, ASCII tiers, and practical metric callouts.",
-     ["studio", "screenshots", "foldable", "mobile", "practical action", "echart", "combobox"]),
+     "Annotated 1440px, 900px, and 390px Studio captures, User Profile Slide-Over Drawer, ASCII tiers, and practical metric callouts.",
+     ["studio", "screenshots", "foldable", "mobile", "user profile", "slide-over drawer", "practical action", "echart", "combobox"]),
     ("doc-architecture", 6, GROUPS[2], "docs/ARCHITECTURE.md", "Architecture & Security",
-     "Two-Doorway transport isolation, 5-layer Deadbolt security lock, SSRF TargetGuard, SQLite history store & Go layout.",
-     ["architecture", "security", "two-doorway", "deadbolt", "targetguard", "sqlite", "svg"]),
+     "Two-Doorway transport isolation, One-Tap Passkeys, Trusted Local IPs, Manual Deadbolt Hold, SSRF TargetGuard, SQLite history store & Go layout.",
+     ["architecture", "security", "two-doorway", "deadbolt", "manual deadbolt hold", "passkeys", "trusted local ips", "targetguard", "sqlite", "svg"]),
     ("doc-deployment", 7, GROUPS[3], "docs/DEPLOYMENT.md", "Deployment & Watcher",
-     "Hardened Compose, reverse proxy routing, setcap binary, watchlist.yaml assertions & triage.",
-     ["deployment", "compose", "synology", "nginx", "watchlist", "assertions", "troubleshooting"]),
+     "Hardened Compose, reverse proxy routing, trusted IPs/proxies, setcap binary, watchlist.yaml assertions & triage.",
+     ["deployment", "compose", "synology", "nginx", "trusted-ips", "trusted-proxies", "watchlist", "assertions", "troubleshooting"]),
     ("doc-reference", 8, GROUPS[3], "docs/REFERENCE.md", "Tools & Reference",
      "Complete 38-tool MCP catalog, Three-Tier ASCII limits, CLI flags, env vars, ports & 5 skills.",
      ["reference", "38 tools", "flags", "env", "ports", "skills", "roadmap", "wave 4"]),
     ("doc-changelog", 9, GROUPS[3], "CHANGELOG.md", "Changelog",
-     "Release history from v2.0.0 through v2.5.1 documenting ASCII v2.5, Studio & 38 MCP tools.",
-     ["changelog", "releases", "2.5.1", "2.5.0", "2.4.0", "2.3.0", "2.2.1", "2.2.0", "2.1.0", "2.0.0"]),
+     "Release history from v2.0.0 through v2.6.0 documenting Passkeys, Trusted Local IPs, Manual Deadbolt Hold, User Profile drawer, Studio & 38 MCP tools.",
+     ["changelog", "releases", "2.6.0", "2.5.1", "2.5.0", "2.4.0", "2.3.0", "2.2.1", "2.2.0", "2.1.0", "2.0.0"]),
 ]
 
 ALIASES: dict[str, str] = {
@@ -438,7 +438,7 @@ def compile_docs_payload(
     assets_dir = repo_root / "site" / "assets"
     main_go = (repo_root / "main.go").read_text(encoding="utf-8")
     vm = re.search(r'defaultVersion\s*=\s*"([^"]+)"', main_go)
-    version = vm.group(1) if vm else "2.5.1"
+    version = vm.group(1) if vm else "2.6.0"
 
     chapters: list[dict[str, Any]] = []
     for cid, num, group, rel_src, short_title, summary, kw in CHAPTER_SPECS:

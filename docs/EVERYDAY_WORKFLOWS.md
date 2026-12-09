@@ -1,6 +1,6 @@
 # Everyday Workflows
 
-Repeatable diagnostic workflows using **Advanced Network Utilities (v2.5.1)** MCP recipes and `/web` Network Studio. Every ASCII card below is captured verbatim in **default** (72 columns), **quick** (`<= 40` columns), or **rich** (76-column boxed) mode.
+Repeatable diagnostic workflows using **Advanced Network Utilities (v2.6.0)** MCP recipes and `/web` Network Studio. Every ASCII card below is captured verbatim in **default** (72 columns), **quick** (`<= 40` columns), or **rich** (76-column boxed) mode.
 
 ## 1. Website & TLS Triage
 
@@ -272,3 +272,13 @@ Track critical endpoints over 24-hour windows using `watchlist.yaml`, `manage_sa
 ![Network Studio Watcher timeline desktop view](assets/studio-watcher-desktop.png)
 
 Use `manage_saved_destinations` to bookmark frequent hosts (`198.51.100.44`, `api.example.com`, `192.0.2.1`) for quick Studio reruns, and run `--run-watchlist-once` in CI or cron jobs to execute all enabled watchlist entries and exit with an ASCII summary.
+
+## 7. User Profile, Passkeys & Trusted Local IPs
+
+When Deadbolt (`PASS_HASH`) is enabled, open the topbar **User Profile** slide-over drawer (`<dialog id="userProfileDrawer">`) in `/web` Network Studio to manage daily access and preferences without leaving the active view:
+
+- **One-Click Trusted Local IP**: Click **`+ Trust Current IP`** in the User Profile drawer (or pre-seed `--trusted-ips` / `NETUTILS_TRUSTED_IPS`) so your workstation automatically unlocks future `/web` visits. Behind a reverse proxy, set `--trusted-proxies` (`NETUTILS_TRUSTED_PROXIES`) so client IPs resolve right-to-left without spoofing.
+- **WebAuthn Passkeys**: Over `HTTPS` or `localhost`, register hardware keys or platform biometrics (`ES256`, `EdDSA`, `RS256`) under **Passkeys** for passwordless Studio unlock.
+- **Unlock Timeout & Appearance**: Tune **Color Theme**, **Spacing**, and **Unlock Timeout** (`15m`, `30m`, `1h`, `4h`, `8h`), and inspect the **Saved History Storage** meter alongside **About & Changelog**.
+- **Explicit Lock (`ManualHold`)**: Clicking **Lock Studio** (or calling `lock_netutils` over MCP) rotates the session epoch and persists `ManualHold`, ensuring Trusted Local IP auto-unlock stays paused until a user explicitly unlocks via passphrase or passkey.
+

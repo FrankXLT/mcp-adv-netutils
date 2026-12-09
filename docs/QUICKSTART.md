@@ -1,6 +1,6 @@
 # Quickstart & MCP Client Setup
 
-Get **Advanced Network Utilities (v2.5.1)** running in two minutes over Docker or a native Go binary, wire up your AI client, and run your first diagnostics. Licensed under the MIT License.
+Get **Advanced Network Utilities (v2.6.0)** running in two minutes over Docker or a native Go binary, wire up your AI client, and run your first diagnostics. Licensed under the MIT License.
 
 ## 1. Generate Credentials
 
@@ -25,7 +25,7 @@ Omit `PASS_HASH` to disable Deadbolt during local loopback testing; whenever `PA
 
 ### Option A: 2-Minute Docker Run (Recommended)
 
-Use `ghcr.io/frankxlt/mcp-adv-netutils:2.5.1` with `NET_RAW` for ICMP ping/traceroute and a persistent `/data` volume for the SQLite job store and Deadbolt state:
+Use `ghcr.io/frankxlt/mcp-adv-netutils:2.6.0` with `NET_RAW` for ICMP ping/traceroute and a persistent `/data` volume for the SQLite job store, Passkeys, and Deadbolt state:
 
 ```bash
 docker run -d \
@@ -38,7 +38,7 @@ docker run -d \
   -e PATH_SECRET='replace_with_48_char_hex_path_secret_from_openssl' \
   -e LAN_MCP_TOKEN='replace_with_48_char_hex_lan_token_from_openssl' \
   -e NETUTILS_TTL_SECONDS=1800 \
-  ghcr.io/frankxlt/mcp-adv-netutils:2.5.1 \
+  ghcr.io/frankxlt/mcp-adv-netutils:2.6.0 \
   --http --http-addr :8000
 ```
 
@@ -48,14 +48,14 @@ Verify the container is healthy:
 curl -fsS http://127.0.0.1:8000/healthz
 ```
 
-Open Network Studio in your browser at `http://127.0.0.1:8000/web/`.
+Open Network Studio in your browser at `http://127.0.0.1:8000/web/`. Unlock via the clean **Passphrase** lock screen, enroll **One-Tap Passkeys** (`ES256`/`EdDSA`/`RS256` in SQLite over HTTPS or `localhost`), or allow local networks via `--trusted-ips` / **`+ Trust Current IP`**, then manage Session status (**Lock Studio** with **Manual Deadbolt Hold**), Themes & Spacing, Unlock Timeout (`15m`/`30m`/`1h`/`4h`/`8h`), History Storage meter, Security, and About & Changelog from the unified **User Profile** slide-over drawer.
 
 ### Option B: Native Go Binary (`--stdio` & `--http`)
 
-Install v2.5.1 directly with Go:
+Install v2.6.0 directly with Go:
 
 ```bash
-go install github.com/FrankXLT/mcp-adv-netutils@v2.5.1
+go install github.com/FrankXLT/mcp-adv-netutils@v2.6.0
 ```
 
 Run in **stdio** mode (default; ideal for local desktop clients):
@@ -77,6 +77,8 @@ Key flags & routes:
 
 - `--stdio` — JSON-RPC MCP over stdin/stdout (default when `--http` is not set).
 - `--http` & `--http-addr :8000` — HTTP transport + `/web` Network Studio.
+- `--trusted-ips` — comma-separated local IPs or CIDRs that bypass the Deadbolt lock gate automatically (unless **Manual Deadbolt Hold** is engaged via **Lock Studio** or `lock_netutils`).
+- `--trusted-proxies` — comma-separated reverse-proxy IPs or CIDRs trusted for forwarded client IP headers when evaluating `--trusted-ips`.
 - `/{PATH_SECRET}/mcp` — Remote doorway (requires `PATH_SECRET` >= 32 characters; put behind TLS reverse proxy).
 - `/lan/{LAN_MCP_TOKEN}/mcp` — LAN doorway for local-network / loopback clients (RFC 1918, loopback, or ULA sources).
 - `--sse-compat` (or legacy `--sse`) — enables optional `/sse` Streamable HTTP route on the LAN doorway.
@@ -176,4 +178,4 @@ Once your client connects, run these three prompts in order to confirm read-only
 3. **Test the Deadbolt `unlock_netutils` flow:**
    > Call `unlock_netutils` to unlock target-sensitive diagnostics for this session, then run `recipe_lan_radar` on `192.0.2.0/24` (or your test CIDR) and report Physical Hardware vs Container / VM devices.
 
-Unlock state slides for `NETUTILS_TTL_SECONDS` (default `1800`s / 30 minutes) and automatically re-locks when idle. For day-to-day diagnostic recipes and Studio workflows, continue to [Everyday Workflows](EVERYDAY_WORKFLOWS.md).
+Unlock state slides for `NETUTILS_TTL_SECONDS` (default `1800`s / 30 minutes, configurable across `15m`/`30m`/`1h`/`4h`/`8h` in the **User Profile** drawer) and automatically re-locks when idle, while **Lock Studio** or `lock_netutils` engages a **Manual Deadbolt Hold** immediately. For day-to-day diagnostic recipes and Studio workflows, continue to [Everyday Workflows](EVERYDAY_WORKFLOWS.md).

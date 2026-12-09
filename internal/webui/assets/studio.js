@@ -11,7 +11,7 @@
     mode: "locked", deadboltEnabled: true, activeTool: "info", viewMode: "split", desktopViewMode: "split", narrowViewMode: "list", userViewMode: false,
     lanSegment: "all", historyRange: "30d", userSelectedRange: false, demoSnapshot: null, demoJobsById: {}, lastRun: null, infoPayload: null, infoProbeInFlight: false,
     destinationsLoaded: false, liveJobSeq: 0, wsReqSeq: 0, lanData: { physical: [], virtual: [] }, snapshotDiff: null, savedBaseline: null, lastSummary: null,
-    autoFilledTarget: "", runningRuns: new Map(), toolOutcomes: new Map()
+    autoFilledTarget: "", runningRuns: new Map(), toolOutcomes: new Map(), authSeq: 0, lastAuthStatus: null
   };
   const $ = (id) => document.getElementById(id), on = (id, ev, fn) => { const n = $(id); if (n) n.addEventListener(ev, fn); };
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = String(text); return n; };
@@ -39,24 +39,22 @@
   function readSyncedTheme() { for (let i = 0; i < OAW_THEME_KEYS.length; i += 1) { const v = storeVal(OAW_THEME_KEYS[i]); if (THEMES[v] === 1) return v; } return ""; }
   function syncThemeDom(theme) { const next = THEMES[theme] === 1 ? theme : "white"; document.documentElement.dataset.theme = next; const meta = document.querySelector('meta[name="color-scheme"]'); if (meta) meta.setAttribute("content", next === "dark" || next === "dark-paper" ? "dark" : "light"); document.querySelectorAll("[data-theme-opt]").forEach((b) => { const act = b.getAttribute("data-theme-opt") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); }); return next; }
   function applyTheme(theme) { const next = syncThemeDom(theme); OAW_THEME_KEYS.forEach((k) => storeVal(k, next)); if (typeof globalScope.CustomEvent === "function") ["netutils-theme-changed", "oaw:theme-change"].forEach((ev) => globalScope.dispatchEvent(new globalScope.CustomEvent(ev, { detail: { theme: next } }))); }
-  function applyDensity(density) { const next = density === "d3" ? "d3" : "d2"; document.documentElement.dataset.density = next; document.querySelectorAll("#densityToggle [data-density]").forEach((b) => { const act = b.getAttribute("data-density") === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); }); storeVal(DENSITY_KEY, next); }
+  function applyDensity(density) { const next = density === "d3" ? "d3" : "d2"; document.documentElement.dataset.density = next; document.querySelectorAll("#densityToggle [data-density-opt], #densityToggle [data-density]").forEach((b) => { const act = (b.getAttribute("data-density-opt") || b.getAttribute("data-density")) === next; b.setAttribute("aria-pressed", act ? "true" : "false"); b.classList.toggle("is-active", act); }); storeVal(DENSITY_KEY, next); }
   const isNativePopover = () => typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover");
   const clearPopoverPos = (pop) => { if (!pop) return; Object.assign(pop.style, { position: "", margin: "", inset: "", top: "", left: "" }); pop.style.removeProperty("position-anchor"); };
   function clampPopover(btn, pop, alignEnd) {
-    if (!pop || !btn) return; clearPopoverPos(pop);
-    const rect = pop.getBoundingClientRect(), trig = btn.getBoundingClientRect(), pad = 8, vw = globalScope.innerWidth || 1024, vh = globalScope.innerHeight || 768;
+    if (!pop || !btn) return; clearPopoverPos(pop); const rect = pop.getBoundingClientRect(), trig = btn.getBoundingClientRect(), pad = 8, vw = globalScope.innerWidth || 1024, vh = globalScope.innerHeight || 768;
     if (typeof globalScope.CSS !== "undefined" && typeof globalScope.CSS.supports === "function" && globalScope.CSS.supports("position-area", "block-end") && rect.right <= vw - pad && rect.left >= pad && rect.bottom <= vh - pad && rect.top >= pad) return;
     const rawTop = trig.bottom + 6 + rect.height <= vh - pad ? trig.bottom + 6 : Math.max(pad, trig.top - rect.height - 6), rawLeft = alignEnd ? trig.right - rect.width : trig.left;
     pop.style.setProperty("position-anchor", "none"); Object.assign(pop.style, { position: "fixed", margin: "0", inset: "auto", top: Math.round(Math.min(Math.max(pad, rawTop), Math.max(pad, vh - rect.height - pad))) + "px", left: Math.round(Math.min(Math.max(pad, rawLeft), Math.max(pad, vw - rect.width - pad))) + "px" });
   }
   function closePopover(btnId, popId) { const pop = $(popId), btn = $(btnId); if (!pop) return; if (isNativePopover()) { try { if (pop.matches(":popover-open")) pop.hidePopover(); } catch (_) {} return; } pop.classList.remove("is-open"); clearPopoverPos(pop); if (btn) btn.setAttribute("aria-expanded", "false"); }
-  const closeAllPopovers = () => { closePopover("appearanceBtn", "appearancePopover"); closePopover("demoBadgeBtn", "demoModePopover"); };
+  const closeAllPopovers = () => { closePopover("demoBadgeBtn", "demoModePopover"); };
   async function apiFetch(url, opts) {
-    const cfg = opts || {}, headers = { Accept: "application/json" }, req = { method: cfg.method || "GET", headers, credentials: "same-origin" };
-    if (cfg.signal) req.signal = cfg.signal; if (cfg.bodyObj !== undefined) { headers["Content-Type"] = "application/json"; req.body = JSON.stringify(cfg.bodyObj); }
-    const res = await globalScope.fetch(url, req), raw = await res.text(); let data = {};
-    if (raw) { try { data = JSON.parse(raw); } catch (_) { data = { raw }; } }
-    if ((res.status === 401 || res.status === 403) && !cfg.skipAuthRedirect && state.mode === "live") enterLockedMode("Session expired. Re-enter operator passphrase."); return { res, data };
+    const cfg = opts || {}, headers = { Accept: "application/json" }, req = { method: cfg.method || "GET", headers, credentials: "same-origin" }; if (cfg.signal) req.signal = cfg.signal;
+    if (cfg.bodyObj !== undefined) { headers["Content-Type"] = "application/json"; req.body = JSON.stringify(cfg.bodyObj); }
+    const res = await globalScope.fetch(url, req), raw = await res.text(); let data = {}; if (raw) { try { data = JSON.parse(raw); } catch (_) { data = { raw }; } }
+    if ((res.status === 401 || res.status === 403) && !cfg.skipAuthRedirect && state.mode === "live") enterLockedMode("Session expired. Enter your passphrase or use a passkey."); return { res, data };
   }
   function abortAllRunning() { state.runningRuns.forEach((e) => { try { e.controller.abort(); } catch (_) {} if (e.timerId) globalScope.clearInterval(e.timerId); }); state.runningRuns.clear(); if (railApi()) railApi().setRunningTools(new Set()); }
   function purgeLockedDOM() {
@@ -65,6 +63,7 @@
     ["runToolLedgerHost", "watchlistBody", "incidentLogBody", "jobArchiveBody", "infoPathStrip", "infoQuickProbes", "infoSubnetGrid", "infoInterfacesWrap", "runResultTableHead", "runResultTableBody"].forEach((id) => { if ($(id)) $(id).replaceChildren(); });
     ["targetInput", "webEndpointInput", "httpCompareInput", "wakeMacInput", "discoverFilterInput"].forEach((id) => { if ($(id)) $(id).value = ""; }); state.autoFilledTarget = ""; targetComboApi()?.resetWebOverrides?.();
     if ($("runToolLedgerHost")) $("runToolLedgerHost").hidden = true; if ($("snapshotDiffPanel")) $("snapshotDiffPanel").hidden = true;
+    globalScope.NetUtilsPasskeys?.clearRendered?.(); if (!globalScope.NetUtilsProfile) $("trustedIPsList")?.replaceChildren();
   }
   function setStudioModeUI(mode, deadboltEnabled) {
     state.mode = mode; state.deadboltEnabled = Boolean(deadboltEnabled);
@@ -78,23 +77,24 @@
     $("lockGateSection").hidden = mode !== "locked"; $("studioMain").hidden = mode === "locked";
     if ($("deadboltPill")) $("deadboltPill").hidden = mode === "demo"; if ($("demoBadgeBtn")) $("demoBadgeBtn").hidden = mode !== "demo";
     if ($("railToggleBtn")) $("railToggleBtn").hidden = mode === "locked";
-    const isStaticDemo = Boolean(globalScope.NETUTILS_STATIC_DEMO === true), cfg = mode === "demo" ? ["DEMO", "warn", "Live Mode", "live"] : mode === "locked" ? ["LOCKED", "fault", "Demo", "demo"] : state.deadboltEnabled ? ["UNLOCKED", "ok", "Lock", "lock"] : ["OPEN", "ok", "Demo", "demo"];
-    setStatusPill($("deadboltPill"), cfg[0], cfg[1]); if ($("lockModeBtn")) { $("lockModeBtn").hidden = mode === "demo"; $("lockModeBtn").textContent = cfg[2]; $("lockModeBtn").setAttribute("data-action", cfg[3]); }
+    const isStaticDemo = Boolean(globalScope.NETUTILS_STATIC_DEMO === true), cfg = mode === "demo" ? ["DEMO", "warn"] : mode === "locked" ? ["LOCKED", "fault"] : state.deadboltEnabled ? ["UNLOCKED", "ok"] : ["OPEN", "ok"];
+    setStatusPill($("deadboltPill"), cfg[0], cfg[1]); globalScope.NetUtilsProfile?.syncMode?.(mode, state.deadboltEnabled);
     if ($("exitDemoLink") && mode === "demo" && isStaticDemo) { $("exitDemoLink").textContent = "Back to Overview"; $("exitDemoLink").setAttribute("href", "../"); }
   }
-  function enterLockedMode(msg) { setStudioModeUI("locked", true); if (!msg && $("unlockForm")) $("unlockForm").reset(); syncValidity($("passphraseInput"), msg || ""); announce(msg || "Network studio locked."); }
+  const applyAuthStatus = (status) => { if (!status || typeof status !== "object") return; state.lastAuthStatus = status; globalScope.NetUtilsPasskeys?.applyStatusPayload?.(status); globalScope.NetUtilsProfile?.applyStatusPayload?.(status); };
+  async function syncAuthStatus(expectMode) { const seq = ++state.authSeq; try { const r = await apiFetch("./api/status", { skipAuthRedirect: true }); if (seq !== state.authSeq || state.mode !== expectMode || !r.res.ok || !r.data || (expectMode === "live" && r.data.locked === true)) return; if (expectMode === "live") setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false && r.data.unlock_method !== "open"); applyAuthStatus(r.data); } catch (_) {} }
+  function enterLockedMode(msg, statusData) {
+    state.authSeq += 1; setStudioModeUI("locked", true); if (!msg && $("unlockForm")) $("unlockForm").reset(); syncValidity($("passphraseInput"), msg || ""); announce(msg || "Network studio locked.");
+    if (statusData) return applyAuthStatus(statusData); applyAuthStatus(Object.assign({}, state.lastAuthStatus || {}, { locked: true, mode: "locked", unlock_method: "locked" })); syncAuthStatus("locked");
+  }
   function renderSummary(summary) {
     const s = summary || state.lastSummary || {}; state.lastSummary = s;
-    const total = Number(s.total_targets ?? 0), hasSched = s.cron_health_pct !== null && s.cron_health_pct !== undefined && total > 0;
-    const pct = Number(s.cron_health_pct), clamped = hasSched && Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
-    $("kpiUptimeVal").textContent = hasSched ? clamped.toFixed(1) + "%" : "—";
-    $("kpiUptimeProgress").setAttribute("aria-valuenow", String(Math.round(clamped))); $("kpiUptimeBar").setAttribute("width", String(clamped));
+    const total = Number(s.total_targets ?? 0), hasSched = s.cron_health_pct !== null && s.cron_health_pct !== undefined && total > 0, pct = Number(s.cron_health_pct), clamped = hasSched && Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
+    $("kpiUptimeVal").textContent = hasSched ? clamped.toFixed(1) + "%" : "—"; $("kpiUptimeProgress").setAttribute("aria-valuenow", String(Math.round(clamped))); $("kpiUptimeBar").setAttribute("width", String(clamped));
     const card = $("kpiUptimeCard"); if (card) { if (hasSched) card.setAttribute("data-state", clamped >= 95 ? "ok" : clamped >= 80 ? "warn" : "fault"); else card.removeAttribute("data-state"); }
     $("kpiUptimeMeta").textContent = hasSched ? ((s.healthy_targets ?? 0) + " of " + total + " targets healthy") : "No scheduled checks yet";
-    const alerts = Number(s.active_alerts ?? 0), dests = destsApi() ? destsApi().getDestinations() : [];
-    $("kpiProblemsVal").textContent = String(alerts); $("kpiProblemsMeta").textContent = alerts > 0 ? "Targets needing attention" : "All targets healthy";
-    $("kpiDestinationsVal").textContent = String(state.destinationsLoaded ? dests.length : Number(s.saved_destinations ?? 0));
-    $("kpiDestinationsMeta").textContent = state.destinationsLoaded ? (dests.filter((d) => d.pinned).length + " pinned · " + dests.filter((d) => d.monitor_enabled).length + " monitored") : "Saved check targets";
+    const alerts = Number(s.active_alerts ?? 0), dests = destsApi() ? destsApi().getDestinations() : []; $("kpiProblemsVal").textContent = String(alerts); $("kpiProblemsMeta").textContent = alerts > 0 ? "Targets needing attention" : "All targets healthy";
+    $("kpiDestinationsVal").textContent = String(state.destinationsLoaded ? dests.length : Number(s.saved_destinations ?? 0)); $("kpiDestinationsMeta").textContent = state.destinationsLoaded ? (dests.filter((d) => d.pinned).length + " pinned · " + dests.filter((d) => d.monitor_enabled).length + " monitored") : "Saved check targets";
     const usedMb = Number(s.archive_mb), maxMb = Number(s.archive_max_mb), jobCount = Number(s.retained_jobs ?? 0), retDays = Number(s.retention_days);
     $("kpiHistorySizeVal").textContent = Number.isFinite(usedMb) ? (maxMb > 0 ? usedMb.toFixed(1) + " MB of " + Math.round(maxMb) + " MB" : usedMb.toFixed(1) + " MB") : "—";
     $("kpiHistorySizeMeta").textContent = jobCount + (jobCount === 1 ? " saved run" : " saved runs") + (Number.isFinite(retDays) && retDays > 0 ? " (" + Math.round(retDays) + "d limit)" : "");
@@ -296,9 +296,9 @@
     announce(txt);
   }
   function setCalmCancelled(surface, runSeq) {
-    if (surface === "drawer") { if ($("jobDrawerSummary")) $("jobDrawerSummary").textContent = "Run cancelled by operator."; return announce("Run cancelled by operator."); }
+    if (surface === "drawer") { if ($("jobDrawerSummary")) $("jobDrawerSummary").textContent = "Run cancelled by user."; return announce("Run cancelled by user."); }
     if (runSeq != null && runSeq !== state.liveJobSeq) return; state.liveJobSeq += 1; clearRunSubBadges(); setStatusPill($("runStatusBadge"), "Cancelled", "muted");
-    if ($("runResultDuration")) $("runResultDuration").textContent = "Cancelled"; if ($("runResultSummary")) $("runResultSummary").textContent = "Run cancelled by operator."; announce("Run cancelled by operator.");
+    if ($("runResultDuration")) $("runResultDuration").textContent = "Cancelled"; if ($("runResultSummary")) $("runResultSummary").textContent = "Run cancelled by user."; announce("Run cancelled by user.");
   }
   function finishToolRun(toolId, expectedEntry) {
     const entry = state.runningRuns.get(toolId); if (!entry || (expectedEntry && entry !== expectedEntry)) return;
@@ -317,9 +317,7 @@
     const controller = typeof globalScope.AbortController === "function" ? new globalScope.AbortController() : { signal: undefined, abort() {} };
     const startMs = Date.now(), entry = { controller, startMs, toolName: payload.tool, target: payload.target, timerId: 0 };
     entry.timerId = globalScope.setInterval(() => { if (state.activeTool !== toolId) return; const t = ((Date.now() - startMs) / 1000).toFixed(1) + "s"; if ($("cmdRunTimer")) $("cmdRunTimer").textContent = t; if ($("runProgressTimer")) $("runProgressTimer").textContent = t; }, 100);
-    state.runningRuns.set(toolId, entry); if (railApi()) railApi().setRunningTools(new Set(state.runningRuns.keys()));
-    if (state.activeTool === toolId) { syncActiveRunUI(); clearRunSubBadges(); setStatusPill($("runStatusBadge"), "Running", "warn"); }
-    announce("Running " + getCheckLabel(payload.tool) + "...");
+    state.runningRuns.set(toolId, entry); if (railApi()) railApi().setRunningTools(new Set(state.runningRuns.keys())); if (state.activeTool === toolId) { syncActiveRunUI(); clearRunSubBadges(); setStatusPill($("runStatusBadge"), "Running", "warn"); } announce("Running " + getCheckLabel(payload.tool) + "...");
     try {
       const r = await apiFetch("./api/run", { method: "POST", bodyObj: Object.assign({ style: "json" }, payload), signal: controller.signal });
       if (state.mode !== "live" || state.runningRuns.get(toolId) !== entry) return null;
@@ -329,8 +327,7 @@
       if (canRecord) targetComboApi()?.recordRecentTarget(payload.target, payload.tool); announce("Completed " + getCheckLabel(payload.tool) + "."); loadLiveWorkspace(); return r.data;
     } catch (err) {
       if (state.mode !== "live" || state.runningRuns.get(toolId) !== entry) return null;
-      if (err && err.name === "AbortError") { if (state.activeTool === toolId) setCalmCancelled("main"); return null; }
-      state.toolOutcomes.delete(toolId); if (state.activeTool === toolId) failActiveRun("Network error while running check."); return null;
+      if (err && err.name === "AbortError") { if (state.activeTool === toolId) setCalmCancelled("main"); return null; } state.toolOutcomes.delete(toolId); if (state.activeTool === toolId) failActiveRun("Network error while running check."); return null;
     } finally { finishToolRun(toolId, entry); }
   }
   function applyDemoRange(range) {
@@ -359,20 +356,22 @@
     selectTool(action); state.autoFilledTarget = ""; const tgt = (action === "ip-calc" || action === "subnet-scan") ? (s.pivotCIDR || s.pivotTarget) : s.pivotTarget;
     if ($("targetInput") && tgt) $("targetInput").value = tgt; executeRun(buildToolRequest(action), { toolId: action });
   }
-  const unlockErrorMsg = (r) => (r && (r.res.status === 429 || r.data.locked_out)) ? "Too many failed attempts. Try again shortly." : "Invalid operator passphrase.";
-  function enterLiveWorkspace(r) {
+  const unlockErrorMsg = (r) => (r && (r.res.status === 429 || r.data.locked_out)) ? "Too many failed attempts. Try again shortly." : "Invalid passphrase.";
+  function enterLiveWorkspace(raw) {
+    const rawData = (raw && raw.res && raw.data !== undefined) ? raw.data : (raw || null);
+    const hasFullStatus = Boolean(rawData && rawData.passkeys_eligible !== undefined && rawData.passkey_count !== undefined);
+    const deadbolt = rawData ? (rawData.enabled !== false && rawData.deadbolt_enabled !== false && rawData.unlock_method !== "open") : state.deadboltEnabled;
     if ($("targetInput") && $("targetInput").value.trim() === state.autoFilledTarget) $("targetInput").value = "";
-    state.autoFilledTarget = ""; setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false);
+    state.autoFilledTarget = ""; setStudioModeUI("live", deadbolt); if (rawData) applyAuthStatus(rawData); if (!hasFullStatus) syncAuthStatus("live");
     const startTool = initialToolFromHash(); loadLiveWorkspace(); selectTool(startTool); if (startTool !== "info") ensureLiveSubnetPrefill();
   }
   async function handleUnlockSubmit(ev) {
     ev.preventDefault(); const passInput = $("passphraseInput"), candidate = passInput.value.trim(), btn = $("unlockSubmitBtn");
-    if (!syncValidity(passInput, candidate ? "" : "Enter the operator passphrase.")) return passInput.focus();
-    btn.setAttribute("aria-busy", "true");
+    if (!syncValidity(passInput, candidate ? "" : "Enter the passphrase.")) return passInput.focus(); btn.setAttribute("aria-busy", "true");
     try {
       const r = await apiFetch("./api/unlock", { method: "POST", bodyObj: { passphrase: candidate }, skipAuthRedirect: true });
       if (!r.res.ok || r.data.locked === true) { const msg = unlockErrorMsg(r); syncValidity(passInput, msg); announce(msg); return passInput.focus(); }
-      if ($("unlockForm")) $("unlockForm").reset(); syncValidity(passInput, ""); announce("Network studio unlocked."); enterLiveWorkspace(r);
+      if ($("unlockForm")) $("unlockForm").reset(); syncValidity(passInput, ""); announce("Network studio unlocked."); enterLiveWorkspace(r.data);
     } catch (_) { syncValidity(passInput, "Unable to reach studio unlock endpoint."); } finally { btn.setAttribute("aria-busy", "false"); }
   }
   function bindCommandAndLanEvents() {
@@ -424,33 +423,29 @@
   function wirePopoverPair(btnId, popId, alignEnd) {
     const btn = $(btnId), pop = $(popId); if (!btn || !pop) return;
     const isNative = isNativePopover(), isOpen = () => (isNative ? pop.matches(":popover-open") : pop.classList.contains("is-open")), clamp = () => clampPopover(btn, pop, alignEnd);
-    if (!isNative) {
-      btn.addEventListener("click", () => { const open = !isOpen(); pop.classList.toggle("is-open", open); btn.setAttribute("aria-expanded", String(open)); if (open) clamp(); else clearPopoverPos(pop); });
-      document.addEventListener("click", (ev) => { const p = typeof ev.composedPath === "function" ? ev.composedPath() : [ev.target]; if (isOpen() && !p.includes(pop) && !p.includes(btn)) closePopover(btnId, popId); });
-    }
+    if (!isNative) { btn.addEventListener("click", () => { const open = !isOpen(); pop.classList.toggle("is-open", open); btn.setAttribute("aria-expanded", String(open)); if (open) clamp(); else clearPopoverPos(pop); }); document.addEventListener("click", (ev) => { const p = typeof ev.composedPath === "function" ? ev.composedPath() : [ev.target]; if (isOpen() && !p.includes(pop) && !p.includes(btn)) closePopover(btnId, popId); }); }
     pop.addEventListener("toggle", (ev) => { const open = ev.newState === "open"; btn.setAttribute("aria-expanded", String(open)); if (open) globalScope.requestAnimationFrame(clamp); else clearPopoverPos(pop); });
-    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && isOpen()) { if (!isNative) closePopover(btnId, popId); globalScope.requestAnimationFrame(() => btn.focus({ preventScroll: true })); } });
-    globalScope.addEventListener("resize", () => { if (isOpen()) clamp(); });
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && isOpen()) { if (!isNative) closePopover(btnId, popId); globalScope.requestAnimationFrame(() => btn.focus({ preventScroll: true })); } }); globalScope.addEventListener("resize", () => { if (isOpen()) clamp(); });
   }
   function initAppearanceControls() {
     on("themeOptionGroup", "click", (ev) => { const opt = ev.target.closest("[data-theme-opt]"); if (opt) applyTheme(opt.getAttribute("data-theme-opt")); });
-    wireSegmented("densityToggle", "data-density", applyDensity); wirePopoverPair("appearanceBtn", "appearancePopover", true); wirePopoverPair("demoBadgeBtn", "demoModePopover", false);
+    on("densityToggle", "click", (ev) => { const opt = ev.target.closest("[data-density-opt], [data-density]"); if (opt) applyDensity(opt.getAttribute("data-density-opt") || opt.getAttribute("data-density")); });
+    wirePopoverPair("demoBadgeBtn", "demoModePopover", false);
     globalScope.addEventListener("storage", (ev) => { if (ev.key === null || OAW_THEME_KEYS.indexOf(ev.key) >= 0) syncThemeDom((ev.newValue && THEMES[ev.newValue] === 1) ? ev.newValue : (readSyncedTheme() || "white")); if (ev.key === null || ev.key === DENSITY_KEY) applyDensity(storeVal(DENSITY_KEY) || "d2"); });
-    const onThemeEvent = (ev) => { const next = ev && ev.detail && ev.detail.theme; if (THEMES[next] === 1 && next !== document.documentElement.dataset.theme) syncThemeDom(next); };
-    ["netutils-theme-changed", "oaw:theme-change", "v9-theme-changed"].forEach((name) => globalScope.addEventListener(name, onThemeEvent));
+    const onThemeEvent = (ev) => { const next = ev && ev.detail && ev.detail.theme; if (THEMES[next] === 1 && next !== document.documentElement.dataset.theme) syncThemeDom(next); }; ["netutils-theme-changed", "oaw:theme-change", "v9-theme-changed"].forEach((name) => globalScope.addEventListener(name, onThemeEvent));
   }
   function exitDemoMode(ev) {
-    if (ev) ev.preventDefault(); closeAllPopovers(); if (globalScope.NETUTILS_STATIC_DEMO === true) return globalScope.location.assign("../");
+    if (ev) ev.preventDefault(); closeAllPopovers(); globalScope.NetUtilsProfile?.closeDrawer?.(); if (globalScope.NETUTILS_STATIC_DEMO === true) return globalScope.location.assign("../");
     const u = new URL(globalScope.location.href); if (u.searchParams.has("demo")) { u.searchParams.delete("demo"); return globalScope.location.assign("./" + u.search + u.hash); }
-    apiFetch("./api/status", { skipAuthRedirect: true }).then((r) => { if (!r.res.ok || r.data.locked === true) enterLockedMode(""); else enterLiveWorkspace(r); }).catch(() => globalScope.location.assign("./"));
+    apiFetch("./api/status", { skipAuthRedirect: true }).then((r) => { if (!r.res.ok || r.data.locked === true) enterLockedMode("", r.res.ok ? r.data : null); else enterLiveWorkspace(r.data); }).catch(() => globalScope.location.assign("./"));
   }
   function bindGlobalEvents() {
     initAppearanceControls(); wireSegmented("viewModeGroup", "data-view-mode", (m) => { state.userViewMode = true; setViewMode(m, true); });
     wireSegmented("lanSegmentGroup", "data-segment", (seg) => { state.lanSegment = seg; refreshLanView(); });
     wireSegmented("historyRangeGroup", "data-range", (r) => { state.userSelectedRange = true; state.historyRange = r; if (state.mode === "demo") applyDemoRange(r); else loadLiveWorkspace(); });
-    wireRequired($("passphraseInput"), "Enter the operator passphrase."); wireRequired($("targetInput"), "Enter a destination host or IP.");
+    wireRequired($("passphraseInput"), "Enter the passphrase."); wireRequired($("targetInput"), "Enter a destination host or IP.");
     on("unlockForm", "submit", handleUnlockSubmit); on("exitDemoLink", "click", exitDemoMode);
-    on("lockModeBtn", "click", async () => { closeAllPopovers(); const act = $("lockModeBtn").getAttribute("data-action"); if (act === "live") exitDemoMode(); else if (act === "demo") globalScope.location.assign("?demo=1"); else if (act === "lock") { try { await apiFetch("./api/lock", { method: "POST", skipAuthRedirect: true }); } finally { enterLockedMode(""); } } });
+    globalScope.addEventListener("netutils:unlocked", (ev) => { if (state.mode !== "live") enterLiveWorkspace((ev && ev.detail) || null); });
     const jumpWatcher = (secId) => { selectTool("watcher"); globalScope.requestAnimationFrame(() => { if (resultsApi()) resultsApi().focusTargetSection($(secId)); }); };
     on("kpiUptimeCard", "click", () => jumpWatcher("cronHealthCard")); on("kpiProblemsCard", "click", () => jumpWatcher("cronHealthCard")); on("kpiHistoryCard", "click", () => jumpWatcher("jobArchiveCard"));
     on("kpiDestinationsCard", "click", () => { closeAllPopovers(); if (destsApi()) { if (!destsApi().getDestinations().length) destsApi().openEditor({}); else destsApi().openManager(); } });
@@ -460,7 +455,7 @@
   }
   function initialToolFromHash() { const m = String(globalScope.location.hash || "").match(/tool=([a-z0-9-]+)/i); return m && ((railApi() && railApi().byId && railApi().byId[m[1]]) || TOOL_EXTRA[m[1]] || m[1] === "info" || m[1] === "watcher") ? m[1] : "info"; }
   function hydrateDemoSnapshot(snap) {
-    state.demoSnapshot = snap || {}; if (snap.banner && $("demoBannerText")) $("demoBannerText").textContent = snap.banner; setStudioModeUI("demo", false);
+    state.demoSnapshot = snap || {}; if (snap.banner && $("demoBannerText")) $("demoBannerText").textContent = snap.banner; setStudioModeUI("demo", false); globalScope.NetUtilsPasskeys?.applyStatusPayload?.({ mode: "demo", locked: false });
     targetComboApi()?.setServerRecents(Array.isArray(snap && snap.recent_targets) ? snap.recent_targets : []);
     if (destsApi()) destsApi().setDestinations(snap.destinations || []); renderSummary(snap.summary); if (snap.lan_inventory) ingestLanData(snap.lan_inventory);
     if (!state.userSelectedRange) { state.historyRange = (snap && snap.cron && snap.cron.warmup) ? "24h" : ((snap && snap.cron && snap.cron.range) || "30d"); syncHistoryRangeUI(state.historyRange); }
@@ -489,9 +484,11 @@
       onShowOutcome: (out, dest, runSeq) => { if (runSeq != null && runSeq !== state.liveJobSeq) return; if (resultsApi()) resultsApi().renderOutcome(out, true); }, onRunError: (msg, runSeq) => failActiveRun(msg, runSeq), onDestinationsChanged: () => { state.destinationsLoaded = true; renderSummary(state.lastSummary); }
     });
     targetComboApi()?.init({ getToolId: () => state.activeTool, getCheckLabel, getDestinations: () => (destsApi() ? destsApi().getDestinations() : []), isAutoFilled: () => Boolean(state.autoFilledTarget && $("targetInput") && $("targetInput").value.trim() === state.autoFilledTarget), onClearAutoFilled: () => { state.autoFilledTarget = ""; }, onSelect: () => { state.autoFilledTarget = ""; syncValidity($("targetInput"), ""); syncSchemeAndOptions(state.activeTool, $("cmdModeSelect") ? $("cmdModeSelect").value : ""); }, onDecompose: () => { state.autoFilledTarget = ""; syncValidity($("targetInput"), ""); syncSchemeAndOptions(state.activeTool, $("cmdModeSelect") ? $("cmdModeSelect").value : ""); } });
+    globalScope.NetUtilsPasskeys?.init?.({ apiFetch, mode: state.mode, onUnlocked: (data) => enterLiveWorkspace(data || null) });
+    globalScope.NetUtilsProfile?.init?.({ apiFetch, mode: state.mode, deadboltEnabled: state.deadboltEnabled, announce, onLocked: () => enterLockedMode("Studio locked. Unlock to resume."), onExitDemo: () => exitDemoMode() });
     bindCommandAndLanEvents(); bindGlobalEvents();
     if (urlParams.get("demo") === "1" || globalScope.NETUTILS_STATIC_DEMO === true) { const pre = globalScope.__DEMO_SNAPSHOT__ || globalScope.NETUTILS_DEMO_SNAPSHOT; if (pre) return hydrateDemoSnapshot(pre); try { let res = await globalScope.fetch("./api/demo_snapshot", { headers: { Accept: "application/json" } }); if (!res.ok) res = await globalScope.fetch("./demo_snapshots/demo_snapshot.json", { headers: { Accept: "application/json" } }); hydrateDemoSnapshot(await res.json()); } catch (_) { announce("Unable to load sample workspace data."); } return; }
-    try { let r = await apiFetch("./api/status", { skipAuthRedirect: true }); if (r.res.ok && r.data.locked === true && urlPassphrase) { r = await apiFetch("./api/unlock", { method: "POST", bodyObj: { passphrase: urlPassphrase }, skipAuthRedirect: true }); if (!r.res.ok || r.data.locked === true) return enterLockedMode(unlockErrorMsg(r)); } if (!r.res.ok || r.data.locked === true) return enterLockedMode(""); enterLiveWorkspace(r); } catch (_) { enterLockedMode(""); }
+    try { let r = await apiFetch("./api/status", { skipAuthRedirect: true }); const initStatus = r.res.ok ? r.data : null; if (r.res.ok && r.data.locked === true && urlPassphrase) { r = await apiFetch("./api/unlock", { method: "POST", bodyObj: { passphrase: urlPassphrase }, skipAuthRedirect: true }); if (!r.res.ok || r.data.locked === true) return enterLockedMode(unlockErrorMsg(r), initStatus); } if (!r.res.ok || r.data.locked === true) return enterLockedMode("", (r.res.ok && r.data) || initStatus); enterLiveWorkspace(r.data); } catch (_) { enterLockedMode(""); }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })(typeof window !== "undefined" ? window : globalThis);

@@ -99,7 +99,7 @@
   }
 
   function applyCalmCancelStatus(surface, msg) {
-    const text = msg || "Run cancelled by operator.";
+    const text = msg || "Run cancelled by user.";
     if (surface === "drawer") {
       const sum = $("jobDrawerSummary");
       if (sum) sum.textContent = text;
@@ -196,7 +196,7 @@
         try { controller.abort(); } catch (_) {}
         cleanupSurface(surface, runObj);
         if (silent) return;
-        const msg = "Run cancelled by operator.";
+        const msg = "Run cancelled by user.";
         if (typeof cfgOpts.onCancel === "function") cfgOpts.onCancel({ surface, id, message: msg });
         if (!cfgOpts.skipDefaultCancelStatus) applyCalmCancelStatus(surface, msg);
       }

@@ -147,7 +147,12 @@ CREATE INDEX IF NOT EXISTS idx_jobs_source_created ON jobs(source, created_at);
 CREATE INDEX IF NOT EXISTS idx_cron_incidents_created_at ON cron_incidents(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_cron_incidents_expires_at ON cron_incidents(expires_at);
 CREATE INDEX IF NOT EXISTS idx_saved_destinations_pinned ON saved_destinations(pinned DESC, updated_at DESC);
-CREATE INDEX IF NOT EXISTS idx_lan_devices_ip ON lan_devices(ip);`
+CREATE INDEX IF NOT EXISTS idx_lan_devices_ip ON lan_devices(ip);
+CREATE TABLE IF NOT EXISTS webauthn_credentials (id TEXT PRIMARY KEY, rp_id TEXT NOT NULL, user_id TEXT NOT NULL, name TEXT NOT NULL, algorithm INTEGER NOT NULL, public_key_cose TEXT NOT NULL, aaguid TEXT NOT NULL DEFAULT '', device_type TEXT NOT NULL DEFAULT 'multiDevice', backed_up INTEGER NOT NULL DEFAULT 0, transports_json TEXT NOT NULL DEFAULT '[]', sign_count INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_used_at INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_webauthn_rp_id ON webauthn_credentials(rp_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS trusted_ips (id TEXT PRIMARY KEY, cidr TEXT NOT NULL UNIQUE, label TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_trusted_ips_created ON trusted_ips(created_at ASC);
+CREATE TABLE IF NOT EXISTS studio_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL);`
 	insertJobSQL = `INSERT INTO jobs (job_id, tool_name, target, source, status, summary, payload_json, ascii_default, duration_ms, created_at, expires_at, is_incident, down_aged) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(job_id) DO UPDATE SET tool_name=excluded.tool_name, target=excluded.target, source=excluded.source, status=excluded.status, summary=excluded.summary, payload_json=excluded.payload_json, ascii_default=excluded.ascii_default, duration_ms=excluded.duration_ms, created_at=excluded.created_at, expires_at=excluded.expires_at, is_incident=excluded.is_incident, down_aged=excluded.down_aged;`
 	getJobSQL    = `SELECT job_id, tool_name, target, source, status, summary, payload_json, ascii_default, duration_ms, created_at, expires_at, is_incident, down_aged FROM jobs WHERE job_id = ?;`
 	listJobsSQL  = `SELECT job_id, tool_name, target, source, status, summary, payload_json, ascii_default, duration_ms, created_at, expires_at, is_incident, down_aged FROM jobs WHERE ` + jobFilterWhereClause + ` ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?;`

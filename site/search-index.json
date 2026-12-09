@@ -627,22 +627,22 @@
       "category": "Why & First Run",
       "path": "./docs/#doc-overview",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-overview",
-      "summary": "Problem space, MCP + Network Studio workflow, and core v2.5.1 capabilities.",
+      "summary": "Problem space, MCP + Network Studio workflow, and core v2.6.0 capabilities.",
       "keywords": [
         "overview",
-        "v2.5.1",
+        "v2.6.0",
         "studio",
         "recipes",
         "38",
         "tools",
         "mcp",
+        "passkeys",
+        "user",
+        "profile",
         "docs",
         "why",
         "first",
-        "run",
-        "problem",
-        "space",
-        "network"
+        "run"
       ],
       "chapterId": "doc-overview"
     },
@@ -684,7 +684,7 @@
       "category": "Overview",
       "path": "./docs/#two-surfaces-one-diagnostic-core",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#two-surfaces-one-diagnostic-core",
-      "summary": "Surface Primary Audience Key Strengths Network Studio ( /web ) Operators in desktop, foldable, and mobile browsers 1440px / 900px / 390px OAW Design workbench, Saved + Recent...",
+      "summary": "Surface Primary Audience Key Strengths Network Studio ( /web ) Users in desktop, foldable, and mobile browsers 1440px / 900px / 390px OAW Design workbench, unified User Profile...",
       "keywords": [
         "docs",
         "two-surfaces-one-diagnostic-core",
@@ -742,7 +742,7 @@
       "category": "Why & First Run",
       "path": "./docs/#doc-concepts",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-concepts",
-      "summary": "Auto (HTTP + HTTPS) redirects, Three-Tier ASCII, Saved Destinations & Passphrase Unlock.",
+      "summary": "Auto (HTTP + HTTPS) redirects, Three-Tier ASCII, Saved Destinations, Passphrase & Passkey Unlock.",
       "keywords": [
         "concepts",
         "auto",
@@ -751,13 +751,13 @@
         "destinations",
         "passphrase",
         "unlock",
+        "passkeys",
         "deadbolt",
         "watcher",
         "docs",
         "use",
         "cases",
-        "core",
-        "why"
+        "core"
       ],
       "chapterId": "doc-concepts"
     },
@@ -770,7 +770,7 @@
       "category": "Use Cases & Core Concepts",
       "path": "./docs/#1-smart-target-handling-auto-http-https",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#1-smart-target-handling-auto-http-https",
-      "summary": "Rather than making operators memorize whether a tool wants a bare IP, CIDR, or URL scheme, Network Studio uses a single shared target input ( #targetInput , format hint...",
+      "summary": "Rather than making users memorize whether a tool wants a bare IP, CIDR, or URL scheme, Network Studio uses a single shared target input ( #targetInput , format hint Hostname...",
       "keywords": [
         "docs",
         "1-smart-target-handling-auto-http-https",
@@ -878,20 +878,21 @@
       "subsectionId": "4-saved-destinations-recent-targets-pinned-sweeps"
     },
     {
-      "id": "docs-5-two-doorway-security-deadbolt-two-tick-watcher",
-      "title": "5. Two-Doorway Security, Deadbolt & Two-Tick Watcher",
+      "id": "docs-5-two-doorway-security-multi-mode-deadbolt-two-tick-watcher",
+      "title": "5. Two-Doorway Security, Multi-Mode Deadbolt & Two-Tick Watcher",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Docs",
       "category": "Use Cases & Core Concepts",
-      "path": "./docs/#5-two-doorway-security-deadbolt-two-tick-watcher",
-      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#5-two-doorway-security-deadbolt-two-tick-watcher",
+      "path": "./docs/#5-two-doorway-security-multi-mode-deadbolt-two-tick-watcher",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#5-two-doorway-security-multi-mode-deadbolt-two-tick-watcher",
       "summary": "Two Doorways : Remote clients authenticate on /{PATH_SECRET}/mcp (and /web ), while local LAN appliances can use /lan/{LAN_MCP_TOKEN}/mcp or /sse guarded by RFC1918 source...",
       "keywords": [
         "docs",
-        "5-two-doorway-security-deadbolt-two-tick-watcher",
+        "5-two-doorway-security-multi-mode-deadbolt-two-tick-watcher",
         "two-doorway",
         "security",
+        "multi-mode",
         "deadbolt",
         "two-tick",
         "watcher",
@@ -900,11 +901,10 @@
         "core",
         "concepts",
         "two",
-        "doorways",
-        "remote"
+        "doorways"
       ],
       "chapterId": "doc-concepts",
-      "subsectionId": "5-two-doorway-security-deadbolt-two-tick-watcher"
+      "subsectionId": "5-two-doorway-security-multi-mode-deadbolt-two-tick-watcher"
     },
     {
       "id": "docs-doc-quickstart",
@@ -972,7 +972,7 @@
       "category": "Quickstart & MCP Client Setup",
       "path": "./docs/#2-start-the-server",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#2-start-the-server",
-      "summary": "Option A: 2-Minute Docker Run (Recommended) Use ghcr.io/frankxlt/mcp-adv-netutils:2.5.1 with NET_RAW for ICMP ping/traceroute and a persistent /data volume for the SQLite job...",
+      "summary": "Option A: 2-Minute Docker Run (Recommended) Use ghcr.io/frankxlt/mcp-adv-netutils:2.6.0 with NET_RAW for ICMP ping/traceroute and a persistent /data volume for the SQLite job...",
       "keywords": [
         "docs",
         "2-start-the-server",
@@ -1253,6 +1253,35 @@
       "subsectionId": "6-continuous-watchlist-two-tick-alerts"
     },
     {
+      "id": "docs-7-user-profile-passkeys-trusted-local-ips",
+      "title": "7. User Profile, Passkeys & Trusted Local IPs",
+      "pillar": "projects",
+      "project": "Advanced Network Utilities",
+      "section": "Docs",
+      "category": "Everyday Workflows",
+      "path": "./docs/#7-user-profile-passkeys-trusted-local-ips",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#7-user-profile-passkeys-trusted-local-ips",
+      "summary": "When Deadbolt ( PASS_HASH ) is enabled, open the topbar User Profile slide-over drawer ( <dialog id=\"userProfileDrawer\"> ) in /web Network Studio to manage daily access and...",
+      "keywords": [
+        "docs",
+        "7-user-profile-passkeys-trusted-local-ips",
+        "user",
+        "profile",
+        "passkeys",
+        "trusted",
+        "local",
+        "ips",
+        "everyday",
+        "workflows",
+        "when",
+        "deadbolt",
+        "pass_hash",
+        "enabled"
+      ],
+      "chapterId": "doc-everyday-workflows",
+      "subsectionId": "7-user-profile-passkeys-trusted-local-ips"
+    },
+    {
       "id": "docs-doc-studio-tour",
       "title": "Reading Network Studio & Terminal Cards",
       "pillar": "projects",
@@ -1261,53 +1290,53 @@
       "category": "Workflows",
       "path": "./docs/#doc-studio-tour",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-studio-tour",
-      "summary": "Annotated 1440px, 900px, and 390px Studio captures, ASCII tiers, and practical metric callouts.",
+      "summary": "Annotated 1440px, 900px, and 390px Studio captures, User Profile Slide-Over Drawer, ASCII tiers, and practical metric callouts.",
       "keywords": [
         "studio",
         "screenshots",
         "foldable",
         "mobile",
+        "user",
+        "profile",
+        "slide-over",
+        "drawer",
         "practical",
         "action",
         "echart",
         "combobox",
         "docs",
-        "reading",
-        "network",
-        "terminal",
-        "cards",
-        "workflows"
+        "reading"
       ],
       "chapterId": "doc-studio-tour"
     },
     {
-      "id": "docs-1-responsive-layout-navigation",
-      "title": "1. Responsive Layout & Navigation",
+      "id": "docs-1-responsive-layout-navigation-user-profile-drawer",
+      "title": "1. Responsive Layout, Navigation & User Profile Drawer",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Docs",
       "category": "Reading Network Studio & Terminal Cards",
-      "path": "./docs/#1-responsive-layout-navigation",
-      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#1-responsive-layout-navigation",
+      "path": "./docs/#1-responsive-layout-navigation-user-profile-drawer",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#1-responsive-layout-navigation-user-profile-drawer",
       "summary": "Network Studio adapts across three calibrated breakpoints without hiding core diagnostic controls: Desktop ( 1440px ) : A pinnable 20-item left rail organized into five...",
       "keywords": [
         "docs",
-        "1-responsive-layout-navigation",
+        "1-responsive-layout-navigation-user-profile-drawer",
         "responsive",
         "layout",
         "navigation",
+        "user",
+        "profile",
+        "drawer",
         "reading",
         "network",
         "studio",
         "terminal",
         "cards",
-        "adapts",
-        "across",
-        "three",
-        "calibrated"
+        "adapts"
       ],
       "chapterId": "doc-studio-tour",
-      "subsectionId": "1-responsive-layout-navigation"
+      "subsectionId": "1-responsive-layout-navigation-user-profile-drawer"
     },
     {
       "id": "docs-2-host-info-24-led-occupancy-strip",
@@ -1492,22 +1521,22 @@
       "category": "Architecture",
       "path": "./docs/#doc-architecture",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-architecture",
-      "summary": "Two-Doorway transport isolation, 5-layer Deadbolt security lock, SSRF TargetGuard, SQLite history store & Go layout.",
+      "summary": "Two-Doorway transport isolation, One-Tap Passkeys, Trusted Local IPs, Manual Deadbolt Hold, SSRF TargetGuard, SQLite history store & Go layout.",
       "keywords": [
         "architecture",
         "security",
         "two-doorway",
         "deadbolt",
+        "manual",
+        "hold",
+        "passkeys",
+        "trusted",
+        "local",
+        "ips",
         "targetguard",
         "sqlite",
         "svg",
-        "docs",
-        "system",
-        "transport",
-        "isolation",
-        "5-layer",
-        "lock",
-        "ssrf"
+        "docs"
       ],
       "chapterId": "doc-architecture"
     },
@@ -1541,33 +1570,33 @@
       "subsectionId": "1-two-doorway-http-topology-single-binary-core"
     },
     {
-      "id": "docs-2-five-layer-passphrase-deadbolt",
-      "title": "2. Five-Layer Passphrase Deadbolt",
+      "id": "docs-2-five-layer-deadbolt-passkeys-trusted-local-ips",
+      "title": "2. Five-Layer Deadbolt, Passkeys & Trusted Local IPs",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Docs",
       "category": "System Architecture & Security",
-      "path": "./docs/#2-five-layer-passphrase-deadbolt",
-      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#2-five-layer-passphrase-deadbolt",
-      "summary": "When PASS_HASH ( NETUTILS_PASS_HASH , a 64-character lowercase SHA-256 hex digest) is configured, sensitive operations fail closed until unlocked: Constant-Time Passphrase &...",
+      "path": "./docs/#2-five-layer-deadbolt-passkeys-trusted-local-ips",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#2-five-layer-deadbolt-passkeys-trusted-local-ips",
+      "summary": "When PASS_HASH ( NETUTILS_PASS_HASH , a 64-character lowercase SHA-256 hex digest) is configured, sensitive operations fail closed until unlocked via passphrase, WebAuthn...",
       "keywords": [
         "docs",
-        "2-five-layer-passphrase-deadbolt",
+        "2-five-layer-deadbolt-passkeys-trusted-local-ips",
         "five-layer",
-        "passphrase",
         "deadbolt",
+        "passkeys",
+        "trusted",
+        "local",
+        "ips",
         "system",
         "architecture",
         "security",
         "when",
         "pass_hash",
-        "netutils_pass_hash",
-        "64-character",
-        "lowercase",
-        "sha-256"
+        "netutils_pass_hash"
       ],
       "chapterId": "doc-architecture",
-      "subsectionId": "2-five-layer-passphrase-deadbolt"
+      "subsectionId": "2-five-layer-deadbolt-passkeys-trusted-local-ips"
     },
     {
       "id": "docs-3-ssrf-targetguard-two-tick-watcher-30-day-sqlite-wal-store",
@@ -1636,12 +1665,14 @@
       "category": "Reference",
       "path": "./docs/#doc-deployment",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-deployment",
-      "summary": "Hardened Compose, reverse proxy routing, setcap binary, watchlist.yaml assertions & triage.",
+      "summary": "Hardened Compose, reverse proxy routing, trusted IPs/proxies, setcap binary, watchlist.yaml assertions & triage.",
       "keywords": [
         "deployment",
         "compose",
         "synology",
         "nginx",
+        "trusted-ips",
+        "trusted-proxies",
         "watchlist",
         "assertions",
         "troubleshooting",
@@ -1649,9 +1680,7 @@
         "docker",
         "cron",
         "watcher",
-        "reference",
-        "hardened",
-        "reverse"
+        "reference"
       ],
       "chapterId": "doc-deployment"
     },
@@ -1974,25 +2003,25 @@
       "subsectionId": "bundled-agent-skills-skills-skill-md"
     },
     {
-      "id": "docs-wave-4-roadmap-outlook-future-not-active-in-v2-5-1",
-      "title": "Wave 4 Roadmap Outlook (Future / Not Active in v2.5.1)",
+      "id": "docs-wave-4-roadmap-outlook-future-not-active-in-v2-6-0",
+      "title": "Wave 4 Roadmap Outlook (Future / Not Active in v2.6.0)",
       "pillar": "projects",
       "project": "Advanced Network Utilities",
       "section": "Docs",
       "category": "Tools, Environment & Bundled Skills",
-      "path": "./docs/#wave-4-roadmap-outlook-future-not-active-in-v2-5-1",
-      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#wave-4-roadmap-outlook-future-not-active-in-v2-5-1",
-      "summary": "Per ROADMAP.md , Wave 4 is a planned future milestone and is not active in v2.5.1 : On-Demand BPF SPAN / ERSPAN Capture : Time-, packet-, and CIDR-bounded passive packet...",
+      "path": "./docs/#wave-4-roadmap-outlook-future-not-active-in-v2-6-0",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#wave-4-roadmap-outlook-future-not-active-in-v2-6-0",
+      "summary": "Per ROADMAP.md , Wave 4 is a planned future milestone and is not active in v2.6.0 : On-Demand BPF SPAN / ERSPAN Capture : Time-, packet-, and CIDR-bounded passive packet...",
       "keywords": [
         "docs",
-        "wave-4-roadmap-outlook-future-not-active-in-v2-5-1",
+        "wave-4-roadmap-outlook-future-not-active-in-v2-6-0",
         "wave",
         "roadmap",
         "outlook",
         "future",
         "not",
         "active",
-        "v2.5.1",
+        "v2.6.0",
         "tools",
         "environment",
         "bundled",
@@ -2000,7 +2029,7 @@
         "roadmap.md"
       ],
       "chapterId": "doc-reference",
-      "subsectionId": "wave-4-roadmap-outlook-future-not-active-in-v2-5-1"
+      "subsectionId": "wave-4-roadmap-outlook-future-not-active-in-v2-6-0"
     },
     {
       "id": "docs-doc-changelog",
@@ -2011,10 +2040,11 @@
       "category": "Reference",
       "path": "./docs/#doc-changelog",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-changelog",
-      "summary": "Release history from v2.0.0 through v2.5.1 documenting ASCII v2.5, Studio & 38 MCP tools.",
+      "summary": "Release history from v2.0.0 through v2.6.0 documenting Passkeys, Trusted Local IPs, Manual Deadbolt Hold, User Profile drawer, Studio & 38 MCP tools.",
       "keywords": [
         "changelog",
         "releases",
+        "2.6.0",
         "2.5.1",
         "2.5.0",
         "2.4.0",
@@ -2025,8 +2055,7 @@
         "2.0.0",
         "docs",
         "reference",
-        "release",
-        "history"
+        "release"
       ],
       "chapterId": "doc-changelog"
     },
@@ -2047,6 +2076,35 @@
       ],
       "chapterId": "doc-changelog",
       "subsectionId": "unreleased"
+    },
+    {
+      "id": "docs-2-6-0-2026-12-09",
+      "title": "[2.6.0] - 2026-12-09",
+      "pillar": "projects",
+      "project": "Advanced Network Utilities",
+      "section": "Docs",
+      "category": "Changelog",
+      "path": "./docs/#2-6-0-2026-12-09",
+      "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#2-6-0-2026-12-09",
+      "summary": "Added One-Tap Passkey Unlock ( ES256 / EdDSA / RS256 ) : Pure-Go WebAuthn + CBOR verification ( CGO_ENABLED=0 ), permanent SQLite storage (exempt from 30-day retention reaper)...",
+      "keywords": [
+        "docs",
+        "2-6-0-2026-12-09",
+        "2.6.0",
+        "2026-12-09",
+        "changelog",
+        "added",
+        "one-tap",
+        "passkey",
+        "unlock",
+        "es256",
+        "eddsa",
+        "rs256",
+        "pure-go",
+        "webauthn"
+      ],
+      "chapterId": "doc-changelog",
+      "subsectionId": "2-6-0-2026-12-09"
     },
     {
       "id": "docs-2-5-1-2026-12-07",

@@ -6,21 +6,21 @@ Thank you for your interest in contributing to **Advanced Network Utilities** (`
 
 ## Architecture Overview
 
-`mcp-adv-netutils` is a pure-Go (`CGO_ENABLED=0`) MCP server, scheduled cron monitor, and embedded Operator Studio (`/web`) organized into cohesive internal packages:
+`mcp-adv-netutils` is a pure-Go (`CGO_ENABLED=0`) MCP server, scheduled cron monitor, and embedded Network Studio (`/web`) organized into cohesive internal packages:
 
 | Path | Responsibility |
 | :--- | :--- |
-| [`main.go`](main.go) | CLI flag parsing, runtime wiring, `--stdio` / `--http` / `--run-watchlist-once` startup, and shutdown lifecycle |
+| [`main.go`](main.go), [`config.go`](config.go) | CLI flag and environment parsing (`--trusted-ips`, `--trusted-proxies`, `--stdio`, `--http`, `--run-watchlist-once`), runtime wiring, and shutdown lifecycle |
 | [`internal/ping`](internal/ping) | ICMP echo and TCP fallback ping probes with per-call ID/sequence isolation |
 | [`internal/traceroute`](internal/traceroute) | Path tracing with strict target validation (`--` end-of-options) and bounded hop PTR lookups |
 | [`internal/probe`](internal/probe) | Active L2–L7 diagnostics (`arp_neighbor_sweep`, `mtu_path_probe`, `mtr_path_quality`, `mdns_ssdp_discover`, `split_dns_audit`, `snmp_switch_port`) |
 | [`internal/recipes`](internal/recipes) | Coordinated multi-probe Diagnostic Recipes (`recipe_*`) and run digest formatting (`render_run_digest`) |
 | [`internal/dispatch`](internal/dispatch) | Tool execution routing, concurrency bounds, and job lifecycle integration |
-| [`internal/store`](internal/store) | Pure-Go WAL SQLite archive (`netutils_jobs.db` via `modernc.org/sqlite`), Saved Destinations, TTL reaping, and size caps |
+| [`internal/store`](internal/store) | Pure-Go WAL SQLite archive (`netutils_jobs.db` via `modernc.org/sqlite`), Saved Destinations, permanent passkey/trusted-IP/profile storage (`auth_store.go`), TTL reaping, and size caps |
 | [`internal/cronmon`](internal/cronmon) | `robfig/cron/v3` watchlist scheduler, Saved Destination monitor sync, and Two-Tick Alert Hysteresis |
-| [`internal/security`](internal/security) | Passphrase Deadbolt (`PASS_HASH`), central CIDR Target Guard (`169.254.0.0/16` block), and anti-CSRF/anti-DNS-rebinding checks |
+| [`internal/security`](internal/security) | Passphrase Deadbolt (`PASS_HASH`), pure-Go WebAuthn/CBOR passkeys (`webauthn.go`, `cbor.go`), trusted IP & proxy CIDR resolution (`trusted_ips.go`), central CIDR Target Guard (`169.254.0.0/16` block), and anti-CSRF/anti-DNS-rebinding checks |
 | [`internal/transport`](internal/transport) | Two-Doorway HTTP routing (`/{PATH_SECRET}/mcp`, `/lan/{LAN_MCP_TOKEN}/mcp`, `/sse`, `/healthz`) and request boundary enforcement |
-| [`internal/webui`](internal/webui) | Embedded 4-theme Quiet UI Operator Studio (`//go:embed`) with Apache ECharts SVG views and `?demo=1` preview support |
+| [`internal/webui`](internal/webui) | Embedded 4-theme Quiet UI Network Studio (`//go:embed`) with User Profile/Passkey APIs (`profile_api.go`, `passkey_api.go`), Apache ECharts SVG views, and `?demo=1` preview support |
 | [`internal/server`](internal/server) | MCP server registration (33 tools), schema definitions, and handler wiring |
 
 Supporting core tool and formatting packages also live under `internal/` (`ascii`, `dns`, `http_ping`, `mac_lookup`, `port_scan`, `resolver`, `response`, `tls`, `utils`, `whois`, `wol`).
@@ -79,7 +79,7 @@ Run the full verification suite locally before opening a pull request. Every che
 
 - **Cohesive Module Sizing**: Keep Go and frontend source files **`<= 500` lines** (`<= 650` lines hard ceiling) and functions **`<= 100` lines**. Extract cohesive helper files rather than growing monoliths.
 - **No Raw Secrets or Private Network Data**: Never commit credentials, `PASS_HASH` / `PATH_SECRET` / `LAN_MCP_TOKEN` values, personal email addresses, internal hostnames, or private IP addresses in source files, tests, fixtures, or `watchlist.yaml`. Use depersonalized example data or RFC 5737 / `example.internal` placeholders in tests and `?demo=1` fixtures.
-- **Keep Workflows in Sync**: Whenever a contribution alters tool behavior, CLI flags, Saved Destinations, cron behavior, or `/web` Operator Studio flows, update [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md) alongside your code changes (and regenerate/verify the showcase if applicable).
+- **Keep Workflows in Sync**: Whenever a contribution alters tool behavior, CLI flags, Saved Destinations, cron behavior, or `/web` Network Studio flows, update [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md) alongside your code changes (and regenerate/verify the showcase if applicable).
 - **Formatting & Lints**: Follow `golangci.yaml` (`gofmt`, `gofumpt`, `goimports`, `gocritic`, `gosec`, `revive`, `wrapcheck`, etc.) and keep existing comments and docstrings intact unless your change modifies that behavior.
 
 ---

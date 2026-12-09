@@ -73,7 +73,7 @@ If `1500` fails with DF set while `1420` or `1280` passes, this indicates an **M
 1. **30-Hop `IP_RECVERR`, Parallel Per-TTL Waves & Multi-Path (ECMP) Aggregation**:
    - `traceroute`, `mtr_path_quality`, and `recipe_path_autopsy` probe up to **30 hops** in parallel per-TTL waves using Linux `IP_RECVERR` unprivileged error queues and **multi-path (ECMP) responder aggregation**.
    - Each probe uses a **unique per-hop / per-cycle `(ID, Seq)` tuple** for conntrack isolation so NAT gateways and stateful firewalls do not collide or misattribute replies across cycles.
-   - In `protocol: "auto"`, probes automatically step down **`ICMP -> TCP 443 -> TCP 80 -> UDP`** (`probe_mode`: `"icmp"`, `"tcp_443"`, `"tcp_80"`, `"udp"`), or operators can pin `"udp"`, `"icmp"`, or `"tcp"` directly.
+   - In `protocol: "auto"`, probes automatically step down **`ICMP -> TCP 443 -> TCP 80 -> UDP`** (`probe_mode`: `"icmp"`, `"tcp_443"`, `"tcp_80"`, `"udp"`), or users can pin `"udp"`, `"icmp"`, or `"tcp"` directly.
 2. **ICMP Rate-Limited Transit Routers vs Genuine End-to-End Packet Loss**:
    - Intermediate `*` hops where the destination is still cleanly reached reflect **`(ICMP rate-limited)`** transit routers—tracked in **`silent_transit_hops`**—and do **not** indicate downstream packet loss.
    - Evaluate **`dest_loss_pct`** for actual end-to-end health: genuine destination loss **`>= 20%`** triggers **`WARN` / `FAIL`**, while isolated intermediate loss that vanishes at hop `N+1..dst` is benign.

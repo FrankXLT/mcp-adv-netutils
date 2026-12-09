@@ -3,11 +3,8 @@ package webui
 
 import (
 	"bytes"
-	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
 	"embed"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,7 +12,9 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"net/netip"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -35,6 +34,9 @@ type Config struct {
 	Deadbolt               *security.Deadbolt
 	AllowLockedCronSummary bool
 	SessionKey             []byte
+	TrustedIPs             []security.TrustedIPEntry
+	TrustedProxies         []netip.Prefix
+	WebAuthn               *security.WebAuthnManager
 }
 
 type studioHandler struct {
@@ -46,21 +48,38 @@ type studioHandler struct {
 	allowLockedCronSummary bool
 	assets                 fs.FS
 	sessionKey             []byte
+	envTrustedIPs          []security.TrustedIPEntry
+	trustedProxies         []netip.Prefix
+	webAuthn               *security.WebAuthnManager
+}
+
+type webAuthnContext struct {
+	Eligible bool
+	RPID     string
+	Origin   string
+	Reason   string
 }
 
 type statusPayload struct {
-	Locked          bool   `json:"locked"`
-	Enabled         bool   `json:"enabled"`
-	DeadboltEnabled bool   `json:"deadbolt_enabled"`
-	LockedOut       bool   `json:"locked_out,omitempty"`
-	ExpiresAt       string `json:"expires_at,omitempty"`
-	Version         string `json:"version,omitempty"`
-	Error           string `json:"error,omitempty"`
+	Locked           bool   `json:"locked"`
+	Enabled          bool   `json:"enabled"`
+	DeadboltEnabled  bool   `json:"deadbolt_enabled"`
+	LockedOut        bool   `json:"locked_out,omitempty"`
+	ManualHold       bool   `json:"manual_hold,omitempty"`
+	UnlockMethod     string `json:"unlock_method,omitempty"`
+	ExpiresAt        string `json:"expires_at,omitempty"`
+	PasskeyCount     int    `json:"passkey_count"`
+	RPID             string `json:"rp_id,omitempty"`
+	PasskeysEligible bool   `json:"passkeys_eligible"`
+	PasskeysReason   string `json:"passkeys_reason,omitempty"`
+	Version          string `json:"version,omitempty"`
+	Error            string `json:"error,omitempty"`
 }
 
 const (
 	passphraseHeader        = "X-Netutils-Passphrase"
 	sessionCookieName       = "netutils_session"
+	authMethodCookieName    = "netutils_auth_method"
 	sessionKeyBytes         = 32
 	sessionRefreshThreshold = 30
 	defaultCronPeriod       = "30d"
@@ -100,15 +119,14 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	if sched == nil && cfg.Dispatcher != nil {
 		sched = cfg.Dispatcher.Scheduler()
 	}
+	wa := cfg.WebAuthn
+	if wa == nil {
+		wa = security.NewWebAuthnManager()
+	}
 	return &studioHandler{
-		version:                ver,
-		dispatcher:             cfg.Dispatcher,
-		store:                  cfg.Store,
-		scheduler:              sched,
-		deadbolt:               cfg.Deadbolt,
-		allowLockedCronSummary: cfg.AllowLockedCronSummary,
-		assets:                 sub,
-		sessionKey:             sessionKey,
+		version: ver, dispatcher: cfg.Dispatcher, store: cfg.Store, scheduler: sched, deadbolt: cfg.Deadbolt,
+		allowLockedCronSummary: cfg.AllowLockedCronSummary, assets: sub, sessionKey: sessionKey,
+		envTrustedIPs: slices.Clone(cfg.TrustedIPs), trustedProxies: slices.Clone(cfg.TrustedProxies), webAuthn: wa,
 	}, nil
 }
 
@@ -132,6 +150,16 @@ func (h *studioHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleDemoSnapshot(w, r)
 	case p == "/api/status":
 		h.handleStatus(w, r)
+	case p == "/api/profile":
+		h.handleProfile(w, r)
+	case p == "/api/trusted-ips":
+		h.handleTrustedIPs(w, r)
+	case p == "/api/trusted-ips/current":
+		h.handleTrustedIPCurrent(w, r)
+	case strings.HasPrefix(p, "/api/trusted-ips/"):
+		h.handleTrustedIPByID(w, r, strings.TrimPrefix(p, "/api/trusted-ips/"))
+	case p == "/api/passkeys" || strings.HasPrefix(p, "/api/passkeys/"):
+		h.handlePasskeysRoute(w, r, p)
 	case p == "/api/info":
 		h.handleInfo(w, r)
 	case p == "/api/unlock":
@@ -161,6 +189,12 @@ func (h *studioHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+var assetContentTypes = map[string]string{
+	".woff2": "font/woff2", ".woff": "font/woff", ".css": "text/css; charset=utf-8",
+	".js": "application/javascript; charset=utf-8", ".svg": "image/svg+xml",
+	".png": "image/png", ".json": "application/json", ".txt": "text/plain; charset=utf-8",
+}
+
 func (h *studioHandler) handleAsset(w http.ResponseWriter, r *http.Request, cleanPath string) {
 	if !requireMethod(w, r, http.MethodGet, http.MethodHead) {
 		return
@@ -184,34 +218,14 @@ func (h *studioHandler) handleAsset(w http.ResponseWriter, r *http.Request, clea
 	if rel == "index.html" {
 		w.Header().Set("Cache-Control", "no-store")
 	}
-	if ct := assetContentType(rel); ct != "" {
+	ct := assetContentTypes[strings.ToLower(path.Ext(rel))]
+	if ct == "" {
+		ct = mime.TypeByExtension(path.Ext(rel))
+	}
+	if ct != "" {
 		w.Header().Set("Content-Type", ct)
 	}
 	http.ServeContent(w, r, rel, info.ModTime(), rs)
-}
-
-func assetContentType(rel string) string {
-	ext := path.Ext(rel)
-	switch strings.ToLower(ext) {
-	case ".woff2":
-		return "font/woff2"
-	case ".woff":
-		return "font/woff"
-	case ".css":
-		return "text/css; charset=utf-8"
-	case ".js":
-		return "application/javascript; charset=utf-8"
-	case ".svg":
-		return "image/svg+xml"
-	case ".png":
-		return "image/png"
-	case ".json":
-		return "application/json"
-	case ".txt":
-		return "text/plain; charset=utf-8"
-	default:
-		return mime.TypeByExtension(ext)
-	}
 }
 
 func (h *studioHandler) handleDemoSnapshot(w http.ResponseWriter, r *http.Request) {
@@ -235,20 +249,29 @@ func (h *studioHandler) handleStatus(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodGet, http.MethodHead) {
 		return
 	}
+	waCtx := h.resolveWebAuthnContext(r)
+	passkeyCount := h.countPasskeys(r.Context(), waCtx.RPID)
 	if h.deadbolt == nil || !h.deadbolt.IsEnabled() {
-		writeJSON(w, http.StatusOK, statusPayload{Version: h.version})
+		writeJSON(w, http.StatusOK, statusPayload{
+			UnlockMethod: "open", PasskeyCount: passkeyCount,
+			RPID: waCtx.RPID, PasskeysEligible: waCtx.Eligible, PasskeysReason: waCtx.Reason, Version: h.version,
+		})
 		return
 	}
 	st := h.deadbolt.Status()
-	authorized, expUnix := h.isSessionAuthorized(w, r, &st)
-	if authorized && !st.ExpiresAt.IsZero() && st.ExpiresAt.Unix() > expUnix+sessionRefreshThreshold {
-		h.setSessionCookieWithEpoch(w, r, st.ExpiresAt, st.UnlockEpoch)
+	cookieOK, cookieMethod, expUnix, hasCookie := h.resolveCookieAuth(r, &st)
+	if hasCookie && !cookieOK {
+		h.clearSessionCookie(w, r)
 	}
-	resp := statusPayload{Locked: !authorized, Enabled: true, DeadboltEnabled: true, LockedOut: st.LockedOut, Version: h.version}
-	if authorized && !st.ExpiresAt.IsZero() {
-		resp.ExpiresAt = st.ExpiresAt.UTC().Format(time.RFC3339)
+	if cookieOK && !st.ExpiresAt.IsZero() && st.ExpiresAt.Unix() > expUnix+sessionRefreshThreshold {
+		h.issueUnlockSession(w, r, cookieMethod, st.ExpiresAt, st.UnlockEpoch)
 	}
-	writeJSON(w, http.StatusOK, resp)
+	unlocked, method, expStr := h.resolveRequestAuth(r)
+	writeJSON(w, http.StatusOK, statusPayload{
+		Locked: !unlocked, Enabled: true, DeadboltEnabled: true, LockedOut: st.LockedOut, ManualHold: st.ManualHold,
+		UnlockMethod: method, ExpiresAt: expStr, PasskeyCount: passkeyCount,
+		RPID: waCtx.RPID, PasskeysEligible: waCtx.Eligible, PasskeysReason: waCtx.Reason, Version: h.version,
+	})
 }
 
 func (h *studioHandler) handleUnlock(w http.ResponseWriter, r *http.Request) {
@@ -256,37 +279,37 @@ func (h *studioHandler) handleUnlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.deadbolt == nil || !h.deadbolt.IsEnabled() {
-		writeJSON(w, http.StatusOK, statusPayload{Version: h.version})
+		writeJSON(w, http.StatusOK, statusPayload{UnlockMethod: "open", Version: h.version})
 		return
 	}
 	pass := r.Header.Get(passphraseHeader)
-	if r.Body != nil {
-		raw, status, msg := readLimitedBody(w, r.Body, maxUnlockBodySize)
-		if status != 0 {
-			writeJSON(w, status, map[string]string{"error": msg})
-			return
+	var body struct {
+		Passphrase string `json:"passphrase"`
+	}
+	if status, msg := decodeOptionalJSON(w, r.Body, maxUnlockBodySize, &body); status != 0 {
+		if msg == "invalid JSON payload" {
+			msg = "invalid JSON unlock request"
 		}
-		if len(bytes.TrimSpace(raw)) > 0 {
-			var body struct {
-				Passphrase string `json:"passphrase"`
-			}
-			if err := json.Unmarshal(raw, &body); err != nil {
-				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON unlock request"})
-				return
-			}
-			if body.Passphrase != "" {
-				pass = body.Passphrase
-			}
-		}
+		writeJSON(w, status, map[string]string{"error": msg})
+		return
+	}
+	if body.Passphrase != "" {
+		pass = body.Passphrase
 	}
 	if ok, exp := h.tryDeadboltUnlock(w, pass); ok {
 		st := h.deadbolt.Status()
 		if !st.Unlocked || st.UnlockEpoch == 0 {
-			writeJSON(w, http.StatusUnauthorized, statusPayload{Locked: true, Enabled: true, DeadboltEnabled: true, Error: "session locked"})
+			writeJSON(w, http.StatusUnauthorized, statusPayload{Locked: true, Enabled: true, DeadboltEnabled: true, UnlockMethod: "locked", Error: "session locked"})
 			return
 		}
-		h.setSessionCookieWithEpoch(w, r, exp, st.UnlockEpoch)
-		writeJSON(w, http.StatusOK, statusPayload{Enabled: true, DeadboltEnabled: true, ExpiresAt: exp.UTC().Format(time.RFC3339), Version: h.version})
+		waCtx := h.resolveWebAuthnContext(r)
+		h.issueUnlockSession(w, r, "passphrase", exp, st.UnlockEpoch)
+		writeJSON(w, http.StatusOK, statusPayload{
+			Enabled: true, DeadboltEnabled: true, UnlockMethod: "passphrase",
+			PasskeyCount: h.countPasskeys(r.Context(), waCtx.RPID), RPID: waCtx.RPID,
+			PasskeysEligible: waCtx.Eligible, PasskeysReason: waCtx.Reason,
+			ExpiresAt: exp.UTC().Format(time.RFC3339), Version: h.version,
+		})
 	}
 }
 
@@ -295,11 +318,18 @@ func (h *studioHandler) handleLock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	enabled := h.deadbolt != nil && h.deadbolt.IsEnabled()
+	if enabled && !h.requireUnlocked(w, r) {
+		return
+	}
 	if h.deadbolt != nil {
 		h.deadbolt.Lock()
 	}
 	h.clearSessionCookie(w, r)
-	writeJSON(w, http.StatusOK, statusPayload{Locked: true, Enabled: enabled, DeadboltEnabled: enabled})
+	writeJSON(w, http.StatusOK, struct {
+		Locked          bool `json:"locked"`
+		Enabled         bool `json:"enabled"`
+		DeadboltEnabled bool `json:"deadbolt_enabled"`
+	}{Locked: true, Enabled: enabled, DeadboltEnabled: enabled})
 }
 
 func (h *studioHandler) tryDeadboltUnlock(w http.ResponseWriter, pass string) (bool, time.Time) {
@@ -308,11 +338,35 @@ func (h *studioHandler) tryDeadboltUnlock(w http.ResponseWriter, pass string) (b
 		return true, expiresAt
 	}
 	if h.deadbolt.Status().LockedOut || strings.Contains(reason, "locked") {
-		writeJSON(w, http.StatusTooManyRequests, statusPayload{Locked: true, Enabled: true, DeadboltEnabled: true, LockedOut: true, Error: "rate limited"})
+		writeJSON(w, http.StatusTooManyRequests, statusPayload{Locked: true, Enabled: true, DeadboltEnabled: true, LockedOut: true, UnlockMethod: "locked", Error: "rate limited"})
 		return false, time.Time{}
 	}
-	writeJSON(w, http.StatusUnauthorized, statusPayload{Locked: true, Enabled: true, DeadboltEnabled: true, Error: "invalid passphrase"})
+	writeJSON(w, http.StatusUnauthorized, statusPayload{Locked: true, Enabled: true, DeadboltEnabled: true, UnlockMethod: "locked", Error: "invalid passphrase"})
 	return false, time.Time{}
+}
+
+func (h *studioHandler) resolveRequestAuth(r *http.Request) (bool, string, string) {
+	if h.deadbolt == nil || !h.deadbolt.IsEnabled() {
+		return true, "open", ""
+	}
+	st := h.deadbolt.Status()
+	if ok, method, expUnix, _ := h.resolveCookieAuth(r, &st); ok {
+		return true, method, formatAuthExpiry(st.ExpiresAt, expUnix)
+	}
+	if !h.deadbolt.IsManualHold() && h.isTrustedClientIP(r) {
+		return true, "trusted_ip", ""
+	}
+	return false, "locked", ""
+}
+
+func formatAuthExpiry(t time.Time, fallbackUnix int64) string {
+	if !t.IsZero() {
+		return t.UTC().Format(time.RFC3339)
+	}
+	if fallbackUnix > 0 {
+		return time.Unix(fallbackUnix, 0).UTC().Format(time.RFC3339)
+	}
+	return ""
 }
 
 func (h *studioHandler) isUnlocked(w http.ResponseWriter, r *http.Request) bool {
@@ -320,30 +374,34 @@ func (h *studioHandler) isUnlocked(w http.ResponseWriter, r *http.Request) bool 
 		return true
 	}
 	st := h.deadbolt.Status()
-	authorized, expUnix := h.isSessionAuthorized(w, r, &st)
-	if !authorized {
-		return false
-	}
-	if !h.deadbolt.IsUnlocked() {
+	cookieOK, cookieMethod, expUnix, hasCookie := h.resolveCookieAuth(r, &st)
+	if hasCookie && !cookieOK {
 		h.clearSessionCookie(w, r)
-		return false
 	}
-	stAfter := h.deadbolt.Status()
-	if !stAfter.Unlocked || stAfter.UnlockEpoch != st.UnlockEpoch {
-		h.clearSessionCookie(w, r)
-		return false
+	if cookieOK {
+		if !h.deadbolt.IsUnlocked() {
+			h.clearSessionCookie(w, r)
+			return false
+		}
+		stAfter := h.deadbolt.Status()
+		if !stAfter.Unlocked || stAfter.UnlockEpoch != st.UnlockEpoch {
+			h.clearSessionCookie(w, r)
+			return false
+		}
+		if !stAfter.ExpiresAt.IsZero() && stAfter.ExpiresAt.Unix() > expUnix+sessionRefreshThreshold {
+			h.issueUnlockSession(w, r, cookieMethod, stAfter.ExpiresAt, stAfter.UnlockEpoch)
+		}
+		return true
 	}
-	if !stAfter.ExpiresAt.IsZero() && stAfter.ExpiresAt.Unix() > expUnix+sessionRefreshThreshold {
-		h.setSessionCookieWithEpoch(w, r, stAfter.ExpiresAt, stAfter.UnlockEpoch)
+	unlocked, method, _ := h.resolveRequestAuth(r)
+	if unlocked && method != "trusted_ip" {
+		return h.deadbolt.IsUnlocked()
 	}
-	return true
+	return unlocked
 }
 
 func (h *studioHandler) allowLockedSummary() bool {
-	if h.allowLockedCronSummary {
-		return true
-	}
-	return h.deadbolt != nil && h.deadbolt.AllowLockedCronSummary()
+	return h.allowLockedCronSummary || (h.deadbolt != nil && h.deadbolt.AllowLockedCronSummary())
 }
 
 func (h *studioHandler) requireUnlocked(w http.ResponseWriter, r *http.Request) bool {
@@ -354,96 +412,43 @@ func (h *studioHandler) requireUnlocked(w http.ResponseWriter, r *http.Request) 
 	return false
 }
 
-func (h *studioHandler) isSessionAuthorized(w http.ResponseWriter, r *http.Request, st *security.DeadboltStatus) (bool, int64) {
-	if st == nil || !st.Unlocked || st.UnlockEpoch == 0 {
-		if _, err := r.Cookie(sessionCookieName); err == nil {
-			h.clearSessionCookie(w, r)
-		}
-		return false, 0
-	}
+func (h *studioHandler) resolveCookieAuth(r *http.Request, st *security.DeadboltStatus) (bool, string, int64, bool) {
 	c, err := r.Cookie(sessionCookieName)
 	if err != nil {
-		return false, 0
+		return false, "", 0, false
 	}
-	ok, expUnix := h.verifySessionCookie(c.Value, time.Now(), st.UnlockEpoch)
+	if st == nil || !st.Unlocked || st.UnlockEpoch == 0 {
+		return false, "", 0, true
+	}
+	now := time.Now()
+	_, expUnix, ok := h.verifySignedToken(c.Value, false, now, st.UnlockEpoch)
 	if !ok {
-		h.clearSessionCookie(w, r)
-		return false, 0
+		return false, "", 0, true
 	}
-	return true, expUnix
+	method := "passphrase"
+	if mc, merr := r.Cookie(authMethodCookieName); merr == nil {
+		if m, _, mOK := h.verifySignedToken(mc.Value, true, now, st.UnlockEpoch); mOK {
+			method = m
+		}
+	}
+	return true, method, expUnix, true
 }
 
-func (h *studioHandler) setSessionCookieWithEpoch(w http.ResponseWriter, r *http.Request, expiresAt time.Time, epoch uint64) {
+func (h *studioHandler) issueUnlockSession(w http.ResponseWriter, r *http.Request, method string, expiresAt time.Time, epoch uint64) {
+	if method != "passkey" && method != "passphrase" {
+		method = "passphrase"
+	}
 	maxAge := max(int(time.Until(expiresAt).Round(time.Second).Seconds()), 1)
-	writeSessionCookie(w, r, h.signSessionCookie(expiresAt, epoch), maxAge, expiresAt.UTC())
+	secure := h.requestIsHTTPS(r)
+	expUnix, epochStr := strconv.FormatInt(expiresAt.Unix(), 10), strconv.FormatUint(epoch, 10)
+	writeSessionCookie(w, sessionCookieName, "/", h.signCookiePayload(expUnix+":"+epochStr), maxAge, expiresAt.UTC(), secure)
+	writeSessionCookie(w, authMethodCookieName, "/web", h.signCookiePayload("method:"+method+":"+expUnix+":"+epochStr), maxAge, expiresAt.UTC(), secure)
 }
 
 func (h *studioHandler) clearSessionCookie(w http.ResponseWriter, r *http.Request) {
-	writeSessionCookie(w, r, "", -1, time.Unix(0, 0).UTC())
-}
-
-func writeSessionCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int, expires time.Time) {
-	// #nosec G124 -- HttpOnly and SameSiteStrictMode are enforced; Secure adapts to TLS/HTTPS so LAN HTTP works.
-	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookieName,
-		Value:    value,
-		Path:     "/",
-		MaxAge:   maxAge,
-		Expires:  expires,
-		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
-		Secure:   isHTTPS(r),
-	})
-}
-
-func (h *studioHandler) signSessionCookie(expiresAt time.Time, epoch uint64) string {
-	payload := strconv.FormatInt(expiresAt.Unix(), 10) + ":" + strconv.FormatUint(epoch, 10)
-	mac := hmac.New(sha256.New, h.sessionKey)
-	_, _ = mac.Write([]byte(payload))
-	return payload + "." + hex.EncodeToString(mac.Sum(nil))
-}
-
-func (h *studioHandler) verifySessionCookie(raw string, now time.Time, expectedEpoch uint64) (bool, int64) {
-	payload, sigHex, ok := strings.Cut(raw, ".")
-	if !ok || payload == "" || sigHex == "" {
-		return false, 0
-	}
-	sig, err := hex.DecodeString(sigHex)
-	if err != nil || len(sig) != sha256.Size {
-		return false, 0
-	}
-	mac := hmac.New(sha256.New, h.sessionKey)
-	_, _ = mac.Write([]byte(payload))
-	if !hmac.Equal(sig, mac.Sum(nil)) {
-		return false, 0
-	}
-	expStr, epochStr, ok := strings.Cut(payload, ":")
-	if !ok || expStr == "" || epochStr == "" {
-		return false, 0
-	}
-	expUnix, err := strconv.ParseInt(expStr, 10, 64)
-	if err != nil || expUnix <= now.Unix() {
-		return false, 0
-	}
-	epoch, err := strconv.ParseUint(epochStr, 10, 64)
-	if err != nil || epoch != expectedEpoch {
-		return false, 0
-	}
-	if h.deadbolt != nil && epoch == 0 {
-		return false, 0
-	}
-	return true, expUnix
-}
-
-func isHTTPS(r *http.Request) bool {
-	if r == nil {
-		return false
-	}
-	if r.TLS != nil || (r.URL != nil && strings.EqualFold(r.URL.Scheme, "https")) {
-		return true
-	}
-	proto, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Proto"), ",")
-	return strings.EqualFold(strings.TrimSpace(proto), "https")
+	secure, expired := h.requestIsHTTPS(r), time.Unix(0, 0).UTC()
+	writeSessionCookie(w, sessionCookieName, "/", "", -1, expired, secure)
+	writeSessionCookie(w, authMethodCookieName, "/web", "", -1, expired, secure)
 }
 
 func readLimitedBody(w http.ResponseWriter, body io.ReadCloser, limit int64) ([]byte, int, string) {
@@ -503,8 +508,7 @@ func requireMethod(w http.ResponseWriter, r *http.Request, allowed ...string) bo
 func writeJSON(w http.ResponseWriter, statusCode int, payload any) {
 	data, err := json.Marshal(payload)
 	if err != nil {
-		data = []byte(`{"error":"failed to encode JSON response"}`)
-		statusCode = http.StatusInternalServerError
+		data, statusCode = []byte(`{"error":"failed to encode JSON response"}`), http.StatusInternalServerError
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")

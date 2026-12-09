@@ -1,11 +1,11 @@
 ---
 name: netutils-split-horizon-web
-description: Diagnose split-horizon DNS (including AUTO parallel multi-record sweeps with ParsedSOA and RecordTimings), internal vs external HTTP/TLS endpoints with http_ping assertions (http_method, expected_status, min_tls_days, body_contains, body_regex), host cards, Thirty-Minute Passphrase Deadbolt (unlock_netutils/lock_netutils), and 20-view /web Network Studio workflows.
+description: Diagnose split-horizon DNS (including AUTO parallel multi-record sweeps with ParsedSOA and RecordTimings), internal vs external HTTP/TLS endpoints with http_ping assertions (http_method, expected_status, min_tls_days, body_contains, body_regex), host cards, multi-mode Passphrase Deadbolt (Passphrase, One-Tap Passkeys, Trusted Local IPs & Subnets, configurable unlock timeout, Manual Deadbolt Hold via unlock_netutils/lock_netutils), and 20-view /web Network Studio + User Profile drawer workflows.
 ---
 
 # `netutils-split-horizon-web`
 
-Operational playbook for verifying split-horizon DNS resolution, comparing internal vs edge HTTP/TLS paths with strict HTTP/TLS/body assertions, inspecting host cards, and operating deadbolt-gated diagnostics and the `/web` Network Studio.
+Operational playbook for verifying split-horizon DNS resolution, comparing internal vs edge HTTP/TLS paths with strict HTTP/TLS/body assertions, inspecting host cards, and using deadbolt-gated diagnostics and the `/web` Network Studio.
 
 ## Core Tools
 
@@ -18,8 +18,8 @@ Operational playbook for verifying split-horizon DNS resolution, comparing inter
 | `tls_certificate_check` | Inspects TLS leaf + intermediate chain, expiry countdown, SANs, and issuer |
 | `http_ping` | Measures granular latency waterfall (`dns`, `conn`, `tls`, `ttfb`, `total`) with optional HTTP/TLS/body assertions |
 | `recipe_host_card` | Builds a unified L2–L7 diagnostic card for a single host or service |
-| `unlock_netutils` | Unlocks the Thirty-Minute Passphrase Deadbolt for gated operations |
-| `lock_netutils` | Immediately re-locks the Thirty-Minute Passphrase Deadbolt |
+| `unlock_netutils` | Unlocks the Passphrase Deadbolt for gated operations (clears any Manual Deadbolt Hold) |
+| `lock_netutils` | Immediately re-locks the Passphrase Deadbolt and engages Manual Deadbolt Hold |
 
 ## Split-Horizon DNS & Web Triage Workflow
 
@@ -45,16 +45,20 @@ Operational playbook for verifying split-horizon DNS resolution, comparing inter
 ### 3. Single-Host Summary (`recipe_host_card`)
 - Call `recipe_host_card` for an end-to-end snapshot of a single server or appliance (DNS resolution, ping/TCP status, open service ports, TLS summary, and MAC/OUI if on LAN).
 
-## Thirty-Minute Passphrase Deadbolt (`unlock_netutils` / `lock_netutils`)
+## Passphrase Deadbolt, Passkeys & Trusted IPs (`unlock_netutils` / `lock_netutils`)
 
-Sensitive or active-mutation operations (e.g., `iperf3_probe`, `wan_speed_test`, deadbolt-gated scans, watchlist edits, Saved Destination mutations, or privileged actions when `PASS_HASH` is configured) require an active unlock window:
+Sensitive or active-mutation operations (e.g., `iperf3_probe`, `wan_speed_test`, deadbolt-gated scans, watchlist edits, Saved Destination mutations, or privileged actions when `PASS_HASH` is configured) require an active unlock window or a trusted source:
 
-1. **Unlock**: Call `unlock_netutils` with the operator passphrase (or unlock via the `/web` Pre-Unlock Gate). Input is **voice-normalized** (trimmed, case/punctuation/whitespace normalized for spoken dictation compatibility) and verified via SHA-256 + `crypto/subtle.ConstantTimeCompare` against `PASS_HASH`.
-2. **Window & Locked Behavior**: Once verified, the deadbolt stays open for **30 minutes** (`TTL = 30m`, sliding window) before automatically re-locking. While locked, `/web` displays the lock gate (with 1-tap access to `?demo=1` offline fixtures) and optional redacted aggregate cron status.
-3. **Manual Lock**: Call `lock_netutils` immediately after completing sensitive operations—never leave the deadbolt open unnecessarily.
+1. **Unlock (Passphrase, One-Tap Passkey, or Trusted Local IP)**:
+   - **Passphrase**: Call `unlock_netutils` with the passphrase (or enter it in the `/web` lock screen under **Passphrase**). Input is **voice-normalized** (trimmed, case/punctuation/whitespace normalized for spoken dictation compatibility) and verified via SHA-256 + `crypto/subtle.ConstantTimeCompare` against `PASS_HASH`.
+   - **One-Tap Passkeys**: Over HTTPS or `localhost`, users can enroll WebAuthn passkeys (`ES256`, `EdDSA`, or `RS256`) stored permanently in SQLite and unlock the Studio in one tap.
+   - **Trusted Local IPs & Subnets**: Clients matching `--trusted-ips` (including forwarded client IPs via `--trusted-proxies`, or added via **`+ Trust Current IP`** in the **User Profile** drawer) unlock automatically unless a **Manual Deadbolt Hold** is active.
+2. **Window & Locked Behavior**: Once verified, the deadbolt stays open for the configured sliding unlock timeout (default **30 minutes**, configurable across **`15m` / `30m` / `1h` / `4h` / `8h`** in the **User Profile** drawer) before automatically re-locking. While locked, `/web` displays the clean **Passphrase** lock screen (with 1-tap access to `?demo=1` offline fixtures and enrolled Passkey unlock when available) plus optional redacted aggregate cron status.
+3. **Manual Lock & Deadbolt Hold**: Call `lock_netutils` or click **Lock Studio** in the **User Profile** drawer immediately after completing sensitive operations—this re-locks the session and engages a **Manual Deadbolt Hold** so even Trusted Local IPs remain locked until explicitly unlocked again.
 
-## `/web` Network Studio Usage (v2.5.1 Workbench & 20-View Left Rail)
+## `/web` Network Studio Usage (v2.6.0 Workbench & 20-View Left Rail)
 
-- `/web` serves the built-in 4-theme Quiet UI **Network Studio** (`Pure White`, `Warm Paper`, `Dark`, `Dark Paper`) structured around a **20-item Left Tool Rail** (adding **`Geo-Ping`**, **`iPerf3 Probe`**, and **`WAN Speed`** under `Path & Ping`), **Smart `40px` Command Bar** with unified **Saved + Recent Targets Combobox** (with `Path / Port` composer and conditional `HTTPS | HTTP` scheme toggle on `Ping`/`Geo-Ping`), **Website and TLS** defaulting to concurrent **`Auto (HTTP + HTTPS)`** redirect + TLS verification, **`List | Chart | Split`** workbench view toggle, **Sticky Bottom Run Summary Footer**, **`Info` `32×8` Tonal Micro-LED Strip**, and **`IP Calculator` visual split bar**.
+- `/web` serves the built-in 4-theme Quiet UI **Network Studio** (`Pure White`, `Warm Paper`, `Dark`, `Dark Paper`) structured around a **20-item Left Tool Rail** (including **`Geo-Ping`**, **`iPerf3 Probe`**, and **`WAN Speed`** under `Path & Ping`), **Smart `40px` Command Bar** with unified **Saved + Recent Targets Combobox** (with `Path / Port` composer and conditional `HTTPS | HTTP` scheme toggle on `Ping`/`Geo-Ping`), **Website and TLS** defaulting to concurrent **`Auto (HTTP + HTTPS)`** redirect + TLS verification, **`List | Chart | Split`** workbench view toggle, **Sticky Bottom Run Summary Footer**, **`Info` `32×8` Tonal Micro-LED Strip**, and **`IP Calculator` visual split bar**.
+- **Unified User Profile Slide-Over Drawer**: Consolidates all user, session, and appearance controls into a single topbar **User Profile** drawer (replacing loose topbar Appearance & Lock controls), featuring **Session** status (with **Lock Studio** / Manual Deadbolt Hold), **Themes & Spacing**, **Unlock Timeout** (`15m` / `30m` / `1h` / `4h` / `8h`), **History Storage** meter, **Security** (One-Tap Passkeys and Trusted Local IPs with **`+ Trust Current IP`**), and **About & Changelog**.
 - **Apache ECharts SVG & Row Detail Inspector**: Inspect interactive **Ping** waveforms, **`iPerf3 Probe`** throughput/retransmit/jitter charts, **`WAN Speed`** dual-band throughput + lag under load (bufferbloat) (`A+`..`F`) waveforms, and `24h`/`7d`/`30d` **Watcher** timelines; click any row (including **`Geo-Ping`** regional probes or **`Watcher`** incident transitions) to open the **Row Detail Inspector** for 1-click diagnostic pivots, export results via **Copy Summary** or **Copy Data** (TSV), pin targets to the **Pinned Destinations** bar (**Scan Pinned**), and open any 30-day entry in the **Past Run Drawer** to **Run Again & Compare** side-by-side.
 - **CSRF & DNS-Rebinding Protection**: All `/web/api/*` endpoints enforce strict `Origin` and `Host` header validation. Access `/web` using the configured server hostname rather than mismatched or proxied `Host` headers.

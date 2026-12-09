@@ -1,10 +1,10 @@
-# Advanced Network Utilities (v2.5.1)
+# Advanced Network Utilities (v2.6.0)
 <!-- mcp-name: io.github.FrankXLT/mcp-adv-netutils -->
 
 Pure-Go `L2–L7` network diagnostics over **MCP (`stdio` / Streamable HTTP / `/sse`)** and **Network Studio (`/web`)** — **38 tools**, **8 Diagnostic Recipes**, **30-day SQLite history**, and a **two-tick Cron Watcher** in a ~18 MB static binary (`< 30 MB` container).
 
 [![CI Verification](https://img.shields.io/github/actions/workflow/status/FrankXLT/mcp-adv-netutils/ci.yml?branch=main&label=CI)](https://github.com/FrankXLT/mcp-adv-netutils/actions/workflows/ci.yml)
-[![GHCR & MCP Registry](https://img.shields.io/badge/ghcr.io-mcp--adv--netutils:2.5.1-blue)](https://github.com/FrankXLT/mcp-adv-netutils/pkgs/container/mcp-adv-netutils)
+[![GHCR & MCP Registry](https://img.shields.io/badge/ghcr.io-mcp--adv--netutils:2.6.0-blue)](https://github.com/FrankXLT/mcp-adv-netutils/pkgs/container/mcp-adv-netutils)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Sponsor: Token Tip Jar](https://img.shields.io/badge/Sponsor-Token%20Tip%20Jar-pink)](https://github.com/sponsors/FrankXLT)
 [![Live Hub: Overview · Demo · Docs](https://img.shields.io/badge/OAW%20Hub-Overview%20%C2%B7%20Demo%20%C2%B7%20Docs-2563eb)](https://projects.oaworkbench.org/mcp-adv-netutils/)
@@ -13,15 +13,15 @@ Pure-Go `L2–L7` network diagnostics over **MCP (`stdio` / Streamable HTTP / `/
 
 When a service stalls behind split-horizon DNS, a silent transit hop drops packets, or a TLS certificate drifts close to expiry, standard shells scatter the evidence across half a dozen tools (`ping`, `mtr`, `dig`, `curl`, `openssl`, `arp`, `iperf3`). Each tool speaks its own format, clips wide columns on mobile terminals, and forgets what happened ten minutes later.
 
-**Advanced Network Utilities** unifies all 38 L2–L7 probes inside one static pure-Go binary (`CGO_ENABLED=0`) with zero Node.js wrappers. AI assistants call structured Diagnostic Recipes over MCP (`stdio`, Streamable HTTP, or legacy `/sse`), while operators inspect the exact same results visually in **Network Studio (`/web`)** across desktop, foldable, and phone viewports.
+**Advanced Network Utilities** unifies all 38 L2–L7 probes inside one static pure-Go binary (`CGO_ENABLED=0`) with zero Node.js wrappers. AI assistants call structured Diagnostic Recipes over MCP (`stdio`, Streamable HTTP, or legacy `/sse`), while users inspect the exact same results visually in **Network Studio (`/web`)** across desktop, foldable, and phone viewports.
 
 Every diagnostic run is automatically persisted to a bounded **30-day SQLite WAL store** (`netutils_jobs.db`), feeding a two-tick outage Watcher, **Saved Destinations**, and deterministic **Three-Tier ASCII** cards (`72`-col `default`, `<= 40`-col `quick`, and `76`-col `rich`) you can re-pull weeks later by `job_id`.
 
 ## Four Core Design Principles
 
 1. **Smart Target & Dual-Vantage Diagnostics**: Enter a bare host or IP once (`api.example.com` or `192.0.2.10`). Recipes probe **HTTP + HTTPS** redirects concurrently, compare local DNS against direct-IP public DoH, walk 4-stage ICMP/TCP ladders, and separate **Physical Hardware** NICs from ephemeral **Containers & VMs**.
-2. **Two-Doorway Isolation & Passphrase Deadbolt**: Separate remote `/{PATH_SECRET}/mcp` + `/web` access from RFC1918-gated `/lan/{LAN_MCP_TOKEN}/mcp` and `/sse`, block link-local metadata CIDRs (`169.254.0.0/16`) via `TargetGuard`, and lock sensitive tools behind a 5-layer SHA-256 Deadbolt (`30m` sliding session TTL).
-3. **Network Studio & Three-Tier Terminal Cards**: Inspect interactive ECharts waterfalls, `A+..F` lag-under-load (bufferbloat) grades, and saved/recent combobox lists in `/web`, or receive crisp zero-clip `default` (`72c`), `quick` (`<=40c`), and `rich` (`76c`) ASCII reports directly inside terminal and AI chat clients.
+2. **Two-Doorway Isolation, Passkeys, Trusted Local IPs & Passphrase Deadbolt**: Separate remote `/{PATH_SECRET}/mcp` + `/web` access from RFC1918-gated `/lan/{LAN_MCP_TOKEN}/mcp` and `/sse`, block link-local metadata CIDRs (`169.254.0.0/16`) via `TargetGuard`, and guard sensitive actions with a 5-layer Deadbolt supporting one-tap **Passkeys** (`ES256` / `EdDSA` / `RS256`), **Passphrase** unlock (`15m`–`8h` configurable TTL), **Trusted Local IPs** (`--trusted-ips` / `--trusted-proxies`), and explicit **Manual Deadbolt Hold**.
+3. **Network Studio, User Profile Drawer & Three-Tier Terminal Cards**: Inspect interactive ECharts waterfalls, `A+..F` lag-under-load (bufferbloat) grades, saved/recent combobox lists, and the right-edge **User Profile** drawer (session status, theme & spacing, unlock timeout, saved history meter, Passkeys, Trusted Local IPs, and Changelog) in `/web`, or receive crisp zero-clip `default` (`72c`), `quick` (`<=40c`), and `rich` (`76c`) ASCII reports directly inside terminal and AI chat clients.
 4. **Thirty-Day SQLite Archive & Two-Tick Incident Watcher**: Pure-Go `modernc.org/sqlite` retains job history for 30 days under automatic `256 MB` cleanup, suppresses transient 1-tick blips, and logs persistent **`Alerting`** state transitions alongside per-destination uptime strips.
 
 ## Network Studio & Terminal Previews
@@ -83,7 +83,7 @@ STAT   Endpoint            Verdict          Phases    Total Cert
 ```bash
 docker run -d --name mcp-adv-netutils \
   --cap-add=NET_RAW -p 8000:8000 -v netutils_data:/data \
-  ghcr.io/frankxlt/mcp-adv-netutils:2.5.1 --http --http-addr=:8000
+  ghcr.io/frankxlt/mcp-adv-netutils:2.6.0 --http --http-addr=:8000
 ```
 
 See the [**Quickstart & MCP Client Guide**](docs/QUICKSTART.md) for `--stdio`, Claude/Gemini/Cursor client JSON blocks, and Deadbolt passphrase generation, or launch the zero-backend [**Interactive Demo**](https://projects.oaworkbench.org/mcp-adv-netutils/demo/).
@@ -100,7 +100,7 @@ See the [**Quickstart & MCP Client Guide**](docs/QUICKSTART.md) for `--stdio`, C
 | **Architecture** | 06 | [Architecture & Security](docs/ARCHITECTURE.md) | Two-Doorway HTTP routing, Passphrase Lock, SSRF `TargetGuard` & SQLite history store |
 | **Reference** | 07 | [Deployment, Docker & Watcher](docs/DEPLOYMENT.md) | Hardened Compose, NAS/proxy deployment, `watchlist.yaml` & troubleshooting |
 | **Reference** | 08 | [Tools, Environment & Skills](docs/REFERENCE.md) | All 38 MCP tools, flags, env vars, ports, 5 bundled skills & Wave 4 outlook |
-| **Reference** | 09 | [Changelog](CHANGELOG.md) | Release history from `v2.0.0` through `v2.5.1` |
+| **Reference** | 09 | [Changelog](CHANGELOG.md) | Release history from `v2.0.0` through `v2.6.0` |
 
 ## Attribution & Sponsors
 

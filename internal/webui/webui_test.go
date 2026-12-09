@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -104,11 +105,19 @@ func doReq(t *testing.T, h http.Handler, method, target, body string, headers ..
 
 func doReqWithCookies(t *testing.T, h http.Handler, method, target, body string, cookies []*http.Cookie, headers ...[2]string) *httptest.ResponseRecorder {
 	t.Helper()
+	return doTLSReqWithCookies(t, h, method, target, body, false, cookies, headers...)
+}
+
+func doTLSReqWithCookies(t *testing.T, h http.Handler, method, target, body string, withTLS bool, cookies []*http.Cookie, headers ...[2]string) *httptest.ResponseRecorder {
+	t.Helper()
 	var req *http.Request
 	if body != "" {
 		req = httptest.NewRequest(method, target, strings.NewReader(body))
 	} else {
 		req = httptest.NewRequest(method, target, http.NoBody)
+	}
+	if withTLS {
+		req.TLS = &tls.ConnectionState{}
 	}
 	for _, c := range cookies {
 		req.AddCookie(c)
@@ -142,7 +151,7 @@ func TestStaticAssetsAndDemoSnapshot(t *testing.T) {
 	t.Parallel()
 	deps := newTestStudio(t, "")
 
-	for _, p := range []string{"/", "/index.html", "/tokens.css", "/studio.css", "/studio_rail.css", "/studio_overlays.css", "/charts.js", "/studio_visuals.js", "/studio_rail.js", "/studio_inspector.js", "/studio_home_views.js", "/studio_tool_views.js", "/studio_results.js", "/studio_destinations.js", "/studio_progress.js", "/studio_target_combobox.js", "/studio.js", "/demo_snapshots/demo_snapshot.json", "/fonts/JetBrainsMono-Regular.woff2", "/fonts/OFL.txt"} {
+	for _, p := range []string{"/", "/index.html", "/tokens.css", "/studio.css", "/studio_rail.css", "/studio_overlays.css", "/studio_profile.css", "/charts.js", "/studio_visuals.js", "/studio_rail.js", "/studio_inspector.js", "/studio_home_views.js", "/studio_tool_views.js", "/studio_results.js", "/studio_destinations.js", "/studio_progress.js", "/studio_target_combobox.js", "/studio_profile.js", "/studio_passkeys.js", "/studio_changelog.js", "/studio.js", "/demo_snapshots/demo_snapshot.json", "/fonts/JetBrainsMono-Regular.woff2", "/fonts/OFL.txt"} {
 		rr := doReq(t, deps.handler, http.MethodGet, p, "")
 		assert.Equal(t, http.StatusOK, rr.Code, "path=%s", p)
 		assert.Equal(t, "nosniff", rr.Header().Get("X-Content-Type-Options"))
@@ -150,8 +159,13 @@ func TestStaticAssetsAndDemoSnapshot(t *testing.T) {
 			assert.Equal(t, "no-store", rr.Header().Get("Cache-Control"))
 			html := rr.Body.String()
 			for _, id := range []string{
-				`id="appearanceBtn"`,
-				`id="appearancePopover"`,
+				`id="userProfileBtn"`,
+				`id="userProfileDrawer"`,
+				`id="unlockPasskeyBtn"`,
+				`studio_profile.css`,
+				`studio_profile.js`,
+				`studio_passkeys.js`,
+				`studio_changelog.js`,
 				`id="demoBadgeBtn"`,
 				`id="demoModePopover"`,
 				`id="exitDemoLink"`,
@@ -170,9 +184,9 @@ func TestStaticAssetsAndDemoSnapshot(t *testing.T) {
 			assert.NotContains(t, html, `id="demoBanner"`, "path=%s", p)
 		}
 		switch p {
-		case "/studio_overlays.css":
+		case "/studio_overlays.css", "/studio_profile.css":
 			assert.Contains(t, rr.Header().Get("Content-Type"), "text/css")
-		case "/studio_progress.js", "/studio_visuals.js", "/studio_target_combobox.js":
+		case "/studio_progress.js", "/studio_visuals.js", "/studio_target_combobox.js", "/studio_profile.js", "/studio_passkeys.js", "/studio_changelog.js":
 			assert.Contains(t, rr.Header().Get("Content-Type"), "javascript")
 			assert.NotEmpty(t, rr.Body.String())
 		case "/fonts/JetBrainsMono-Regular.woff2":
@@ -226,8 +240,18 @@ func TestDeadboltStatusUnlockLockAndLockout(t *testing.T) {
 	openStatus := doReq(t, openDeps.handler, http.MethodGet, "/api/status", "")
 	assert.Equal(t, http.StatusOK, openStatus.Code)
 	assert.Equal(t, map[string]any{
-		"locked": false, "enabled": false, "deadbolt_enabled": false, "version": "1.2.3-test",
+		"locked":            false,
+		"enabled":           false,
+		"deadbolt_enabled":  false,
+		"unlock_method":     "open",
+		"passkey_count":     float64(0),
+		"passkeys_eligible": false,
+		"passkeys_reason":   "Passkeys require HTTPS (only localhost permits HTTP passkeys). Trusted Local IPs and Passphrase still work.",
+		"version":           "1.2.3-test",
 	}, decodeMap(t, openStatus))
+	openLock := doReq(t, openDeps.handler, http.MethodPost, "/api/lock", "")
+	assert.Equal(t, http.StatusOK, openLock.Code)
+	assert.Equal(t, map[string]any{"locked": true, "enabled": false, "deadbolt_enabled": false}, decodeMap(t, openLock))
 
 	deps := newTestStudio(t, "alpha bravo charlie")
 
@@ -237,6 +261,11 @@ func TestDeadboltStatusUnlockLockAndLockout(t *testing.T) {
 	assert.Equal(t, true, stBody["locked"])
 	assert.Equal(t, true, stBody["enabled"])
 	assert.Equal(t, true, stBody["deadbolt_enabled"])
+	assert.Equal(t, "locked", stBody["unlock_method"])
+	assert.Equal(t, float64(0), stBody["passkey_count"])
+	assert.Equal(t, false, stBody["passkeys_eligible"])
+	assert.NotEmpty(t, stBody["passkeys_reason"])
+	assert.NotContains(t, stBody, "manual_hold")
 
 	// GET /api/status must stay strictly read-only and never unlock even with valid header.
 	getWithValidHdr := doReq(t, deps.handler, http.MethodGet, "/api/status", "", [2]string{"X-Netutils-Passphrase", "alpha bravo charlie"})
@@ -284,6 +313,7 @@ func TestDeadboltStatusUnlockLockAndLockout(t *testing.T) {
 	assert.Equal(t, false, uBody["locked"])
 	assert.Equal(t, true, uBody["enabled"])
 	assert.Equal(t, true, uBody["deadbolt_enabled"])
+	assert.Equal(t, "passphrase", uBody["unlock_method"])
 	assert.NotEmpty(t, uBody["expires_at"])
 
 	sessionCookie := findCookie(t, unlockOK, "netutils_session")
@@ -295,8 +325,15 @@ func TestDeadboltStatusUnlockLockAndLockout(t *testing.T) {
 	assert.False(t, sessionCookie.Secure)
 	assert.Contains(t, sessionCookie.Value, ".")
 
-	// HTTPS requests set Secure on the minted cookie.
-	unlockHTTPS := doReq(t, deps.handler, http.MethodPost, "/api/unlock", `{"passphrase":"Alpha Bravo Charlie!"}`, [2]string{"X-Forwarded-Proto", "https"})
+	// Spoofed X-Forwarded-Proto from an untrusted peer does NOT set Secure on the minted cookie.
+	spoofedHTTPS := doReq(t, deps.handler, http.MethodPost, "/api/unlock", `{"passphrase":"Alpha Bravo Charlie!"}`, [2]string{"X-Forwarded-Proto", "https"})
+	assert.Equal(t, http.StatusOK, spoofedHTTPS.Code)
+	spoofedCookie := findCookie(t, spoofedHTTPS, "netutils_session")
+	require.NotNil(t, spoofedCookie)
+	assert.False(t, spoofedCookie.Secure)
+
+	// Direct TLS requests set Secure on the minted cookie.
+	unlockHTTPS := doTLSReqWithCookies(t, deps.handler, http.MethodPost, "/api/unlock", `{"passphrase":"Alpha Bravo Charlie!"}`, true, nil)
 	assert.Equal(t, http.StatusOK, unlockHTTPS.Code)
 	httpsCookie := findCookie(t, unlockHTTPS, "netutils_session")
 	require.NotNil(t, httpsCookie)
@@ -304,7 +341,12 @@ func TestDeadboltStatusUnlockLockAndLockout(t *testing.T) {
 
 	statusWithCookie := doReqWithCookies(t, deps.handler, http.MethodGet, "/api/status", "", []*http.Cookie{sessionCookie})
 	assert.Equal(t, http.StatusOK, statusWithCookie.Code)
-	assert.Equal(t, false, decodeMap(t, statusWithCookie)["locked"])
+	stCookieBody := decodeMap(t, statusWithCookie)
+	assert.Equal(t, false, stCookieBody["locked"])
+	assert.Equal(t, "passphrase", stCookieBody["unlock_method"])
+	assert.Equal(t, float64(0), stCookieBody["passkey_count"])
+	assert.Equal(t, false, stCookieBody["passkeys_eligible"])
+	assert.NotEmpty(t, stCookieBody["passkeys_reason"])
 
 	cronWithCookie := doReqWithCookies(t, deps.handler, http.MethodGet, "/api/cron", "", []*http.Cookie{sessionCookie})
 	assert.Equal(t, http.StatusOK, cronWithCookie.Code)
@@ -342,6 +384,16 @@ func TestDeadboltStatusUnlockLockAndLockout(t *testing.T) {
 	assert.Equal(t, http.SameSiteStrictMode, clearedLock.SameSite)
 	assert.Equal(t, "/", clearedLock.Path)
 
+	statusAfterLock := doReq(t, deps.handler, http.MethodGet, "/api/status", "")
+	assert.Equal(t, http.StatusOK, statusAfterLock.Code)
+	stLockBody := decodeMap(t, statusAfterLock)
+	assert.Equal(t, true, stLockBody["locked"])
+	assert.Equal(t, true, stLockBody["manual_hold"])
+	assert.Equal(t, "locked", stLockBody["unlock_method"])
+	assert.Equal(t, float64(0), stLockBody["passkey_count"])
+	assert.Equal(t, false, stLockBody["passkeys_eligible"])
+	assert.NotEmpty(t, stLockBody["passkeys_reason"])
+
 	afterLock := doReq(t, deps.handler, http.MethodGet, "/api/jobs", "")
 	assert.Equal(t, http.StatusUnauthorized, afterLock.Code)
 
@@ -368,6 +420,7 @@ func TestDeadboltStatusUnlockLockAndLockout(t *testing.T) {
 	assert.Equal(t, http.StatusTooManyRequests, rateLimited.Code)
 	rlBody := decodeMap(t, rateLimited)
 	assert.Equal(t, true, rlBody["locked_out"])
+	assert.Equal(t, "locked", rlBody["unlock_method"])
 	assert.Equal(t, "rate limited", rlBody["error"])
 }
 
@@ -506,8 +559,15 @@ func TestSessionCookieSlidingRefreshFollowsDeadboltTTL(t *testing.T) {
 	require.Equal(t, http.StatusOK, followUp.Code)
 	assert.Nil(t, findCookie(t, followUp, "netutils_session"))
 
-	// HTTPS refresh sets Secure on the newly emitted cookie.
-	httpsResp := doReqWithCookies(t, deps.handler, http.MethodGet, "/api/jobs", "", []*http.Cookie{staleCookie}, [2]string{"X-Forwarded-Proto", "https"})
+	// Spoofed X-Forwarded-Proto from an untrusted peer does NOT set Secure on refresh.
+	spoofedRefresh := doReqWithCookies(t, deps.handler, http.MethodGet, "/api/jobs", "", []*http.Cookie{staleCookie}, [2]string{"X-Forwarded-Proto", "https"})
+	require.Equal(t, http.StatusOK, spoofedRefresh.Code)
+	spoofedRefreshed := findCookie(t, spoofedRefresh, "netutils_session")
+	require.NotNil(t, spoofedRefreshed)
+	assert.False(t, spoofedRefreshed.Secure)
+
+	// Direct TLS refresh sets Secure on the newly emitted cookie.
+	httpsResp := doTLSReqWithCookies(t, deps.handler, http.MethodGet, "/api/jobs", "", true, []*http.Cookie{staleCookie})
 	require.Equal(t, http.StatusOK, httpsResp.Code)
 	httpsRefreshed := findCookie(t, httpsResp, "netutils_session")
 	require.NotNil(t, httpsRefreshed)

@@ -258,4 +258,175 @@ func TestDeadboltStatusJSONCompatibility(t *testing.T) {
 	assert.Equal(t, float64(0), decoded["failed_attempts"])
 	assert.Equal(t, true, decoded["allow_locked_cron_summary"])
 	assert.NotEmpty(t, decoded["expires_at"])
+	_, hasManualHold := decoded["manual_hold"]
+	assert.False(t, hasManualHold)
+	assert.Equal(t, "passphrase", decoded["unlock_method"])
+}
+
+func TestDeadboltManualHoldAndUnlockMethods(t *testing.T) {
+	var nilDB *Deadbolt
+	assert.False(t, nilDB.IsManualHold())
+	exp, ep := nilDB.UnlockByPasskey()
+	assert.True(t, exp.IsZero())
+	assert.Equal(t, uint64(0), ep)
+
+	disabled := NewDeadbolt(DeadboltConfig{})
+	assert.False(t, disabled.IsManualHold())
+	exp, ep = disabled.UnlockByPasskey()
+	assert.True(t, exp.IsZero())
+	assert.Equal(t, uint64(0), ep)
+
+	statePath := filepath.Join(t.TempDir(), "deadbolt_hold.json")
+	hash := NormalizePhrase("alpha bravo")
+	now := time.Now().UTC().Truncate(time.Second)
+
+	d := NewDeadbolt(DeadboltConfig{PassHash: hash, TTL: MinDeadboltTTL, StatePath: statePath})
+	d.now = func() time.Time { return now }
+
+	assert.False(t, d.IsManualHold())
+	assert.False(t, d.Status().ManualHold)
+	assert.Empty(t, d.Status().UnlockMethod)
+
+	// Lock() from initial locked state engages ManualHold while preserving epoch 0.
+	d.Lock()
+	assert.True(t, d.IsManualHold())
+	assert.True(t, d.Status().ManualHold)
+	assert.Empty(t, d.Status().UnlockMethod)
+	assert.Equal(t, uint64(0), d.UnlockEpoch())
+
+	// ManualHold persists across reload.
+	dReloadHold := NewDeadbolt(DeadboltConfig{PassHash: hash, TTL: MinDeadboltTTL, StatePath: statePath})
+	dReloadHold.now = func() time.Time { return now }
+	assert.True(t, dReloadHold.IsManualHold())
+	assert.True(t, dReloadHold.Status().ManualHold)
+	assert.Empty(t, dReloadHold.Status().UnlockMethod)
+
+	// Passphrase Unlock clears ManualHold and tracks unlock_method="passphrase".
+	ok, _, reason := dReloadHold.Unlock("alpha bravo")
+	require.True(t, ok, reason)
+	assert.False(t, dReloadHold.IsManualHold())
+	assert.Equal(t, "passphrase", dReloadHold.Status().UnlockMethod)
+
+	dReloadUnlocked := NewDeadbolt(DeadboltConfig{PassHash: hash, TTL: MinDeadboltTTL, StatePath: statePath})
+	dReloadUnlocked.now = func() time.Time { return now }
+	assert.True(t, dReloadUnlocked.IsUnlocked())
+	assert.False(t, dReloadUnlocked.IsManualHold())
+	assert.Equal(t, "passphrase", dReloadUnlocked.Status().UnlockMethod)
+
+	// Lock() clears UnlockMethod and engages ManualHold.
+	dReloadUnlocked.Lock()
+	assert.True(t, dReloadUnlocked.IsManualHold())
+	assert.Empty(t, dReloadUnlocked.Status().UnlockMethod)
+
+	// Lockout + UnlockByPasskey clears lockout and ManualHold, sets unlock_method="passkey".
+	for range MaxDeadboltFailedAttempts {
+		ok, _, _ = dReloadUnlocked.Unlock("wrong phrase")
+		assert.False(t, ok)
+	}
+	assert.True(t, dReloadUnlocked.Status().LockedOut)
+	assert.True(t, dReloadUnlocked.IsManualHold())
+
+	beforeEpoch := dReloadUnlocked.UnlockEpoch()
+	exp, ep = dReloadUnlocked.UnlockByPasskey()
+	assert.Equal(t, now.Add(MinDeadboltTTL), exp)
+	assert.Greater(t, ep, beforeEpoch)
+	assert.False(t, dReloadUnlocked.IsManualHold())
+	assert.False(t, dReloadUnlocked.Status().LockedOut)
+	assert.Equal(t, "passkey", dReloadUnlocked.Status().UnlockMethod)
+
+	// Re-calling UnlockByPasskey while unlocked slides expiry without rotating epoch.
+	now = now.Add(30 * time.Second)
+	exp2, ep2 := dReloadUnlocked.UnlockByPasskey()
+	assert.Equal(t, now.Add(MinDeadboltTTL), exp2)
+	assert.Equal(t, ep, ep2)
+
+	// TTL expiration clears UnlockMethod and does NOT set ManualHold.
+	now = now.Add(MinDeadboltTTL)
+	assert.False(t, dReloadUnlocked.IsUnlocked())
+	assert.False(t, dReloadUnlocked.IsManualHold())
+	assert.False(t, dReloadUnlocked.Status().ManualHold)
+	assert.Empty(t, dReloadUnlocked.Status().UnlockMethod)
+
+	dReloadExpired := NewDeadbolt(DeadboltConfig{PassHash: hash, TTL: MinDeadboltTTL, StatePath: statePath})
+	dReloadExpired.now = func() time.Time { return now }
+	assert.False(t, dReloadExpired.IsManualHold())
+	assert.Empty(t, dReloadExpired.Status().UnlockMethod)
+}
+
+func TestDeadboltDynamicTTL(t *testing.T) {
+	var nilDB *Deadbolt
+	assert.Equal(t, DefaultDeadboltTTL, nilDB.TTL())
+	nilDB.SetTTL(time.Hour)
+
+	statePath := filepath.Join(t.TempDir(), "deadbolt_ttl.json")
+	now := time.Date(2026, 2, 1, 14, 0, 0, 0, time.UTC)
+	d := NewDeadbolt(DeadboltConfig{
+		PassHash:  NormalizePhrase("charlie delta"),
+		StatePath: statePath,
+	})
+	d.now = func() time.Time { return now }
+
+	assert.Equal(t, DefaultDeadboltTTL, d.TTL())
+
+	// SetTTL while locked updates TTLSeconds without writing state.
+	for _, tc := range []time.Duration{15 * time.Minute, 1 * time.Hour, 4 * time.Hour, 8 * time.Hour} {
+		d.SetTTL(tc)
+		assert.Equal(t, tc, d.TTL())
+		assert.Equal(t, int64(tc.Seconds()), d.Status().TTLSeconds)
+	}
+	_, err := os.Stat(statePath)
+	assert.ErrorIs(t, err, os.ErrNotExist)
+
+	// Clamping applies via SetTTL.
+	d.SetTTL(30 * time.Second)
+	assert.Equal(t, MinDeadboltTTL, d.TTL())
+	assert.Equal(t, int64(MinDeadboltTTL.Seconds()), d.Status().TTLSeconds)
+
+	// SetTTL while unlocked persists state and updates lastSavedAt.
+	ok, _, _ := d.Unlock("charlie delta")
+	require.True(t, ok)
+	epoch1 := d.UnlockEpoch()
+	now = now.Add(10 * time.Second)
+	d.SetTTL(4 * time.Hour)
+	assert.Equal(t, int64((4 * time.Hour).Seconds()), d.Status().TTLSeconds)
+	assert.Equal(t, now, d.lastSavedAt)
+	assert.True(t, d.IsUnlocked())
+	assert.Equal(t, epoch1, d.UnlockEpoch())
+	_, err = os.Stat(statePath)
+	require.NoError(t, err)
+
+	// Shrinking SetTTL below elapsed time locks immediately and rotates epoch.
+	now = now.Add(10 * time.Minute)
+	d.SetTTL(MinDeadboltTTL)
+	assert.Equal(t, int64(MinDeadboltTTL.Seconds()), d.Status().TTLSeconds)
+	assert.False(t, d.Status().Unlocked)
+	assert.Empty(t, d.Status().UnlockMethod)
+	assert.False(t, d.IsUnlocked())
+	epoch2 := d.UnlockEpoch()
+	assert.Greater(t, epoch2, epoch1)
+	assert.Equal(t, now, d.lastSavedAt)
+
+	// Expired window + longer SetTTL must never resurrect the expired session.
+	ok, _, _ = d.Unlock("charlie delta")
+	require.True(t, ok)
+	epoch3 := d.UnlockEpoch()
+	assert.Greater(t, epoch3, epoch2)
+	now = now.Add(MinDeadboltTTL)
+	d.SetTTL(2 * time.Hour)
+	assert.Equal(t, int64((2 * time.Hour).Seconds()), d.Status().TTLSeconds)
+	assert.False(t, d.Status().Unlocked)
+	assert.Empty(t, d.Status().UnlockMethod)
+	assert.False(t, d.IsUnlocked())
+	epoch4 := d.UnlockEpoch()
+	assert.Greater(t, epoch4, epoch3)
+	assert.Equal(t, now, d.lastSavedAt)
+
+	reloaded := NewDeadbolt(DeadboltConfig{
+		PassHash:  NormalizePhrase("charlie delta"),
+		TTL:       2 * time.Hour,
+		StatePath: statePath,
+	})
+	reloaded.now = func() time.Time { return now }
+	assert.False(t, reloaded.IsUnlocked())
+	assert.Equal(t, epoch4, reloaded.UnlockEpoch())
 }

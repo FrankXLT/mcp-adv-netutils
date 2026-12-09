@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./studio.css">
   <link rel="stylesheet" href="./studio_rail.css">
   <link rel="stylesheet" href="./studio_overlays.css">
+  <link rel="stylesheet" href="./studio_profile.css">
   <link rel="stylesheet" href="./studio_wave2.css">
   <script defer src="./vendor/echarts.min.js"></script>
   <script defer src="./vendor/quiet-evidence-bundle.js"></script>
@@ -29,6 +30,9 @@
   <script defer src="./studio_wave2_views.js"></script>
   <script defer src="./studio_watcher.js"></script>
   <script defer src="./studio_target_combobox.js"></script>
+  <script defer src="./studio_changelog.js"></script>
+  <script defer src="./studio_passkeys.js"></script>
+  <script defer src="./studio_profile.js"></script>
   <script defer src="./studio.js"></script>
 </head>
 <body>
@@ -48,30 +52,7 @@
       </div>
     </div>
     <div class="va-shell-actions topbar-utilities">
-      <button id="appearanceBtn" class="va-btn va-btn-ghost va-btn-sm appearance-trigger" type="button" popovertarget="appearancePopover" aria-controls="appearancePopover" aria-expanded="false" aria-label="Appearance settings">
-        <svg class="appearance-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line><circle cx="9" cy="6" r="2"></circle><circle cx="15" cy="12" r="2"></circle><circle cx="10" cy="18" r="2"></circle></svg>
-        <span class="appearance-label">Appearance</span>
-        <svg class="appearance-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
-      </button>
-      <div id="appearancePopover" class="va-popover appearance-popover" popover="auto" aria-label="Appearance settings">
-        <div class="appearance-section">
-          <div class="appearance-section-label">Color Theme</div>
-          <div id="themeOptionGroup" class="appearance-theme-list" role="group" aria-label="Color Theme">
-            <button id="themeOptWhite" class="appearance-theme-btn" type="button" data-theme-opt="white" aria-pressed="true"><span class="va-swatch-dot" data-swatch="white" aria-hidden="true"></span><span class="appearance-theme-name">Pure White</span><svg class="appearance-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg></button>
-            <button id="themeOptPaper" class="appearance-theme-btn" type="button" data-theme-opt="paper" aria-pressed="false"><span class="va-swatch-dot" data-swatch="paper" aria-hidden="true"></span><span class="appearance-theme-name">Warm Paper</span><svg class="appearance-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg></button>
-            <button id="themeOptDark" class="appearance-theme-btn" type="button" data-theme-opt="dark" aria-pressed="false"><span class="va-swatch-dot" data-swatch="dark" aria-hidden="true"></span><span class="appearance-theme-name">Dark</span><svg class="appearance-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg></button>
-            <button id="themeOptDarkPaper" class="appearance-theme-btn" type="button" data-theme-opt="dark-paper" aria-pressed="false"><span class="va-swatch-dot" data-swatch="dark-paper" aria-hidden="true"></span><span class="appearance-theme-name">Dark Paper</span><svg class="appearance-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg></button>
-          </div>
-        </div>
-        <div class="appearance-section">
-          <div class="appearance-section-label">Spacing</div>
-          <div id="densityToggle" class="va-toolbar-joined va-tb-group va-segmented appearance-density-group" role="group" aria-label="Display Density">
-            <button id="densityComfortBtn" class="va-tb-btn va-seg-btn" type="button" data-density="d2" aria-pressed="true">Comfortable</button>
-            <button id="densityCompactBtn" class="va-tb-btn va-seg-btn" type="button" data-density="d3" aria-pressed="false">Compact</button>
-          </div>
-        </div>
-      </div>
-      <button id="lockModeBtn" class="va-btn va-btn-ghost va-btn-sm" type="button" data-action="demo">Demo</button>
+      <button id="userProfileBtn" class="user-profile-btn" type="button" aria-expanded="false" aria-controls="userProfileDrawer" data-state="ok"><svg class="va-icon-16 user-profile-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"></path><circle cx="12" cy="7" r="4"></circle></svg><span class="user-profile-dot" aria-hidden="true"></span><span class="user-profile-label"><span class="user-profile-label-extra">User </span>Profile</span><svg class="va-icon-16 user-profile-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
     </div>
   </header>
 
@@ -81,14 +62,20 @@
         <svg class="lock-gate-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path><circle cx="12" cy="16" r="1"></circle></svg>
         <div>
           <h1 id="lockGateTitle" class="lock-gate-title">Network Studio Locked</h1>
-          <p class="lock-gate-subtitle">Enter the operator passphrase to run live checks, inspect connected devices, and view saved history.</p>
+          <p class="lock-gate-subtitle">Enter your passphrase to run live checks, inspect connected devices, and view saved history.</p>
         </div>
+      </div>
+      <div id="passkeyLockSection" class="lock-passkey-block" hidden>
+        <button type="button" id="unlockPasskeyBtn" class="unlock-passkey-btn" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m21 2-9.6 9.6"></path><path d="m15.5 7.5 3 3L22 7l-3-3"></path></svg><span>Unlock with Passkey</span></button>
+        <p id="passkeyUnsupportedNote" class="passkey-unsupported-note" hidden></p>
+        <p id="passkeyError" class="lock-error" role="alert" aria-live="polite"></p>
+        <div class="lock-or-row"><span>or passphrase</span></div>
       </div>
       <form id="unlockForm" class="lock-form" novalidate>
         <div class="va-field">
-          <label for="passphraseInput" class="va-label">Operator Passphrase</label>
+          <label for="passphraseInput" class="va-label">Passphrase</label>
           <span id="passphraseHint" class="va-field-hint">Starts a short-lived studio session for live network tools.</span>
-          <input id="passphraseInput" name="passphrase" class="va-input" type="password" autocomplete="current-password" required aria-describedby="passphraseHint passphraseError" aria-invalid="false" data-error="passphraseError">
+          <input id="passphraseInput" name="passphrase" type="password" class="va-input" autocomplete="current-password webauthn" placeholder="Enter passphrase" required aria-describedby="passphraseHint passphraseError" aria-invalid="false" data-error="passphraseError">
           <span id="passphraseError" class="va-field-error" role="alert" aria-live="polite"></span>
         </div>
         <div class="lock-actions">
@@ -490,6 +477,30 @@
       <div id="savedDestTableWrap" class="va-table-scroll va-table-wrap" role="region" aria-label="Saved Destinations" tabindex="0">
         <table id="savedDestTable" class="va-data-table"><thead><tr><th>Destination</th><th>Default Check</th><th>Pinned</th><th>Schedule</th><th>Actions</th></tr></thead><tbody id="savedDestBody"></tbody></table>
       </div>
+    </div>
+  </dialog>
+
+  <dialog id="userProfileDrawer" class="va-modal-sheet user-profile-drawer" closedby="any" aria-labelledby="userProfileDrawerTitle">
+    <div class="drawer-header"><h1 id="userProfileDrawerTitle" class="drawer-title">User Profile</h1><button type="button" id="drawerCloseBtn" class="drawer-close-btn" aria-label="Close User Profile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></div>
+    <div class="drawer-body">
+      <section class="profile-card profile-session-card" aria-label="Active Session">
+        <div class="session-card-top"><span id="profileSessionBadge" class="session-method-badge" data-method="locked" data-state="fault">Locked</span><span id="profileSessionCountdown" class="session-countdown-pill">No timer</span></div>
+        <div class="session-ip-row"><span class="profile-section-kicker">Client IP</span><span id="profileClientIP" class="session-ip-value">Hidden while locked</span><span id="profileProxyBadge" class="session-proxy-chip" hidden></span></div>
+        <div class="session-actions"><button type="button" id="profileLockStudioBtn" class="va-btn va-btn-secondary va-btn-sm">Lock Studio</button><button type="button" id="profileToggleDemoBtn" class="va-btn va-btn-ghost va-btn-sm">Sample Demo</button></div></section>
+      <section class="profile-card" aria-labelledby="profileSettingsTitle"><div class="profile-card-hdr"><h2 id="profileSettingsTitle" class="profile-card-title">Settings</h2></div>
+        <div class="profile-setting-group"><div class="profile-setting-head"><span id="profileThemeLabel" class="profile-setting-label">Color Theme</span></div><div id="themeOptionGroup" class="theme-swatch-grid" role="group" aria-labelledby="profileThemeLabel"><button type="button" class="theme-swatch-btn" data-theme-opt="white" aria-pressed="true"><span class="theme-swatch-chip" data-theme-preview="white" aria-hidden="true"></span>Pure White</button><button type="button" class="theme-swatch-btn" data-theme-opt="paper" aria-pressed="false"><span class="theme-swatch-chip" data-theme-preview="paper" aria-hidden="true"></span>Warm Paper</button><button type="button" class="theme-swatch-btn" data-theme-opt="dark-paper" aria-pressed="false"><span class="theme-swatch-chip" data-theme-preview="dark-paper" aria-hidden="true"></span>Dark Paper</button><button type="button" class="theme-swatch-btn" data-theme-opt="dark" aria-pressed="false"><span class="theme-swatch-chip" data-theme-preview="dark" aria-hidden="true"></span>Dark</button></div></div>
+        <div class="profile-setting-group"><div class="profile-setting-head"><span id="profileDensityLabel" class="profile-setting-label">Spacing</span></div><div id="densityToggle" class="density-segmented" role="group" aria-labelledby="profileDensityLabel"><button type="button" data-density-opt="d2" data-density="d2" aria-pressed="true">Comfortable</button><button type="button" data-density-opt="d3" data-density="d3" aria-pressed="false">Compact</button></div></div>
+        <div class="profile-setting-group"><div class="profile-setting-head"><span id="profileTimeoutLabel" class="profile-setting-label">Unlock Timeout</span></div><div id="unlockTimeoutGroup" class="timeout-segmented" role="group" aria-labelledby="profileTimeoutLabel"><button type="button" data-timeout-sec="900" aria-pressed="false">15m</button><button type="button" data-timeout-sec="1800" aria-pressed="true">30m</button><button type="button" data-timeout-sec="3600" aria-pressed="false">1h</button><button type="button" data-timeout-sec="14400" aria-pressed="false">4h</button><button type="button" data-timeout-sec="28800" aria-pressed="false">8h</button></div><p id="unlockTimeoutNote" class="storage-meter-note">Applies to new passphrase and passkey sessions.</p></div>
+        <div id="storageMeterRoot" class="storage-meter" data-state="ok"><div class="storage-meter-head"><span class="storage-meter-label">History Storage</span><span id="storageMeterText" class="storage-meter-value">—</span></div><progress id="storageMeterBar" class="storage-meter-bar" max="100" value="0" aria-label="History storage usage"></progress></div></section>
+      <section id="profileSecuritySection" class="profile-card" aria-labelledby="profileSecurityTitle"><div class="profile-card-hdr"><h2 id="profileSecurityTitle" class="profile-card-title">Security</h2></div>
+        <div id="manualHoldBanner" class="trusted-ip-hold-banner" role="status" hidden>Manual Deadbolt Hold is active — Trusted Local IP auto-unlock is suspended until unlocked manually.</div>
+        <p id="profileSecurityLockedNote" class="passkey-empty" hidden>Unlock Network Studio to manage Passkeys and Trusted Local IPs.</p>
+        <div class="profile-setting-group"><div class="profile-setting-head"><span class="profile-section-kicker">Passkeys</span></div><p id="passkeysHint" class="storage-meter-note">Sign in faster using your device biometrics or hardware security key.</p><div class="passkey-actions"><input id="passkeyRegisterName" type="text" class="va-input" maxlength="64" placeholder="Passkey device label (optional)" aria-label="Passkey device label"><button type="button" id="passkeyRegisterBtn" class="va-btn va-btn-secondary va-btn-sm">+ Register Passkey</button></div><p id="passkeysActionMsg" class="storage-meter-note" role="status" aria-live="polite"></p><ul id="passkeysList" class="passkey-list" hidden></ul><p id="passkeysEmpty" class="passkey-empty">No passkeys registered yet.</p></div>
+        <div class="profile-setting-group"><div class="profile-setting-head"><span class="profile-section-kicker">Trusted Local IPs</span></div><div class="trusted-ip-quick-actions"><button type="button" id="trustCurrentIPBtn" class="va-btn va-btn-secondary va-btn-sm">+ Trust Current IP</button></div><form id="trustedIPForm" class="trusted-ip-form" novalidate><input id="trustedIPCIDRInput" type="text" class="va-input" placeholder="10.8.0.0/24 or 192.168.1.50" aria-label="Trusted IP or CIDR" required><input id="trustedIPLabelInput" type="text" class="va-input" maxlength="48" placeholder="Device label" aria-label="Trusted IP label"><button type="submit" id="trustedIPAddBtn" class="va-btn va-btn-primary va-btn-sm">Trust</button></form><p id="trustedIPActionMsg" class="storage-meter-note" role="status" aria-live="polite"></p><ul id="trustedIPsList" class="trusted-ip-list" hidden></ul><p id="trustedIPsEmpty" class="trusted-ip-empty">No trusted local IPs saved yet.</p></div></section>
+      <section class="profile-card" aria-labelledby="profileAboutTitle"><div class="profile-about-head"><h2 id="profileAboutTitle" class="profile-card-title">About &amp; Changelog</h2><span id="aboutVersionBadge" class="about-version-pill">v2.6.0</span></div>
+        <div id="aboutDoorwaysList" class="about-doorways-list"></div>
+        <div class="about-links-row"><a href="https://projects.oaworkbench.org/mcp-adv-netutils/docs/" target="_blank" rel="noopener noreferrer">Four-Layer Docs</a><a href="https://github.com/FrankXLT/mcp-adv-netutils" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://github.com/FrankXLT/mcp-adv-netutils/issues" target="_blank" rel="noopener noreferrer">Issues</a></div>
+        <div id="aboutChangelogList" class="changelog-list"></div></section>
     </div>
   </dialog>
 

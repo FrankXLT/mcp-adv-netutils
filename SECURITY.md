@@ -41,7 +41,7 @@ All browser-facing `/web/api/*` endpoints used by `/web` Studio enforce strict b
 
 Every network probe, scan, DNS query, and HTTP check passes through centralized target validation before any socket or subprocess is invoked:
 
-- **CIDR Policy (`--allow-cidrs` / `--deny-cidrs`)**: Operators can restrict probing to explicit subnets via `--allow-cidrs` and block sensitive ranges via `--deny-cidrs`.
+- **CIDR Policy (`--allow-cidrs` / `--deny-cidrs`)**: Users can restrict probing to explicit subnets via `--allow-cidrs` and block sensitive ranges via `--deny-cidrs`.
 - **Mandatory Cloud Metadata Block**: Link-local metadata space **`169.254.0.0/16`** (AWS/GCP/Azure/cloud-init IMDS) is **always blocked unconditionally**—even if not listed in `--deny-cidrs`—preventing SSRF against instance metadata endpoints.
 - **DNS-Resolved IP Checking**: Hostname targets are resolved and every returned IP is checked against the CIDR guard prior to connection.
 - **CLI `--` Injection Prevention**: Whenever external network binaries (e.g., `traceroute`, `ping`) are executed, user-supplied targets are validated as strict IPs/hostnames (rejecting leading `-` flags) and separated from command flags with an explicit `--` end-of-options delimiter, without invoking a shell (`sh -c`).

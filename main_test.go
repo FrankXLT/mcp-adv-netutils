@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -416,4 +418,141 @@ func waitForHealthz(t *testing.T, ctx context.Context, client *http.Client, url 
 	}
 	t.Fatalf("timed out waiting for %s", url)
 	return nil
+}
+
+func TestParseConfigTrustedIPsAndProxiesValidation(t *testing.T) {
+	t.Parallel()
+
+	tmpDir := t.TempDir()
+	env := mapEnv(map[string]string{
+		"NETUTILS_TRUSTED_IPS":     "192.168.1.10, 10.10.0.0/16",
+		"NETUTILS_TRUSTED_PROXIES": "127.0.0.1, ::1",
+	})
+	cfg, err := parseConfig([]string{
+		"--data-dir", tmpDir,
+		"--trusted-ips", "10.10.0.0/16, fd00::/64",
+		"--trusted-proxies", "::1, 172.17.0.0/16",
+	}, env, io.Discard)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"192.168.1.10", "10.10.0.0/16", "fd00::/64"}, cfg.TrustedIPs)
+	assert.Equal(t, []string{"127.0.0.1", "::1", "172.17.0.0/16"}, cfg.TrustedProxies)
+
+	badCases := []struct {
+		name string
+		args []string
+		env  map[string]string
+	}{
+		{name: "invalid trusted-ips flag CIDR", args: []string{"--trusted-ips", "not-a-cidr"}},
+		{name: "invalid trusted-ips env CIDR", env: map[string]string{"NETUTILS_TRUSTED_IPS": "192.168.1.999/24"}},
+		{name: "catch-all v4 trusted-ips", args: []string{"--trusted-ips", "0.0.0.0/0"}},
+		{name: "catch-all v6 trusted-ips", env: map[string]string{"NETUTILS_TRUSTED_IPS": "::/0"}},
+		{name: "invalid trusted-proxies flag CIDR", args: []string{"--trusted-proxies", "bad-proxy"}},
+		{name: "catch-all v4 trusted-proxies", args: []string{"--trusted-proxies", "0.0.0.0/0"}},
+		{name: "catch-all v6 trusted-proxies", env: map[string]string{"NETUTILS_TRUSTED_PROXIES": "::/0"}},
+	}
+	for _, tc := range badCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			args := append([]string{"--data-dir", tmpDir}, tc.args...)
+			_, parseErr := parseConfig(args, mapEnv(tc.env), io.Discard)
+			require.Error(t, parseErr)
+			require.Error(t, runApp(t.Context(), args, mapEnv(tc.env), nil, io.Discard, io.Discard))
+		})
+	}
+}
+
+func TestInitRuntimePersistedUnlockTimeout(t *testing.T) {
+	t.Parallel()
+
+	t.Run("valid persisted unlock_timeout_seconds overrides default TTL", func(t *testing.T) {
+		t.Parallel()
+		dataDir := t.TempDir()
+		st, err := store.Open(t.Context(), filepath.Join(dataDir, storeDBFilename), 32)
+		require.NoError(t, err)
+		require.NoError(t, st.SetSetting(t.Context(), unlockTimeoutSettingKey, "14400"))
+		require.NoError(t, st.Close())
+
+		missingWL := filepath.Join(t.TempDir(), "missing.yaml")
+		cfg, err := parseConfig([]string{"--data-dir", dataDir, "--watchlist", missingWL}, mapEnv(nil), io.Discard)
+		require.NoError(t, err)
+		rt, err := initRuntime(t.Context(), cfg, log.New(io.Discard, "", 0))
+		require.NoError(t, err)
+		defer func() { _ = rt.jobStore.Close() }()
+		assert.Equal(t, 4*time.Hour, rt.deadbolt.TTL())
+	})
+
+	for _, badVal := range []string{"not-an-int", "10", "999999"} {
+		t.Run("invalid stored value "+badVal+" is ignored", func(t *testing.T) {
+			t.Parallel()
+			dataDir := t.TempDir()
+			st, err := store.Open(t.Context(), filepath.Join(dataDir, storeDBFilename), 32)
+			require.NoError(t, err)
+			require.NoError(t, st.SetSetting(t.Context(), unlockTimeoutSettingKey, badVal))
+			require.NoError(t, st.Close())
+
+			missingWL := filepath.Join(t.TempDir(), "missing.yaml")
+			cfg, err := parseConfig([]string{"--data-dir", dataDir, "--watchlist", missingWL}, mapEnv(nil), io.Discard)
+			require.NoError(t, err)
+			var logBuf bytes.Buffer
+			rt, err := initRuntime(t.Context(), cfg, log.New(&logBuf, "", 0))
+			require.NoError(t, err)
+			defer func() { _ = rt.jobStore.Close() }()
+			assert.Equal(t, 30*time.Minute, rt.deadbolt.TTL())
+			assert.Contains(t, logBuf.String(), unlockTimeoutSettingKey)
+		})
+	}
+}
+
+func TestDefaultVersionAndBuildHTTPHandlerTrustedWiring(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "2.6.0", defaultVersion)
+	assert.Equal(t, "2.6.0", version)
+
+	dataDir := t.TempDir()
+	missingWL := filepath.Join(t.TempDir(), "missing.yaml")
+	env := mapEnv(map[string]string{
+		"PASS_HASH":              security.NormalizePhrase("correct horse battery staple"),
+		"NETUTILS_ALLOWED_HOSTS": "127.0.0.1:8000",
+	})
+	cfg, err := parseConfig([]string{
+		"--http",
+		"--data-dir", dataDir,
+		"--watchlist", missingWL,
+		"--trusted-ips", "203.0.113.50",
+		"--trusted-proxies", "10.0.0.0/8",
+	}, env, io.Discard)
+	require.NoError(t, err)
+
+	rt, err := initRuntime(t.Context(), cfg, log.New(io.Discard, "", 0))
+	require.NoError(t, err)
+	defer func() { _ = rt.jobStore.Close() }()
+
+	handler, err := buildHTTPHandler(rt)
+	require.NoError(t, err)
+
+	queryProfile := func(remoteAddr, xff string) map[string]any {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://127.0.0.1:8000/web/api/profile", nil)
+		req.RemoteAddr = remoteAddr
+		if xff != "" {
+			req.Header.Set("X-Forwarded-For", xff)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code)
+		var payload map[string]any
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
+		return payload
+	}
+
+	trustedProfile := queryProfile("10.0.0.5:12345", "203.0.113.50")
+	assert.False(t, trustedProfile["locked"].(bool))
+	assert.Equal(t, "trusted_ip", trustedProfile["unlock_method"])
+	assert.Equal(t, "203.0.113.50", trustedProfile["client_ip"])
+	assert.True(t, trustedProfile["via_trusted_proxy"].(bool))
+	assert.Equal(t, "2.6.0", trustedProfile["version"])
+
+	untrustedProfile := queryProfile("198.51.100.9:12345", "203.0.113.50")
+	assert.True(t, untrustedProfile["locked"].(bool))
+	assert.Equal(t, "locked", untrustedProfile["unlock_method"])
 }

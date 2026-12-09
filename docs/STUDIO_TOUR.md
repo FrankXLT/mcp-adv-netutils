@@ -1,16 +1,17 @@
 # Reading Network Studio & Terminal Cards
 
-**Advanced Network Utilities** (`mcp-adv-netutils`, **v2.5.1**) renders every probe through one shared diagnostic core for browsers and terminals: the browser-based **Network Studio** (`/web`, or `/web?demo=1` for offline preview fixtures) and the **Three-Tier Terminal Card** engine (`default`, `quick`, `rich`) returned over CLI and MCP.
+**Advanced Network Utilities** (`mcp-adv-netutils`, **v2.6.0**) renders every probe through one shared diagnostic core for browsers and terminals: the browser-based **Network Studio** (`/web`, or `/web?demo=1` for offline preview fixtures) and the **Three-Tier Terminal Card** engine (`default`, `quick`, `rich`) returned over CLI and MCP.
 
 This tour walks through each Studio view, responsive viewport, and terminal card tier—explaining what every signal means and what exact next step to run when a metric shifts.
 
-## 1. Responsive Layout & Navigation
+## 1. Responsive Layout, Navigation & User Profile Drawer
 
 Network Studio adapts across three calibrated breakpoints without hiding core diagnostic controls:
 
 - **Desktop (`1440px`)**: A pinnable **20-item left rail** organized into five operational groups (**Overview**, **Local Network**, **Path & Ping**, **Ports & Services**, **Web, DNS & Tools**) paired with a **28px sticky bottom Run Summary bar** showing live `HOST`, `GATEWAY`, `ACTIVE /24` count, `WAN` exit IP, and active target context.
 - **Foldable & Tablet (`900px`)**: The left rail collapses cleanly into a **48px compact icon rail** while preserving full charts, multi-column tables, and inline timing whiskers.
 - **Mobile (`390px`)**: Views stack into single-column cards with a slide-out hamburger drawer, full-width target controls, and touch-friendly pinned chips.
+- **Topbar User Profile Drawer (`<dialog id="userProfileDrawer">`)**: Replaces standalone topbar Appearance/Lock buttons with a single slide-over drawer containing **Session status & Lock Studio** (setting `ManualHold` until explicit passphrase or passkey unlock), **Color Theme**, **Spacing**, **Unlock Timeout** (`15m`/`30m`/`1h`/`4h`/`8h`), **Saved History Storage** meter, **Passkeys & Trusted Local IPs** management (`ES256`/`EdDSA`/`RS256` WebAuthn Passkeys on `HTTPS` or `localhost`, plus **`+ Trust Current IP`**), and **About & Changelog**.
 
 <details>
 <summary>900px Foldable layout — compact 48px icon rail</summary>
