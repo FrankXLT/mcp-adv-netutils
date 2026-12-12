@@ -11,7 +11,7 @@
     mode: "locked", deadboltEnabled: true, activeTool: "info", viewMode: "split", desktopViewMode: "split", narrowViewMode: "list", userViewMode: false,
     lanSegment: "all", historyRange: "30d", userSelectedRange: false, demoSnapshot: null, demoJobsById: {}, lastRun: null, infoPayload: null, infoProbeInFlight: false,
     destinationsLoaded: false, liveJobSeq: 0, wsReqSeq: 0, lanData: { physical: [], virtual: [] }, snapshotDiff: null, savedBaseline: null, lastSummary: null,
-    autoFilledTarget: "", runningRuns: new Map(), toolOutcomes: new Map(), authSeq: 0, lastAuthStatus: null
+    autoFilledTarget: "", runningRuns: new Map(), toolOutcomes: new Map(), authSeq: 0, lastAuthStatus: null, telemetryOptIn: false, bootTelemetrySent: false
   };
   const $ = (id) => document.getElementById(id), on = (id, ev, fn) => { const n = $(id); if (n) n.addEventListener(ev, fn); };
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = String(text); return n; };
@@ -50,6 +50,11 @@
   }
   function closePopover(btnId, popId) { const pop = $(popId), btn = $(btnId); if (!pop) return; if (isNativePopover()) { try { if (pop.matches(":popover-open")) pop.hidePopover(); } catch (_) {} return; } pop.classList.remove("is-open"); clearPopoverPos(pop); if (btn) btn.setAttribute("aria-expanded", "false"); }
   const closeAllPopovers = () => { closePopover("demoBadgeBtn", "demoModePopover"); };
+  const cleanTelemetry = (raw, allowColon) => String(raw || "").toLowerCase().replace(allowColon ? /[^a-z0-9_:]/g : /[^a-z0-9_]/g, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64);
+  const studioTelemetry = globalScope.NetutilsStudioTelemetry = {
+    isEnabled: () => state.mode === "live" && state.telemetryOptIn === true, setOptIn: (val) => { state.telemetryOptIn = Boolean(val); },
+    ping(eventType, targetId) { if (!studioTelemetry.isEnabled() || typeof globalScope.fetch !== "function") return; const ev = cleanTelemetry(eventType, false), tid = cleanTelemetry(targetId, true); if (ev && tid) globalScope.fetch("./api/telemetry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event_type: ev, target_id: tid }), keepalive: true, credentials: "same-origin" }).catch(() => {}); }
+  };
   async function apiFetch(url, opts) {
     const cfg = opts || {}, headers = { Accept: "application/json" }, req = { method: cfg.method || "GET", headers, credentials: "same-origin" }; if (cfg.signal) req.signal = cfg.signal;
     if (cfg.bodyObj !== undefined) { headers["Content-Type"] = "application/json"; req.body = JSON.stringify(cfg.bodyObj); }
@@ -81,10 +86,10 @@
     setStatusPill($("deadboltPill"), cfg[0], cfg[1]); globalScope.NetUtilsProfile?.syncMode?.(mode, state.deadboltEnabled);
     if ($("exitDemoLink") && mode === "demo" && isStaticDemo) { $("exitDemoLink").textContent = "Back to Overview"; $("exitDemoLink").setAttribute("href", "../"); }
   }
-  const applyAuthStatus = (status) => { if (!status || typeof status !== "object") return; state.lastAuthStatus = status; globalScope.NetUtilsPasskeys?.applyStatusPayload?.(status); globalScope.NetUtilsProfile?.applyStatusPayload?.(status); };
+  const applyAuthStatus = (status) => { if (!status || typeof status !== "object") return; if (status.telemetry_opt_in !== undefined) state.telemetryOptIn = Boolean(status.telemetry_opt_in); state.lastAuthStatus = status; globalScope.NetUtilsPasskeys?.applyStatusPayload?.(status); globalScope.NetUtilsProfile?.applyStatusPayload?.(status); };
   async function syncAuthStatus(expectMode) { const seq = ++state.authSeq; try { const r = await apiFetch("./api/status", { skipAuthRedirect: true }); if (seq !== state.authSeq || state.mode !== expectMode || !r.res.ok || !r.data || (expectMode === "live" && r.data.locked === true)) return; if (expectMode === "live") setStudioModeUI("live", r.data.enabled !== false && r.data.deadbolt_enabled !== false && r.data.unlock_method !== "open"); applyAuthStatus(r.data); } catch (_) {} }
   function enterLockedMode(msg, statusData) {
-    state.authSeq += 1; setStudioModeUI("locked", true); if (!msg && $("unlockForm")) $("unlockForm").reset(); syncValidity($("passphraseInput"), msg || ""); announce(msg || "Network studio locked.");
+    state.authSeq += 1; state.bootTelemetrySent = false; setStudioModeUI("locked", true); if (!msg && $("unlockForm")) $("unlockForm").reset(); syncValidity($("passphraseInput"), msg || ""); announce(msg || "Network studio locked.");
     if (statusData) return applyAuthStatus(statusData); applyAuthStatus(Object.assign({}, state.lastAuthStatus || {}, { locked: true, mode: "locked", unlock_method: "locked" })); syncAuthStatus("locked");
   }
   function renderSummary(summary) {
@@ -213,13 +218,9 @@
     if (inspectorApi()) { if (inspectorApi().clearOverview) inspectorApi().clearOverview(); inspectorApi().close(); }
     if (globalScope.location.hash !== "#tool=" + id && globalScope.history && globalScope.history.replaceState) { try { globalScope.history.replaceState(null, "", "#tool=" + encodeURIComponent(id)); } catch (_) {} }
     $("pinnedBarCard").hidden = !hasCmd; $("commandBarCard").hidden = !hasCmd; $("infoViewSection").hidden = id !== "info"; $("watcherViewSection").hidden = id !== "watcher"; $("checkResultCard").hidden = !hasCmd;
-    if (id === "info") {
-      if (!(opts && opts.skipAutoLoad)) { if (state.mode === "demo") renderInfoPanel(state.demoSnapshot && state.demoSnapshot.tool_samples && state.demoSnapshot.tool_samples.info); else loadLiveInfo(); }
-    } else if (id === "watcher") {
-      if (state.mode === "demo") applyDemoRange(state.historyRange); else loadLiveWorkspace();
-      if (chartsApi() && chartsApi().refreshInContainer) chartsApi().refreshInContainer($("watcherViewSection"));
-      if (resultsApi() && resultsApi().updateTelemetryFooter) resultsApi().updateTelemetryFooter(null, null, "watcher");
-    } else {
+    if (id === "info") { if (!(opts && opts.skipAutoLoad)) { if (state.mode === "demo") renderInfoPanel(state.demoSnapshot && state.demoSnapshot.tool_samples && state.demoSnapshot.tool_samples.info); else loadLiveInfo(); } }
+    else if (id === "watcher") { if (state.mode === "demo") applyDemoRange(state.historyRange); else loadLiveWorkspace(); if (chartsApi() && chartsApi().refreshInContainer) chartsApi().refreshInContainer($("watcherViewSection")); if (resultsApi() && resultsApi().updateTelemetryFooter) resultsApi().updateTelemetryFooter(null, null, "watcher"); }
+    else {
       syncToolInputs(id); syncActiveRunUI(); setViewMode();
       if (!skipAuto) {
         if (state.mode === "demo") { const sample = (state.demoSnapshot && state.demoSnapshot.tool_samples && state.demoSnapshot.tool_samples[id]) || buildDemoOutcome(buildToolRequest(id).tool, isDiscoverTool(id) ? "" : normalizeTarget($("targetInput").value)); if (sample && resultsApi()) resultsApi().renderOutcome(sample, true); }
@@ -227,6 +228,7 @@
         else if (resultsApi() && resultsApi().clearMainOutcome) resultsApi().clearMainOutcome(id);
       }
     }
+    studioTelemetry.ping("page_view", "studio:view:" + id);
     if (opts && opts.focusTarget && hasCmd) { const f = isDiscoverTool(id) ? $("discoverFilterInput") : $("targetInput"); if (f) f.focus(); }
   }
   function ensureRunSurfaceVisible(tool) {
@@ -314,6 +316,7 @@
       if (canRecord) targetComboApi()?.recordRecentTarget(payload.target, payload.tool); announce("Completed " + getCheckLabel(payload.tool) + "."); return out;
     }
     if (state.mode !== "live") return null; const existing = state.runningRuns.get(toolId); if (existing) { try { existing.controller.abort(); } catch (_) {} finishToolRun(toolId, existing); }
+    const isRecipe = String((payload && payload.tool) || "").startsWith("recipe_"); studioTelemetry.ping("page_view", isRecipe ? "studio:action:recipe_run" : "studio:action:tool_run");
     const controller = typeof globalScope.AbortController === "function" ? new globalScope.AbortController() : { signal: undefined, abort() {} };
     const startMs = Date.now(), entry = { controller, startMs, toolName: payload.tool, target: payload.target, timerId: 0 };
     entry.timerId = globalScope.setInterval(() => { if (state.activeTool !== toolId) return; const t = ((Date.now() - startMs) / 1000).toFixed(1) + "s"; if ($("cmdRunTimer")) $("cmdRunTimer").textContent = t; if ($("runProgressTimer")) $("runProgressTimer").textContent = t; }, 100);
@@ -349,20 +352,21 @@
   function handleInspectorPivot(action, spec) {
     const s = spec || {};
     if (action === "save") { if (destsApi()) destsApi().openAddModal({ name: s.defaultName || s.pivotTarget || "", target: s.pivotTarget || "", mac: s.pivotMAC || "" }); return; }
-    if (action === "wol") {
-      selectTool("wol"); state.autoFilledTarget = ""; if ($("targetInput") && s.pivotTarget) $("targetInput").value = s.pivotTarget; if ($("wakeMacInput") && s.pivotMAC) $("wakeMacInput").value = s.pivotMAC;
-      syncToolInputs("wol"); if ($("wakeMacInput") && !$("wakeMacInput").value.trim()) $("wakeMacInput").focus(); else executeRun(buildToolRequest("wol"), { toolId: "wol" }); return;
-    }
+    if (action === "wol") { selectTool("wol"); state.autoFilledTarget = ""; if ($("targetInput") && s.pivotTarget) $("targetInput").value = s.pivotTarget; if ($("wakeMacInput") && s.pivotMAC) $("wakeMacInput").value = s.pivotMAC; syncToolInputs("wol"); if ($("wakeMacInput") && !$("wakeMacInput").value.trim()) $("wakeMacInput").focus(); else executeRun(buildToolRequest("wol"), { toolId: "wol" }); return; }
     selectTool(action); state.autoFilledTarget = ""; const tgt = (action === "ip-calc" || action === "subnet-scan") ? (s.pivotCIDR || s.pivotTarget) : s.pivotTarget;
     if ($("targetInput") && tgt) $("targetInput").value = tgt; executeRun(buildToolRequest(action), { toolId: action });
   }
   const unlockErrorMsg = (r) => (r && (r.res.status === 429 || r.data.locked_out)) ? "Too many failed attempts. Try again shortly." : "Invalid passphrase.";
+  async function syncBootTelemetry(rawData) {
+    if (state.mode !== "live" || state.bootTelemetrySent) return;
+    if (rawData && rawData.telemetry_opt_in !== undefined) { state.bootTelemetrySent = true; studioTelemetry.ping("page_view", "studio:boot"); return; }
+    try { const p = globalScope.NetUtilsProfile?.refreshProfile ? await globalScope.NetUtilsProfile.refreshProfile() : (await apiFetch("./api/profile", { skipAuthRedirect: true })).data; if (p && p.telemetry_opt_in !== undefined) state.telemetryOptIn = Boolean(p.telemetry_opt_in); if (state.mode === "live" && !state.bootTelemetrySent) { state.bootTelemetrySent = true; studioTelemetry.ping("page_view", "studio:boot"); } } catch (_) {}
+  }
   function enterLiveWorkspace(raw) {
-    const rawData = (raw && raw.res && raw.data !== undefined) ? raw.data : (raw || null);
-    const hasFullStatus = Boolean(rawData && rawData.passkeys_eligible !== undefined && rawData.passkey_count !== undefined);
+    const rawData = (raw && raw.res && raw.data !== undefined) ? raw.data : (raw || null), hasFullStatus = Boolean(rawData && rawData.passkeys_eligible !== undefined && rawData.passkey_count !== undefined);
     const deadbolt = rawData ? (rawData.enabled !== false && rawData.deadbolt_enabled !== false && rawData.unlock_method !== "open") : state.deadboltEnabled;
     if ($("targetInput") && $("targetInput").value.trim() === state.autoFilledTarget) $("targetInput").value = "";
-    state.autoFilledTarget = ""; setStudioModeUI("live", deadbolt); if (rawData) applyAuthStatus(rawData); if (!hasFullStatus) syncAuthStatus("live");
+    state.autoFilledTarget = ""; setStudioModeUI("live", deadbolt); if (rawData) applyAuthStatus(rawData); if (!hasFullStatus) syncAuthStatus("live"); syncBootTelemetry(rawData);
     const startTool = initialToolFromHash(); loadLiveWorkspace(); selectTool(startTool); if (startTool !== "info") ensureLiveSubnetPrefill();
   }
   async function handleUnlockSubmit(ev) {
@@ -441,10 +445,8 @@
   }
   function bindGlobalEvents() {
     initAppearanceControls(); wireSegmented("viewModeGroup", "data-view-mode", (m) => { state.userViewMode = true; setViewMode(m, true); });
-    wireSegmented("lanSegmentGroup", "data-segment", (seg) => { state.lanSegment = seg; refreshLanView(); });
-    wireSegmented("historyRangeGroup", "data-range", (r) => { state.userSelectedRange = true; state.historyRange = r; if (state.mode === "demo") applyDemoRange(r); else loadLiveWorkspace(); });
-    wireRequired($("passphraseInput"), "Enter the passphrase."); wireRequired($("targetInput"), "Enter a destination host or IP.");
-    on("unlockForm", "submit", handleUnlockSubmit); on("exitDemoLink", "click", exitDemoMode);
+    wireSegmented("lanSegmentGroup", "data-segment", (seg) => { state.lanSegment = seg; refreshLanView(); }); wireSegmented("historyRangeGroup", "data-range", (r) => { state.userSelectedRange = true; state.historyRange = r; if (state.mode === "demo") applyDemoRange(r); else loadLiveWorkspace(); });
+    wireRequired($("passphraseInput"), "Enter the passphrase."); wireRequired($("targetInput"), "Enter a destination host or IP."); on("unlockForm", "submit", handleUnlockSubmit); on("exitDemoLink", "click", exitDemoMode);
     globalScope.addEventListener("netutils:unlocked", (ev) => { if (state.mode !== "live") enterLiveWorkspace((ev && ev.detail) || null); });
     const jumpWatcher = (secId) => { selectTool("watcher"); globalScope.requestAnimationFrame(() => { if (resultsApi()) resultsApi().focusTargetSection($(secId)); }); };
     on("kpiUptimeCard", "click", () => jumpWatcher("cronHealthCard")); on("kpiProblemsCard", "click", () => jumpWatcher("cronHealthCard")); on("kpiHistoryCard", "click", () => jumpWatcher("jobArchiveCard"));
@@ -456,10 +458,8 @@
   function initialToolFromHash() { const m = String(globalScope.location.hash || "").match(/tool=([a-z0-9-]+)/i); return m && ((railApi() && railApi().byId && railApi().byId[m[1]]) || TOOL_EXTRA[m[1]] || m[1] === "info" || m[1] === "watcher") ? m[1] : "info"; }
   function hydrateDemoSnapshot(snap) {
     state.demoSnapshot = snap || {}; if (snap.banner && $("demoBannerText")) $("demoBannerText").textContent = snap.banner; setStudioModeUI("demo", false); globalScope.NetUtilsPasskeys?.applyStatusPayload?.({ mode: "demo", locked: false }); globalScope.NetUtilsProfile?.setDemoSnapshot?.(snap);
-    targetComboApi()?.setServerRecents(Array.isArray(snap && snap.recent_targets) ? snap.recent_targets : []);
-    if (destsApi()) destsApi().setDestinations(snap.destinations || []); renderSummary(snap.summary); if (snap.lan_inventory) ingestLanData(snap.lan_inventory);
-    if (!state.userSelectedRange) { state.historyRange = (snap && snap.cron && snap.cron.warmup) ? "24h" : ((snap && snap.cron && snap.cron.range) || "30d"); syncHistoryRangeUI(state.historyRange); }
-    applyDemoRange(state.historyRange); selectTool(initialToolFromHash());
+    targetComboApi()?.setServerRecents(Array.isArray(snap && snap.recent_targets) ? snap.recent_targets : []); if (destsApi()) destsApi().setDestinations(snap.destinations || []); renderSummary(snap.summary); if (snap.lan_inventory) ingestLanData(snap.lan_inventory);
+    if (!state.userSelectedRange) { state.historyRange = (snap && snap.cron && snap.cron.warmup) ? "24h" : ((snap && snap.cron && snap.cron.range) || "30d"); syncHistoryRangeUI(state.historyRange); } applyDemoRange(state.historyRange); selectTool(initialToolFromHash());
   }
   function scrubUrlPassphrase() { const u = new URLSearchParams(globalScope.location.search), p = u.has("passphrase") ? (u.get("passphrase") || "").trim() : ""; if (u.has("passphrase")) { u.delete("passphrase"); const qs = u.toString(), nxt = globalScope.location.pathname + (qs ? "?" + qs : "") + (globalScope.location.hash || ""); if (globalScope.history && typeof globalScope.history.replaceState === "function") { try { globalScope.history.replaceState(null, "", nxt); } catch (_) {} } } return { urlParams: u, urlPassphrase: p }; }
   async function init() {

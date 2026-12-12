@@ -16,7 +16,7 @@ Traditional troubleshooting jumps between raw `ping`, `dig`, `curl`, `openssl`, 
 
 | Surface | Primary Audience | Key Strengths |
 | :--- | :--- | :--- |
-| **Network Studio (`/web`)** | Users in desktop, foldable, and mobile browsers | `1440px` / `900px` / `390px` Quiet UI workbench, unified **User Profile** slide-over drawer (Session status, Themes & Spacing, Unlock Timeout, History Storage meter, Security, About & Changelog), Saved + Recent Targets combobox, interactive ECharts & Inline Timing Whiskers, **30-day** Watcher timeline, and one-click `?demo=1` fixtures |
+| **Network Studio (`/web`)** | Users in desktop, foldable, and mobile browsers | `1440px` / `900px` / `390px` Quiet UI workbench, unified **4-tab User Profile** slide-over drawer (`Settings`, `Security`, `About`, `Newsfeed`), Saved + Recent Targets combobox, interactive ECharts & Inline Timing Whiskers, **30-day** Watcher timeline, and one-click `?demo=1` fixtures |
 | **MCP & Terminal Cards (`stdio` / `http` / `sse`)** | AI assistants (`Claude`, `Gemini`, `Cursor`) & CLI automation | **Three-Tier ASCII engine** (`default` 72-col, `quick` <=40-col mobile, `rich` 76-col boxed) + bounded `json` (<18.5 KB) with `job_id` replay via `render_run_digest` |
 
 ## Live Interactive Links

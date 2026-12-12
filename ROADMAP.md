@@ -7,40 +7,40 @@
 - **Wave / Target:** v2.6.0
 - **Project / Pillar:** mcp-adv-netutils | projects
 - **Visibility / Pinned:** public | pinned=false
-- **Summary:** Ships Deadbolt Trusted Local IP CIDR allowlists, WebAuthn passkey enrollment and unlock, manual Deadbolt lock hold, full 38-tool MCP catalog parity across Studio and CLI, and a three-route OAW Projects Showcase with static Privacy and Performance demos.
+- **Summary:** Ships Deadbolt Trusted Local IP CIDR allowlists, WebAuthn passkey enrollment and unlock, manual Deadbolt lock hold, full 38-tool MCP catalog parity across Studio and CLI, and a three-route OAW Projects Showcase (`Overview`, `Interactive Demo`, `Four-Layer Docs`).
 - **Deliverables:**
   - Deadbolt Trusted Local IP CIDR rules allowing scoped passwordless local LAN access while preserving remote lock enforcement.
   - WebAuthn passkey authentication and explicit manual lock hold controls in the Studio security workflow.
   - Complete 38-tool MCP catalog parity across `/web` Network Studio, `stdio`, and HTTP doorways.
-  - Three-route OAW Projects Showcase (`/`, `/privacy`, `/performance`) with static, client-side interactive Privacy and Performance demonstrations.
+  - Three-route OAW Projects Showcase (`Overview`, `Interactive Demo`, and `Four-Layer Docs`) with static client-side demonstrations and unified documentation.
 
-### NETUTILS-2-7 — Rebrand to Advanced Network Utils w/ MCP, OAW Pulse Feed & Diagnostic Stats
+### NETUTILS-2-7 — Rebrand to Advanced Network Utils w/ MCP, 4-Tab User Profile Drawer, OAW Pulse News & Community Stats
 
 - **Wave / Target:** v2.7.0
 - **Project / Pillar:** mcp-adv-netutils | projects
 - **Visibility / Pinned:** public | pinned=true
-- **Summary:** Rebrands the display identity to Advanced Network Utils w/ MCP and introduces a compact 28px/24px User Profile drawer with read-only SQLite Diagnostic Stats, a CSP-safe cached OAW Pulse release feed with an Update Available badge, a Showcase `<oaw-pulse-feed>` grid, and GitHub Actions Pulse telemetry.
+- **Summary:** Rebrands the display identity to Advanced Network Utils w/ MCP and ships a right-edge 28px/24px 4-Tab User Profile Drawer (`Settings`, `Security`, `About`, `Newsfeed`) with zero tool-run counters inside the drawer, CSP-safe server-cached OAW Pulse Newsfeed & Community Pulse project stats (`/v1/metrics/public`, `/v1/pipelines/status`, distribution channels) via `GET /api/pulse`, explicit opt-in Anonymous Telemetry (`telemetry_opt_in` in SQLite `studio_settings` -> `POST /api/telemetry` -> `/v1/web-event`), a Showcase `<oaw-pulse-feed>` grid, and GitHub Actions Pulse telemetry.
 - **Deliverables:**
   - Display rebrand to `Advanced Network Utils w/ MCP` across Studio UI, Registry manifest, and Showcase metadata while preserving `mcp-adv-netutils` package identifiers.
-  - Compact `28px`/`24px` User Profile drawer surfacing read-only SQLite Diagnostic Stats from `netutilsjobs.db`.
-  - CSP-safe cached OAW Pulse release feed integration in Studio with an automatic Update Available indicator badge.
-  - Interactive Showcase `<oaw-pulse-feed>` grid paired with automated GitHub Actions Pulse telemetry publishing.
+  - Right-edge `28px`/`24px` 4-Tab User Profile Drawer (`Settings`, `Security`, `About`, `Newsfeed`) with zero tool-run counters inside the drawer, `Installed` vs `Latest` version check, copyable `Upgrade Container` box, and expandable Release Notes.
+  - CSP-safe server-cached **OAW Pulse** Newsfeed & **Community Pulse** project stats (`/v1/metrics/public`, `/v1/pipelines/status`, distribution channels) via `GET /api/pulse` with an automatic **Update Available** indicator badge.
+  - Explicit opt-in **Anonymous Telemetry** (`telemetry_opt_in` stored in SQLite `studio_settings`, off by default, posting aggregate app events via `POST /api/telemetry` to `/v1/web-event` with `User-Agent: mcp-adv-netutils/<ver>`, never sending IPs, hostnames, targets, or scan results), alongside the Showcase `<oaw-pulse-feed>` grid and GitHub Actions Pulse publishing.
 
 ## [In Progress]
+
+## [Planned]
 
 ### NETUTILS-2-8 — Long-Horizon Historical Trending & Watcher Apache Parquet Archives
 
 - **Wave / Target:** v2.8.0
 - **Project / Pillar:** mcp-adv-netutils | projects
 - **Visibility / Pinned:** public | pinned=true
-- **Summary:** Adds pure-Go Watcher daily rollups exported to columnar Apache Parquet archives tagged with `vantage_id`, running alongside hot `netutilsjobs.db` SQLite retention and powering long-horizon latency, loss, and availability trend views.
+- **Summary:** Adds pure-Go Watcher daily rollups exported to columnar Apache Parquet archives tagged with `vantage_id`, running alongside hot `netutils_jobs.db` SQLite retention and powering long-horizon latency, loss, and availability trend views.
 - **Deliverables:**
   - Pure-Go Watcher daily rollup job exporting compact `.parquet` archive partitions without `CGO_ENABLED=1` dependencies.
   - Embedded `vantage_id` schema column across Parquet archives to prepare multi-site time-series correlation.
-  - Dual-tier retention keeping recent operational state hot in `netutilsjobs.db` while offloading multi-month trends to Parquet.
+  - Dual-tier retention keeping recent operational state hot in `netutils_jobs.db` while offloading multi-month trends to Parquet.
   - Long-horizon historical trend visualizations in Studio and digest queries across archived date ranges.
-
-## [Planned]
 
 ### NETUTILS-2-9 — Deadbolt-Gated Traffic Routing, Packet Sniffing & 72h Parquet Flow Digests
 

@@ -6,12 +6,12 @@
   const ENTRIES = [
     {
       version: "2.7.0",
-      title: "Advanced Network Utils w/ MCP, Diagnostic Stats & OAW Pulse",
+      title: "4-Tab User Profile Drawer, OAW Pulse Community Stats & Anonymous Telemetry",
       highlights: [
-        "Display Rebrand: Standardized UI branding on Advanced Network Utils w/ MCP while keeping mcp-adv-netutils wire keys and package identifiers unchanged.",
-        "Compact User Profile Drawer & Diagnostic Stats: Tightened 28px/24px drawer layout with read-only SQLite KPIs, Top Tools, Problem Targets, and Deadbolt redaction.",
-        "CSP-Safe OAW Pulse Feed: Server-cached release and roadmap feed via /api/pulse with Update Available badge and embedded offline fallback.",
-        "Multi-Wave IRS-PULSE-03 Roadmap: Phased telemetry, local diagnostics, and release awareness foundation across Studio and Sample Demo."
+        "4-Tab AGY Nexus Profile Drawer: Single-row 28px/24px navigation across Settings, Security, About, and Newsfeed with inline update checks and one-click upgrade copy.",
+        "Live OAW Pulse & Community Pulse Cards: Real-time release status, upstream pipeline summary, distribution channels, and public aggregate metrics via /api/pulse with offline fallback.",
+        "Opt-In Anonymous Usage Telemetry: Privacy-first anonymous app telemetry disabled by default (Local-Only posture) with Demo Read-Only protection.",
+        "Unified Display Rebrand & Showcase Sync: Standardized Advanced Network Utils w/ MCP UI branding and synced Showcase visual plates while preserving mcp-adv-netutils wire keys."
       ]
     },
     {
@@ -103,8 +103,14 @@
     }
   ];
 
-  globalScope.NetUtilsChangelog = {
+  const api = {
     VERSION,
-    ENTRIES
+    CHANGELOG: ENTRIES,
+    ENTRIES,
+    entries: () => ENTRIES.slice(),
+    latest: () => ENTRIES[0] || null
   };
+
+  globalScope.StudioChangelog = api;
+  globalScope.NetUtilsChangelog = api;
 })(typeof window !== "undefined" ? window : globalThis);

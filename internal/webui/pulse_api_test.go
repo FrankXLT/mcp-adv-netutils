@@ -5,12 +5,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/FrankXLT/mcp-adv-netutils/internal/security"
+	"github.com/FrankXLT/mcp-adv-netutils/internal/store"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -111,7 +113,7 @@ func TestHandlePulseHappyPath(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
-	require.Len(t, captured, 2)
+	require.Len(t, captured, 4)
 	for _, c := range captured {
 		assert.Equal(t, "mcp-adv-netutils/2.7.0", c.UserAgent)
 		assert.Equal(t, "application/json", c.Accept)
@@ -163,21 +165,14 @@ func TestHandlePulseCacheHitRefreshAndStaleFallback(t *testing.T) {
 	}
 
 	// First call populates the 5-minute cache.
-	rec1 := httptest.NewRecorder()
-	h.handlePulse(rec1, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/pulse", http.NoBody))
-	require.Equal(t, http.StatusOK, rec1.Code)
+	fetchPulsePath(t, http.HandlerFunc(h.handlePulse), "/api/pulse")
 	assert.Equal(t, int32(1), feedCalls.Load())
 	assert.Equal(t, int32(1), pricingCalls.Load())
 
 	// Second call hits memory cache without contacting upstream.
-	rec2 := httptest.NewRecorder()
-	h.handlePulse(rec2, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/pulse", http.NoBody))
-	require.Equal(t, http.StatusOK, rec2.Code)
+	cachedResp := fetchPulsePath(t, http.HandlerFunc(h.handlePulse), "/api/pulse")
 	assert.Equal(t, int32(1), feedCalls.Load())
 	assert.Equal(t, int32(1), pricingCalls.Load())
-
-	var cachedResp pulseResponse
-	require.NoError(t, json.Unmarshal(rec2.Body.Bytes(), &cachedResp))
 	assert.True(t, cachedResp.UpdateAvailable)
 	assert.False(t, cachedResp.Offline)
 	assert.False(t, cachedResp.Stale)
@@ -185,25 +180,15 @@ func TestHandlePulseCacheHitRefreshAndStaleFallback(t *testing.T) {
 	assert.Equal(t, "feed-1", cachedResp.Items[0].ID)
 
 	// ?refresh=1 bypasses the 5-minute memory cache.
-	rec3 := httptest.NewRecorder()
-	h.handlePulse(rec3, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/pulse?refresh=1", http.NoBody))
-	require.Equal(t, http.StatusOK, rec3.Code)
+	refreshedResp := fetchPulsePath(t, http.HandlerFunc(h.handlePulse), "/api/pulse?refresh=1")
 	assert.Equal(t, int32(2), feedCalls.Load())
 	assert.Equal(t, int32(2), pricingCalls.Load())
-
-	var refreshedResp pulseResponse
-	require.NoError(t, json.Unmarshal(rec3.Body.Bytes(), &refreshedResp))
 	require.Len(t, refreshedResp.Items, 1)
 	assert.Equal(t, "feed-2", refreshedResp.Items[0].ID)
 
 	// Upstream failure after cache warm returns 200 OK with offline=true, stale=true, and prior cached items.
 	failUpstream.Store(true)
-	rec4 := httptest.NewRecorder()
-	h.handlePulse(rec4, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/pulse?refresh=1", http.NoBody))
-	require.Equal(t, http.StatusOK, rec4.Code)
-
-	var staleResp pulseResponse
-	require.NoError(t, json.Unmarshal(rec4.Body.Bytes(), &staleResp))
+	staleResp := fetchPulsePath(t, http.HandlerFunc(h.handlePulse), "/api/pulse?refresh=1")
 	assert.True(t, staleResp.Offline)
 	assert.True(t, staleResp.Stale)
 	require.Len(t, staleResp.Items, 1)
@@ -371,14 +356,122 @@ func TestHandlePulseRefreshIgnoredWhenLocked(t *testing.T) {
 	}
 
 	// Prime cache with initial public fetch.
-	rec1 := httptest.NewRecorder()
-	h.handlePulse(rec1, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/pulse", http.NoBody))
-	require.Equal(t, http.StatusOK, rec1.Code)
-	assert.Equal(t, int32(2), upstreamCalls.Load())
+	fetchPulsePath(t, http.HandlerFunc(h.handlePulse), "/api/pulse")
+	assert.Equal(t, int32(4), upstreamCalls.Load())
 
 	// Unauthenticated ?refresh=1 while locked must hit cache and NOT re-fetch upstream.
-	rec2 := httptest.NewRecorder()
-	h.handlePulse(rec2, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/pulse?refresh=1", http.NoBody))
-	require.Equal(t, http.StatusOK, rec2.Code)
-	assert.Equal(t, int32(2), upstreamCalls.Load())
+	fetchPulsePath(t, http.HandlerFunc(h.handlePulse), "/api/pulse?refresh=1")
+	assert.Equal(t, int32(4), upstreamCalls.Load())
+}
+
+func fetchPulsePath(t *testing.T, handler http.Handler, target string) pulseResponse {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, http.NoBody))
+	require.Equal(t, http.StatusOK, rec.Code)
+	var resp pulseResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+	return resp
+}
+
+func newPulseTestServer(t *testing.T, calls *atomic.Int32, extra http.HandlerFunc) *httptest.Server {
+	t.Helper()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls != nil {
+			calls.Add(1)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v1/feed":
+			_ = json.NewEncoder(w).Encode(pulseUpstreamFeed{Items: []pulseFeedItem{{ID: "rel-1", Version: "2.9.0", Title: "Release 2.9.0"}}})
+		case "/v1/pricing":
+			_ = json.NewEncoder(w).Encode(pulseUpstreamPricing{CurrentVersion: "2.7.0", LatestVersion: "2.9.0", ReleasesBehind: 2})
+		default:
+			if extra != nil {
+				extra(w, r)
+				return
+			}
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(ts.Close)
+	return ts
+}
+
+func TestHandlePulseMetricsAndPipelinePayloads(t *testing.T) {
+	ts := newPulseTestServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/metrics/public" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"metrics": []pulseMetricItem{{MetricKey: "stars", Pillar: "projects", BucketDate: "2026-12-12", MetricValue: 42}}})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(pulseUpstreamPipeline{
+			SchemaVersion: "1.0", GeneratedAt: "2026-12-12T15:00:00Z", Summary: pulsePipelineCounts{TotalNodes: 4, Passing: 3, MirrorLag: 1},
+			DAGs: []pulsePipelineDAG{{DAGID: "release-dag", OverallStatus: "passing", Nodes: []pulsePipelineNode{
+				{NodeID: "github-release", Status: "passing", Version: "2.9.0", Environments: []pulsePipelineEnvironment{{EnvironmentName: "github-release", DriftStatus: "synced", LastProbedAt: "2026-12-12T15:00:00Z"}}},
+				{NodeID: "ghcr-image", Status: "mirror_lag", Version: "2.8.0"}, {NodeID: "mcp-registry", Status: "passing", Version: "2.9.0"}, {NodeID: "oaw-pages", Status: "passing", Version: "2.9.0"},
+			}}},
+		})
+	})
+	h := &studioHandler{version: "2.7.0", pulseBaseURL: ts.URL, pulseCache: newPulseFeedCache()}
+	resp := fetchPulsePath(t, http.HandlerFunc(h.handlePulse), "/api/pulse")
+	assert.True(t, resp.MetricsAvailable)
+	require.Len(t, resp.Metrics, 1)
+	assert.Equal(t, "stars", resp.Metrics[0].MetricKey)
+	assert.Equal(t, float64(42), resp.Metrics[0].MetricValue)
+	assert.True(t, resp.PipelineAvailable)
+	require.NotNil(t, resp.Pipeline)
+	assert.Equal(t, "mirror_lag", resp.Pipeline.OverallStatus)
+	assert.Equal(t, []int{3, 1}, []int{resp.Pipeline.Passing, resp.Pipeline.MirrorLag})
+	require.Len(t, resp.Channels, 4)
+	assert.Equal(t, []string{"synced", "mirror_lag", "passing", "passing"}, []string{resp.Channels[0].Status, resp.Channels[1].Status, resp.Channels[2].Status, resp.Channels[3].Status})
+}
+
+func TestHandlePulsePartialUpstreamFailure(t *testing.T) {
+	ts := newPulseTestServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/pipelines/status" {
+			http.Error(w, "pipeline error", http.StatusInternalServerError)
+			return
+		}
+		http.NotFound(w, r)
+	})
+	h := &studioHandler{version: "2.7.0", pulseBaseURL: ts.URL, pulseCache: newPulseFeedCache()}
+	resp := fetchPulsePath(t, http.HandlerFunc(h.handlePulse), "/api/pulse")
+	assert.False(t, resp.Offline)
+	assert.False(t, resp.MetricsAvailable)
+	assert.Empty(t, resp.Metrics)
+	assert.False(t, resp.PipelineAvailable)
+	assert.Nil(t, resp.Pipeline)
+	require.Len(t, resp.Channels, 4)
+	assert.Equal(t, "unknown", resp.Channels[0].Status)
+}
+
+func TestHandlePulseCachedTelemetryOptInLiveUpdate(t *testing.T) {
+	var upstreamCalls atomic.Int32
+	ts := newPulseTestServer(t, &upstreamCalls, nil)
+	st, err := store.Open(t.Context(), ":memory:", 8)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = st.Close() })
+	db := security.NewDeadbolt(security.DeadboltConfig{PassHash: security.NormalizePhrase("alpha bravo charlie"), TTL: 5 * time.Minute})
+	handler, err := NewHandler(Config{Version: "2.7.0", Store: st, Deadbolt: db, PulseBaseURL: ts.URL})
+	require.NoError(t, err)
+
+	unlockRec := httptest.NewRecorder()
+	handler.ServeHTTP(unlockRec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/unlock", strings.NewReader(`{"passphrase":"alpha bravo charlie"}`)))
+	require.Equal(t, http.StatusOK, unlockRec.Code)
+	res := unlockRec.Result()
+	cookies := res.Cookies()
+	_ = res.Body.Close()
+
+	assert.False(t, fetchPulsePath(t, handler, "/api/pulse").TelemetryOptIn)
+	assert.Equal(t, int32(4), upstreamCalls.Load())
+
+	patchReq := httptest.NewRequestWithContext(t.Context(), http.MethodPatch, "/api/profile", strings.NewReader(`{"telemetry_opt_in":true}`))
+	for _, c := range cookies {
+		patchReq.AddCookie(c)
+	}
+	patchRec := httptest.NewRecorder()
+	handler.ServeHTTP(patchRec, patchReq)
+	require.Equal(t, http.StatusOK, patchRec.Code)
+	assert.True(t, fetchPulsePath(t, handler, "/api/pulse").TelemetryOptIn)
+	assert.Equal(t, int32(4), upstreamCalls.Load())
 }

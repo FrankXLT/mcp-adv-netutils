@@ -627,7 +627,7 @@
       "category": "Why & First Run",
       "path": "./docs/#doc-overview",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-overview",
-      "summary": "Problem space, MCP + Network Studio workflow, and core v2.7.0 capabilities including diagnostic stats and OAW Pulse.",
+      "summary": "Problem space, MCP + Network Studio workflow, and core v2.7.0 capabilities including the 4-tab User Profile drawer and OAW Pulse Community Stats.",
       "keywords": [
         "overview",
         "v2.7.0",
@@ -639,7 +639,7 @@
         "passkeys",
         "user",
         "profile",
-        "diagnostic",
+        "community",
         "stats",
         "oaw",
         "pulse"
@@ -684,7 +684,7 @@
       "category": "Overview",
       "path": "./docs/#two-surfaces-one-diagnostic-core",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#two-surfaces-one-diagnostic-core",
-      "summary": "Surface Primary Audience Key Strengths Network Studio ( /web ) Users in desktop, foldable, and mobile browsers 1440px / 900px / 390px OAW Design workbench, unified User Profile...",
+      "summary": "Surface Primary Audience Key Strengths Network Studio ( /web ) Users in desktop, foldable, and mobile browsers 1440px / 900px / 390px OAW Design workbench, unified 4-tab User...",
       "keywords": [
         "docs",
         "two-surfaces-one-diagnostic-core",
@@ -1261,7 +1261,7 @@
       "category": "Everyday Workflows",
       "path": "./docs/#7-user-profile-passkeys-trusted-local-ips",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#7-user-profile-passkeys-trusted-local-ips",
-      "summary": "When Deadbolt ( PASS_HASH ) is enabled, open the topbar User Profile slide-over drawer ( <dialog id=\"userProfileDrawer\"> ) in /web Network Studio to manage daily access and...",
+      "summary": "When Deadbolt ( PASS_HASH ) is enabled, open the topbar 4-tab User Profile slide-over drawer ( <dialog id=\"userProfileDrawer\"> : Settings , Security , About , Newsfeed ) in...",
       "keywords": [
         "docs",
         "7-user-profile-passkeys-trusted-local-ips",
@@ -1290,7 +1290,7 @@
       "category": "Workflows",
       "path": "./docs/#doc-studio-tour",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-studio-tour",
-      "summary": "Annotated 1440px, 900px, and 390px Studio captures, Stats & News Modal, User Profile Slide-Over Drawer, ASCII tiers, and practical metric callouts.",
+      "summary": "Annotated 1440px, 900px, and 390px Studio captures, User Profile Slide-Over Drawer (4-tab Settings, Security, About, Newsfeed), OAW Pulse Community Stats, ASCII tiers, and...",
       "keywords": [
         "studio",
         "screenshots",
@@ -1300,12 +1300,12 @@
         "profile",
         "slide-over",
         "drawer",
-        "stats",
-        "news",
-        "update",
-        "available",
-        "practical",
-        "action"
+        "settings",
+        "security",
+        "about",
+        "newsfeed",
+        "community",
+        "stats"
       ],
       "chapterId": "doc-studio-tour"
     },
@@ -2040,7 +2040,7 @@
       "category": "Reference",
       "path": "./docs/#doc-changelog",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#doc-changelog",
-      "summary": "Release history from v2.0.0 through v2.7.0 documenting Diagnostic Stats, OAW Pulse, Passkeys, Trusted Local IPs, Manual Deadbolt Hold, User Profile drawer, Studio & 38 MCP tools.",
+      "summary": "Release history from v2.0.0 through v2.7.0 documenting the 4-tab User Profile Slide-Over Drawer, OAW Pulse Community Stats, opt-in Anonymous Telemetry, Passkeys, Trusted Local...",
       "keywords": [
         "changelog",
         "releases",
@@ -2086,7 +2086,7 @@
       "category": "Changelog",
       "path": "./docs/#2-7-0-2026-12-12",
       "url": "https://projects.oaworkbench.org/mcp-adv-netutils/docs/#2-7-0-2026-12-12",
-      "summary": "Added Diagnostic Stats & OAW Pulse Release Feed ( GET /api/stats , GET /api/pulse ) : Read-only SQLite GET /api/stats endpoint powering Diagnostic Stats in Network Studio (with...",
+      "summary": "Added OAW Pulse Newsfeed, Community Pulse Stats & Opt-In Anonymous Telemetry ( GET /api/pulse , POST /api/telemetry ) : CSP-safe server-cached GET /api/pulse OAW Pulse release...",
       "keywords": [
         "docs",
         "2-7-0-2026-12-12",
@@ -2094,14 +2094,14 @@
         "2026-12-12",
         "changelog",
         "added",
-        "diagnostic",
-        "stats",
         "oaw",
         "pulse",
-        "release",
-        "feed",
-        "get",
-        "api"
+        "newsfeed",
+        "community",
+        "stats",
+        "opt-in",
+        "anonymous",
+        "telemetry"
       ],
       "chapterId": "doc-changelog",
       "subsectionId": "2-7-0-2026-12-12"

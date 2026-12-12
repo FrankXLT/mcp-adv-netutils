@@ -18,7 +18,10 @@ import (
 	"github.com/FrankXLT/mcp-adv-netutils/internal/store"
 )
 
-const unlockTimeoutSettingKey = "unlock_timeout_seconds"
+const (
+	unlockTimeoutSettingKey  = "unlock_timeout_seconds"
+	telemetryOptInSettingKey = "telemetry_opt_in"
+)
 
 type profileDoorways struct {
 	Passphrase bool `json:"passphrase"`
@@ -39,6 +42,7 @@ type profilePayload struct {
 	PasskeyCount     int             `json:"passkey_count"`
 	Doorways         profileDoorways `json:"doorways"`
 	ArchiveMaxMB     float64         `json:"archive_max_mb"`
+	TelemetryOptIn   bool            `json:"telemetry_opt_in"`
 	ClientIP         *string         `json:"client_ip,omitempty"`
 	ViaTrustedProxy  *bool           `json:"via_trusted_proxy,omitempty"`
 	ExpiresAt        string          `json:"expires_at,omitempty"`
@@ -61,27 +65,47 @@ func (h *studioHandler) handleProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		UnlockTimeoutSeconds *int64 `json:"unlock_timeout_seconds"`
+		TelemetryOptIn       *bool  `json:"telemetry_opt_in"`
 	}
 	if status, msg := decodeLimitedJSON(w, r.Body, maxUnlockBodySize, &req); status != 0 {
 		writeJSON(w, status, map[string]string{"error": msg})
 		return
 	}
-	if req.UnlockTimeoutSeconds == nil || !isValidUnlockTimeout(*req.UnlockTimeoutSeconds) {
+	if req.UnlockTimeoutSeconds == nil && req.TelemetryOptIn == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unlock_timeout_seconds or telemetry_opt_in is required"})
+		return
+	}
+	if req.UnlockTimeoutSeconds != nil && !isValidUnlockTimeout(*req.UnlockTimeoutSeconds) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unlock_timeout_seconds must be one of 900, 1800, 3600, 14400, 28800"})
 		return
 	}
-	ttlSec := *req.UnlockTimeoutSeconds
-	if h.store != nil {
-		if err := h.store.SetSetting(r.Context(), unlockTimeoutSettingKey, strconv.FormatInt(ttlSec, 10)); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-			return
+	if req.TelemetryOptIn != nil && !h.requireAuthStore(w) {
+		return
+	}
+	if req.UnlockTimeoutSeconds != nil {
+		ttlSec := *req.UnlockTimeoutSeconds
+		if h.store != nil {
+			if err := h.store.SetSetting(r.Context(), unlockTimeoutSettingKey, strconv.FormatInt(ttlSec, 10)); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+				return
+			}
+		}
+		if h.deadbolt != nil {
+			h.deadbolt.SetTTL(time.Duration(ttlSec) * time.Second)
+			st := h.deadbolt.Status()
+			if ok, method, _, _ := h.resolveCookieAuth(r, &st); ok && st.Unlocked && !st.ExpiresAt.IsZero() {
+				h.issueUnlockSession(w, r, method, st.ExpiresAt, st.UnlockEpoch)
+			}
 		}
 	}
-	if h.deadbolt != nil {
-		h.deadbolt.SetTTL(time.Duration(ttlSec) * time.Second)
-		st := h.deadbolt.Status()
-		if ok, method, _, _ := h.resolveCookieAuth(r, &st); ok && st.Unlocked && !st.ExpiresAt.IsZero() {
-			h.issueUnlockSession(w, r, method, st.ExpiresAt, st.UnlockEpoch)
+	if req.TelemetryOptIn != nil {
+		val := "false"
+		if *req.TelemetryOptIn {
+			val = "true"
+		}
+		if err := h.store.SetSetting(r.Context(), telemetryOptInSettingKey, val); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
 		}
 	}
 	writeJSON(w, http.StatusOK, h.buildProfilePayload(r))
@@ -95,6 +119,7 @@ func (h *studioHandler) buildProfilePayload(r *http.Request) profilePayload {
 		UnlockMethod: method, TTLSeconds: h.resolveProfileTTLSeconds(r.Context()),
 		Version: h.version, RPID: waCtx.RPID, PasskeysEligible: waCtx.Eligible, PasskeysReason: waCtx.Reason,
 		PasskeyCount: h.countPasskeys(r.Context(), waCtx.RPID), ArchiveMaxMB: float64(store.DefaultMaxStoreMB),
+		TelemetryOptIn: h.isTelemetryOptIn(r.Context()),
 		Doorways: profileDoorways{
 			Passphrase: h.deadbolt != nil && h.deadbolt.IsEnabled(), Passkeys: waCtx.Eligible,
 			TrustedIPs: len(h.envTrustedIPs) > 0, MCP: h.dispatcher != nil,
@@ -144,6 +169,22 @@ func (h *studioHandler) resolveProfileTTLSeconds(ctx context.Context) int64 {
 		}
 	}
 	return int64(security.DefaultDeadboltTTL.Seconds())
+}
+
+func (h *studioHandler) isTelemetryOptIn(ctx context.Context) bool {
+	if h == nil || h.store == nil {
+		return false
+	}
+	raw, ok, err := h.store.GetSetting(ctx, telemetryOptInSettingKey)
+	if err != nil || !ok {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "true", "1":
+		return true
+	default:
+		return false
+	}
 }
 
 func isValidUnlockTimeout(seconds int64) bool {

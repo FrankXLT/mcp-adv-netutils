@@ -7,12 +7,13 @@ All notable changes to Advanced Network Utils w/ MCP are recorded here, followin
 ## [2.7.0] - 2026-12-12
 
 ### Added
-- **Diagnostic Stats & OAW Pulse Release Feed (`GET /api/stats`, `GET /api/pulse`)**: Read-only SQLite `GET /api/stats` endpoint powering Diagnostic Stats in Network Studio (with Deadbolt redaction and RFC 5737 Sample Demo metrics), paired with a CSP-safe server-cached `GET /api/pulse` OAW Pulse news feed (5m TTL, 3500ms timeout, silent offline changelog fallback, and an **Update Available** badge when `releases_behind > 0`) plus Showcase `<oaw-pulse-feed>` grid.
+- **OAW Pulse Newsfeed, Community Pulse Stats & Opt-In Anonymous Telemetry (`GET /api/pulse`, `POST /api/telemetry`)**: CSP-safe server-cached `GET /api/pulse` OAW Pulse release feed (5m TTL, 3500ms timeout, silent offline changelog fallback, and an **Update Available** badge when `releases_behind > 0`), live upstream pipeline status, distribution channels, and public metrics (`metrics` / `pipelines`), paired with explicit opt-in aggregate app telemetry (`telemetry_opt_in` stored in SQLite `studio_settings`, off by default, posting via `POST /api/telemetry` to `/v1/web-event` with `User-Agent: mcp-adv-netutils/<ver>` and never sending IPs, targets, or scan results) plus Showcase `<oaw-pulse-feed>` grid.
+- **About Version Banner & Container Upgrade**: `Installed` vs `Latest` check (`Check for Updates`), copyable `Upgrade Container` box, quick links, and expandable Release Notes.
 - **Multi-Wave Roadmap & Release Telemetry**: Added multi-wave `IRS-PULSE-03` `ROADMAP.md` (`NETUTILS-2-6`..`NETUTILS-3-1`) and GitHub Actions `PULSE_INGEST_TOKEN` / `PULSE_RELEASE_TOKEN` release telemetry.
 
 ### Changed
 - **Display Rebrand to `Advanced Network Utils w/ MCP`**: Updated display branding across `server.json`, MCP server title, Showcase, Docs, `social-preview`, and Network Studio `<title>` & About header while preserving `mcp-adv-netutils` slug compatibility.
-- **Compact 3-Tab User Profile Drawer**: Redesigned the User Profile Drawer with a compact `28px`/`24px` section switcher (`Stats & News`, `Settings & Security`, `About`) and single-row horizontal `Spacing` / `Unlock Timeout` rows.
+- **4-Tab AGY Nexus User Profile Drawer (`Settings`, `Security`, `About`, `Newsfeed`)**: Redesigned the right-edge User Profile Drawer with single-row `28px` outer track / `24px` nested active pills across `390px`, `900px`, and `1440px` viewports, single-row horizontal `Spacing` / `Unlock Timeout` rows, and zero tool-run counters inside the drawer.
 
 ## [2.6.0] - 2026-12-09
 

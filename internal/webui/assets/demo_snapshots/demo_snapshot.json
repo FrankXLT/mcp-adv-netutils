@@ -1767,40 +1767,5 @@
         ]
       }
     }
-  },
-  "diagnostic_stats": {
-    "locked": false,
-    "redacted": false,
-    "total": 1248,
-    "ok": 1184,
-    "warn": 46,
-    "fail": 18,
-    "incident_count": 6,
-    "pass_rate_pct": 94.9,
-    "avg_duration_ms": 42,
-    "watcher_uptime_24h_pct": 99.3,
-    "watcher_uptime_30d_pct": 98.8,
-    "watcher_states_count": 6,
-    "devices": {
-      "total": 14,
-      "physical": 9,
-      "containers_vms": 4,
-      "routed": 1
-    },
-    "destinations_count": 6,
-    "total_jobs_all_time": 1248,
-    "db_size_bytes": 1887436,
-    "top_tools": [
-      { "tool": "ping", "total": 420, "fail_count": 2, "avg_ms": 14 },
-      { "tool": "recipe_diff_http", "total": 310, "fail_count": 6, "avg_ms": 88 },
-      { "tool": "recipe_diff_dns", "total": 245, "fail_count": 4, "avg_ms": 21 },
-      { "tool": "tls_certificate_check", "total": 168, "fail_count": 3, "avg_ms": 64 },
-      { "tool": "recipe_lan_radar", "total": 105, "fail_count": 3, "avg_ms": 142 }
-    ],
-    "top_problem_targets": [
-      { "target": "media.example.net", "warn_count": 14, "fail_count": 7, "total_problems": 21 },
-      { "target": "https://api.example.com/health", "warn_count": 9, "fail_count": 2, "total_problems": 11 },
-      { "target": "198.51.100.10", "warn_count": 6, "fail_count": 3, "total_problems": 9 }
-    ]
   }
 }
