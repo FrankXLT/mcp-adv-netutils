@@ -1,8 +1,18 @@
 # Changelog
 
-All notable changes to Advanced Network Utilities are recorded here, following the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Release dates come from the git tag history.
+All notable changes to Advanced Network Utils w/ MCP are recorded here, following the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Release dates come from the git tag history.
 
 ## [Unreleased]
+
+## [2.7.0] - 2026-12-12
+
+### Added
+- **Diagnostic Stats & OAW Pulse Release Feed (`GET /api/stats`, `GET /api/pulse`)**: Read-only SQLite `GET /api/stats` endpoint powering Diagnostic Stats in Network Studio (with Deadbolt redaction and RFC 5737 Sample Demo metrics), paired with a CSP-safe server-cached `GET /api/pulse` OAW Pulse news feed (5m TTL, 3500ms timeout, silent offline changelog fallback, and an **Update Available** badge when `releases_behind > 0`) plus Showcase `<oaw-pulse-feed>` grid.
+- **Multi-Wave Roadmap & Release Telemetry**: Added multi-wave `IRS-PULSE-03` `ROADMAP.md` (`NETUTILS-2-6`..`NETUTILS-3-1`) and GitHub Actions `PULSE_INGEST_TOKEN` / `PULSE_RELEASE_TOKEN` release telemetry.
+
+### Changed
+- **Display Rebrand to `Advanced Network Utils w/ MCP`**: Updated display branding across `server.json`, MCP server title, Showcase, Docs, `social-preview`, and Network Studio `<title>` & About header while preserving `mcp-adv-netutils` slug compatibility.
+- **Compact 3-Tab User Profile Drawer**: Redesigned the User Profile Drawer with a compact `28px`/`24px` section switcher (`Stats & News`, `Settings & Security`, `About`) and single-row horizontal `Spacing` / `Unlock Timeout` rows.
 
 ## [2.6.0] - 2026-12-09
 
@@ -116,7 +126,8 @@ All notable changes to Advanced Network Utilities are recorded here, following t
 ### Fixed
 - golangci-lint v2.15 gosec findings; traceroute installed on Ubuntu CI runners.
 
-[Unreleased]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.6.0...HEAD
+[Unreleased]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.5.1...v2.6.0
 [2.5.1]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/FrankXLT/mcp-adv-netutils/compare/v2.4.0...v2.5.0

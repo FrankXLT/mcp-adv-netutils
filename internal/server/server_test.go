@@ -55,7 +55,15 @@ func TestSetupServerRegistersAll38ToolsAndDefaults(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, srv)
 	require.NotNil(t, disp)
-	assert.Equal(t, "2.6.0", disp.Version())
+	assert.Equal(t, "2.7.0", disp.Version())
+
+	initReq := json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test-client","version":"1.0.0"}}}`)
+	initResp, ok := srv.HandleMessage(t.Context(), initReq).(mcp.JSONRPCResponse)
+	require.True(t, ok, "expected JSONRPCResponse from initialize")
+	initRes, ok := initResp.Result.(mcp.InitializeResult)
+	require.True(t, ok, "expected InitializeResult from initialize")
+	assert.Equal(t, "Advanced Network Utils w/ MCP", initRes.ServerInfo.Name)
+	assert.Equal(t, "2.7.0", initRes.ServerInfo.Version)
 
 	tools := srv.ListTools()
 	canonical := disp.ToolNames()

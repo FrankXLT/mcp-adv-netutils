@@ -47,7 +47,7 @@ _DEMO_WEBUI_ASSETS = (
     "theme_boot.js", "charts.js", "charts_wave2.js", "studio_visuals.js", "studio_rail.js", "studio_inspector.js",
     "studio_home_views.js", "studio_destinations.js", "studio_tool_views.js", "studio_discover_views.js",
     "studio_wave2_views.js", "studio_watcher.js", "studio_results.js", "studio_progress.js", "studio_target_combobox.js",
-    "studio_changelog.js", "studio_passkeys.js", "studio_profile.js", "studio.js",
+    "studio_changelog.js", "studio_passkeys.js", "studio_news_stats.js", "studio_profile.js", "studio.js",
 )
 _DEMO_VENDOR_ASSETS = ("echarts.min.js", "quiet-evidence-bundle.js", "quiet-evidence-bundle.css")
 _DEMO_FONT_ASSETS = ("JetBrainsMono-Regular.woff2", "JetBrainsMono-SemiBold.woff2", "JetBrainsMono-Bold.woff2", "OFL.txt")
@@ -202,8 +202,8 @@ def _rewrite_demo_index_for_static(html_text: str, topbar_html: str) -> str:
         (
             f'<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">\n'
             f'  {css_anchor}\n'
-            f'  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.6.0" />\n'
-            f'  <link rel="stylesheet" href="../assets/oaw_search.css?v=2.6.0" />'
+            f'  <link rel="stylesheet" href="../assets/oaw_topbar.css?v=2.7.0" />\n'
+            f'  <link rel="stylesheet" href="../assets/oaw_search.css?v=2.7.0" />'
         ),
         1,
     )
@@ -221,8 +221,8 @@ def _rewrite_demo_index_for_static(html_text: str, topbar_html: str) -> str:
         studio_anchor,
         (
             f'{studio_anchor}\n'
-            f'  <script defer src="../assets/site.js?v=2.6.0"></script>\n'
-            f'  <script defer src="../assets/oaw_search.js?v=2.6.0"></script>'
+            f'  <script defer src="../assets/site.js?v=2.7.0"></script>\n'
+            f'  <script defer src="../assets/oaw_search.js?v=2.7.0"></script>'
         ),
         1,
     )

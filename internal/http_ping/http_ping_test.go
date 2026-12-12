@@ -454,4 +454,3 @@ func TestExecute_NoFollowRedirectsCapturesFirstHop(t *testing.T) {
 	assert.Equal(t, http.StatusOK, followRes.Results[0].StatusCode)
 	assert.Empty(t, followRes.Results[0].RedirectURL)
 }
-

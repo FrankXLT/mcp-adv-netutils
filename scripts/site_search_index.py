@@ -16,7 +16,7 @@ from typing import Any
 
 SITE_URL = "https://projects.oaworkbench.org/mcp-adv-netutils/"
 PROJECT_SLUG = "mcp-adv-netutils"
-PROJECT_TITLE = "Advanced Network Utilities"
+PROJECT_TITLE = "Advanced Network Utils w/ MCP"
 PILLAR = "projects"
 INDEX_VERSION = "1.5.0"
 
@@ -118,7 +118,7 @@ def _index_overview(repo_root: Path) -> list[dict[str, Any]]:
         if m:
             lead = _strip_html(m.group(1))
     specs = [
-        ("overview-home", "Advanced Network Utilities — Overview", "Overview", "./", lead,
+        ("overview-home", "Advanced Network Utils w/ MCP — Overview", "Overview", "./", lead,
          ["overview", "mcp-adv-netutils", "38 tools", "20 views", "network studio", "cron"]),
         ("overview-studio-tour", "Network Studio Tour (/web & Live Demo)", "Studio Tour", "./#studio-tour",
          "Explore the 20-item Left Tool Rail, Joined 40px Command Bar, 32x8 Micro-LED strip, timing whiskers, and ECharts waveforms.",

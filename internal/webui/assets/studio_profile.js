@@ -19,6 +19,7 @@
     archiveMB: null, archiveMaxMB: 256, retainedJobs: 0, retentionDays: 30,
     passkeysEligible: false, passkeysReason: "", passkeyCount: 0, doorways: null, trustedIPs: [],
     apiFetch: null, onLocked: null, onExitDemo: null, announce: null,
+    activeTab: "stats", demoSnapshot: null,
     bound: false, pointerDownOutside: false, closeTimerId: 0, closeTransitionHandler: null
   };
 
@@ -196,7 +197,7 @@
   }
 
   function renderAboutAndChangelog() {
-    const cl = globalScope.NetUtilsChangelog || {}, ver = state.version || cl.VERSION || "2.6.0", verBadge = $("aboutVersionBadge");
+    const cl = globalScope.NetUtilsChangelog || {}, ver = state.version || cl.VERSION || "2.7.0", verBadge = $("aboutVersionBadge");
     if (verBadge) verBadge.textContent = ver.startsWith("v") ? ver : "v" + ver;
     renderDoorways();
     const listEl = $("aboutChangelogList");
@@ -214,6 +215,42 @@
     });
     listEl.replaceChildren(frag);
     listEl.dataset.rendered = "true";
+  }
+
+  function syncNewsStats(opts) {
+    const ns = globalScope.NetUtilsNewsStats;
+    if (!ns) return;
+    const cl = globalScope.NetUtilsChangelog || {}, ver = state.version || cl.VERSION || "2.7.0";
+    const payload = Object.assign({
+      mode: isDemoMode() ? "demo" : (state.locked ? "locked" : state.mode),
+      locked: state.locked,
+      deadboltEnabled: state.deadboltEnabled,
+      version: ver,
+      demoSnapshot: state.demoSnapshot
+    }, opts || {});
+    if (typeof ns.setDemoSnapshot === "function" && state.demoSnapshot) ns.setDemoSnapshot(state.demoSnapshot);
+    if (typeof ns.refreshStats === "function") ns.refreshStats(payload);
+    if (typeof ns.refreshPulse === "function") ns.refreshPulse({ mode: payload.mode, force: Boolean(opts && opts.forcePulse) });
+  }
+
+  function setDemoSnapshot(snap) {
+    state.demoSnapshot = snap || null;
+    if (globalScope.NetUtilsNewsStats && typeof globalScope.NetUtilsNewsStats.setDemoSnapshot === "function") globalScope.NetUtilsNewsStats.setDemoSnapshot(state.demoSnapshot);
+    if (isDrawerOpen() && state.activeTab === "stats") syncNewsStats();
+  }
+
+  function activateProfileTab(tabName, shouldFocus) {
+    const tablist = $("profileSectionTabs"), tabs = tablist ? Array.from(tablist.querySelectorAll('[role="tab"][data-profile-tab]')) : [];
+    if (!tabs.length) return;
+    const next = tabs.some((b) => b.getAttribute("data-profile-tab") === tabName) ? tabName : (tabs[0].getAttribute("data-profile-tab") || "stats");
+    state.activeTab = next;
+    tabs.forEach((btn) => {
+      const match = btn.getAttribute("data-profile-tab") === next, panel = $(btn.getAttribute("aria-controls"));
+      btn.setAttribute("aria-selected", match ? "true" : "false"); btn.setAttribute("tabindex", match ? "0" : "-1"); btn.classList.toggle("is-active", match);
+      if (panel) { if (match) panel.removeAttribute("hidden"); else panel.setAttribute("hidden", "until-found"); }
+      if (match && shouldFocus) btn.focus();
+    });
+    if (next === "stats") syncNewsStats();
   }
 
   const renderAll = () => { renderHeaderCard(); renderSettings(); renderSecuritySection(); renderAboutAndChangelog(); };
@@ -243,7 +280,7 @@
         state.countdownEndsAt = Number.isFinite(parsed) ? parsed : 0; state.countdownExpiredSync = false;
       } else if (s.unlock_method === "open" || s.unlock_method === "trusted_ip" || demo) state.countdownEndsAt = 0;
     }
-    renderAll();
+    renderAll(); syncNewsStats();
     return state;
   }
 
@@ -350,7 +387,8 @@
     if (!dlg.open) { if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", ""); }
     if (triggerBtn) triggerBtn.setAttribute("aria-expanded", "true");
     setText("trustedIPActionMsg", ""); renderAll();
-    await refreshProfile();
+    const refreshed = await refreshProfile();
+    if (!refreshed) syncNewsStats();
     if (isDemoMode()) {
       if (passkeysApi && typeof passkeysApi.loadPasskeys === "function") await passkeysApi.loadPasskeys({ mode: "demo" });
     } else if (!state.locked && state.mode === "live") {
@@ -389,7 +427,26 @@
     state.mode = next; state.locked = next === "locked";
     if (state.locked) { state.unlockMethod = "locked"; resetLockedFields(); stopCountdown(); setText("trustedIPActionMsg", ""); }
     else if (next === "demo") { applyStatusPayload(Object.assign({ mode: "demo" }, DEMO_PROFILE)); return; }
-    renderAll();
+    renderAll(); syncNewsStats();
+  }
+
+  function bindTabEvents(dlg) {
+    const tabsEl = $("profileSectionTabs");
+    if (tabsEl) {
+      tabsEl.addEventListener("click", (ev) => { const b = ev.target.closest("[data-profile-tab]"); if (b) activateProfileTab(b.getAttribute("data-profile-tab"), false); });
+      tabsEl.addEventListener("keydown", (ev) => {
+        const cur = ev.target.closest('[role="tab"][data-profile-tab]');
+        if (!cur) return;
+        const tabs = Array.from(tabsEl.querySelectorAll('[role="tab"][data-profile-tab]')), idx = tabs.indexOf(cur);
+        if (idx < 0) return;
+        const nextIdx = ev.key === "ArrowRight" ? (idx + 1) % tabs.length : ev.key === "ArrowLeft" ? (idx - 1 + tabs.length) % tabs.length : ev.key === "Home" ? 0 : ev.key === "End" ? tabs.length - 1 : -1;
+        if (nextIdx < 0) return;
+        ev.preventDefault(); activateProfileTab(tabs[nextIdx].getAttribute("data-profile-tab"), true);
+      });
+    }
+    if (dlg) dlg.querySelectorAll(".profile-tabpanel").forEach((panel) => {
+      panel.addEventListener("beforematch", () => { const tab = tabsEl ? tabsEl.querySelector('[aria-controls="' + panel.id + '"]') : null; const name = tab && tab.getAttribute("data-profile-tab"); if (name) activateProfileTab(name, false); });
+    });
   }
 
   function bindEvents() {
@@ -405,6 +462,7 @@
       dlg.addEventListener("cancel", (ev) => { ev.preventDefault(); closeDrawer(); });
       dlg.addEventListener("close", () => { state.pointerDownOutside = false; clearCloseWait(); stopCountdown(); if ($("userProfileBtn")) $("userProfileBtn").setAttribute("aria-expanded", "false"); });
     }
+    bindTabEvents(dlg);
     on("profileLockStudioBtn", "click", () => handleLockStudio());
     on("profileToggleDemoBtn", "click", () => handleToggleDemo());
     on("unlockTimeoutGroup", "click", (ev) => { const b = ev.target.closest("[data-timeout-sec]"); if (b && !b.disabled) handleTimeoutSelect(Number(b.getAttribute("data-timeout-sec")), b); });
@@ -417,9 +475,17 @@
     const cfg = opts || {};
     ["apiFetch", "onLocked", "onExitDemo", "announce"].forEach((k) => { if (typeof cfg[k] === "function") state[k] = cfg[k]; });
     if (cfg.deadboltEnabled !== undefined) state.deadboltEnabled = Boolean(cfg.deadboltEnabled);
+    globalScope.NetUtilsNewsStats?.init?.({
+      apiFetch: state.apiFetch || callApi,
+      mode: cfg.mode || state.mode,
+      locked: (cfg.mode || state.mode) === "locked",
+      deadboltEnabled: state.deadboltEnabled,
+      demoSnapshot: state.demoSnapshot,
+      onRefreshPulse: () => { if (typeof state.announce === "function") state.announce("News and releases refreshed."); }
+    });
     if (cfg.mode) syncMode(cfg.mode, cfg.deadboltEnabled);
     bindEvents(); renderAll(); return globalScope.NetUtilsProfile;
   }
 
-  globalScope.NetUtilsProfile = { init, openDrawer, closeDrawer, applyStatusPayload, refreshProfile, syncMode };
+  globalScope.NetUtilsProfile = { init, openDrawer, closeDrawer, applyStatusPayload, refreshProfile, syncMode, setDemoSnapshot, activateProfileTab };
 })(typeof window !== "undefined" ? window : globalThis);

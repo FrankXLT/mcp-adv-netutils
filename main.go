@@ -46,7 +46,7 @@ type appRuntime struct {
 }
 
 const (
-	defaultVersion          = "2.6.0"
+	defaultVersion          = "2.7.0"
 	storeDBFilename         = "netutils_jobs.db"
 	deadboltStateFilename   = ".deadbolt_state.json"
 	unlockTimeoutSettingKey = "unlock_timeout_seconds"

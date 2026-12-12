@@ -1,6 +1,6 @@
 # Everyday Workflows
 
-Repeatable diagnostic workflows using **Advanced Network Utilities (v2.6.0)** MCP recipes and `/web` Network Studio. Every ASCII card below is captured verbatim in **default** (72 columns), **quick** (`<= 40` columns), or **rich** (76-column boxed) mode.
+Repeatable diagnostic workflows using **Advanced Network Utils w/ MCP (v2.7.0)** MCP recipes and `/web` Network Studio. Every ASCII card below is captured verbatim in **default** (72 columns), **quick** (`<= 40` columns), or **rich** (76-column boxed) mode.
 
 ## 1. Website & TLS Triage
 

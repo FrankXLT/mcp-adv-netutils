@@ -229,6 +229,161 @@ jobs:
         with:
           path: build/gh-pages
 
+      - name: Sync OAW Pulse release and roadmap
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        env:
+          PULSE_RELEASE_TOKEN: ${{ secrets.PULSE_RELEASE_TOKEN }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          GITHUB_SHA: ${{ github.sha }}
+          REPO_SLUG: ${{ github.repository }}
+          SERVER_URL: ${{ github.server_url }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request
+          from pathlib import Path
+
+          tok = os.environ.get("PULSE_RELEASE_TOKEN", "").strip()
+          ver = os.environ.get("RELEASE_VERSION", "").strip().lstrip("v")
+          if not tok or not ver:
+              print("[i] Skipping OAW Pulse release/roadmap sync (missing token or version).")
+              raise SystemExit(0)
+
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          pat = rf"^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^---\s*$|^## \[|\Z)"
+          m = re.search(pat, changelog, re.M | re.S)
+          body_md = m.group(1).strip() if m else f"Release v{ver}."
+          summary_lines = [
+              re.sub(r"\*\*([^*]+)\*\*", r"\1", ln.lstrip("-* ").strip())
+              for ln in body_md.splitlines()
+              if ln.strip().startswith("- ")
+          ]
+          summary = " ".join(summary_lines)[:950] or f"Advanced Network Utils w/ MCP v{ver} release."
+          title_m = re.search(r"\*\*([^*]+)\*\*", body_md)
+          clean_title = re.sub(r"\s*\([^)]*\)", "", title_m.group(1)).strip() if title_m else ""
+          rel_title = (
+              f"Advanced Network Utils w/ MCP v{ver}: {clean_title}"[:220]
+              if clean_title
+              else f"Advanced Network Utils w/ MCP v{ver}"
+          )
+          roadmap_md = Path("ROADMAP.md").read_text(encoding="utf-8")
+          repo_url = f"{os.environ.get('SERVER_URL', 'https://github.com').rstrip('/')}/{os.environ.get('REPO_SLUG', 'FrankXLT/mcp-adv-netutils')}"
+          sha = os.environ.get("GITHUB_SHA", "").strip()[:64]
+
+          def rpc_call(req_id: int, tool_name: str, arguments: dict) -> dict:
+              payload = json.dumps({
+                  "jsonrpc": "2.0",
+                  "id": req_id,
+                  "method": "tools/call",
+                  "params": {"name": tool_name, "arguments": arguments},
+              }).encode("utf-8")
+              req = urllib.request.Request(
+                  "https://pulse.oaworkbench.org/mcp",
+                  data=payload,
+                  headers={
+                      "Authorization": f"Bearer {tok}",
+                      "Content-Type": "application/json",
+                      "User-Agent": f"mcp-adv-netutils/{ver}",
+                  },
+                  method="POST",
+              )
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  return json.loads(resp.read().decode("utf-8"))
+
+          try:
+              rel_res = rpc_call(1, "pulse_sync_release", {
+                  "project_slug": "mcp-adv-netutils",
+                  "version": f"v{ver}",
+                  "title": rel_title,
+                  "summary": summary,
+                  "body_md": body_md,
+                  "url": f"{repo_url}/releases/tag/v{ver}",
+                  "url_label": f"Release v{ver}",
+                  "pinned": True,
+                  "visibility": "public",
+              })
+              if "error" in rel_res or rel_res.get("result", {}).get("isError"):
+                  raise RuntimeError(f"pulse_sync_release error: {rel_res}")
+              print(f"[✓] Synced OAW Pulse release v{ver}")
+
+              rm_args = {
+                  "project_slug": "mcp-adv-netutils",
+                  "roadmap_md": roadmap_md,
+                  "repo_url": repo_url,
+              }
+              if sha:
+                  rm_args["commit_sha"] = sha
+              rm_res = rpc_call(2, "pulse_sync_roadmap", rm_args)
+              if "error" in rm_res or rm_res.get("result", {}).get("isError"):
+                  raise RuntimeError(f"pulse_sync_roadmap error: {rm_res}")
+              print("[✓] Synced OAW Pulse roadmap")
+          except Exception as exc:
+              print(f"[!] Non-blocking OAW Pulse sync warning: {exc}")
+          PY
+
+      - name: Report Release Build Health to OAW Pulse
+        if: always()
+        continue-on-error: true
+        env:
+          PULSE_INGEST_TOKEN: ${{ secrets.PULSE_INGEST_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          GITHUB_SHA: ${{ github.sha }}
+          CI_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, urllib.request
+          from pathlib import Path
+
+          tok = os.environ.get("PULSE_INGEST_TOKEN", "").strip()
+          if not tok:
+              print("[i] Skipping OAW Pulse release pipeline report (PULSE_INGEST_TOKEN is not set).")
+              raise SystemExit(0)
+
+          version = os.environ.get("RELEASE_VERSION", "").strip().lstrip("v")
+          if not version and Path("main.go").exists():
+              m = re.search(r'defaultVersion\s*=\s*"([^"]+)"', Path("main.go").read_text(encoding="utf-8"))
+              if m:
+                  version = m.group(1)
+          version = version or "2.7.0"
+
+          try:
+              commit_ts = subprocess.check_output(
+                  ["git", "show", "-s", "--format=%cI", "HEAD"], text=True
+              ).strip()
+          except Exception:
+              commit_ts = ""
+
+          passing = os.environ.get("JOB_STATUS", "").strip() == "success"
+          payload = {
+              "node_id": "mcp-adv-netutils",
+              "project_slug": "mcp-adv-netutils",
+              "git_sha": os.environ.get("GITHUB_SHA", "").strip(),
+              "version": version,
+              "upstream_pins": {},
+              "status": "passing" if passing else "failed",
+              "failure_stage": None if passing else "deploy",
+              "ci_url": os.environ.get("CI_URL", "").strip() or None,
+              "commit_timestamp": commit_ts or None,
+          }
+          req = urllib.request.Request(
+              "https://pulse.oaworkbench.org/v1/pipelines/report",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Authorization": f"Bearer {tok}",
+                  "Content-Type": "application/json",
+                  "User-Agent": f"mcp-adv-netutils/{version}",
+              },
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  print(f"[✓] Reported release build health to OAW Pulse ({resp.status}): {payload['status']}")
+          except Exception as exc:
+              print(f"[!] Non-blocking OAW Pulse release report warning: {exc}")
+          PY
+
+
   deploy-pages:
     name: Deploy GitHub Pages
     needs: publish

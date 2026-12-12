@@ -6,7 +6,7 @@
 
 ## Layer 1: Thirty-Minute Passphrase Deadbolt (`PASS_HASH`)
 
-Sensitive and state-mutating operations (such as deadbolt-gated diagnostics, watchlist mutations, and future Wave 4 capture controls) are locked behind a time-bounded deadbolt:
+Sensitive and state-mutating operations (such as deadbolt-gated diagnostics, watchlist mutations, and future bounded capture controls (`v2.9.0`)) are locked behind a time-bounded deadbolt:
 
 - **Configuration**: Set `PASS_HASH` to the SHA-256 hex digest of your passphrase (never store the plaintext passphrase in repos, compose files, or images).
 - **Voice-Normalized Verification**: Input passed to `unlock_netutils` undergoes deterministic voice normalization (trimming, lowercasing, collapsing whitespace, and stripping dictation punctuation) before SHA-256 hashing so spoken/mobile voice inputs work reliably without weakening entropy.

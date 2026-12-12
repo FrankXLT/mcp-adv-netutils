@@ -506,8 +506,8 @@ func TestInitRuntimePersistedUnlockTimeout(t *testing.T) {
 func TestDefaultVersionAndBuildHTTPHandlerTrustedWiring(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, "2.6.0", defaultVersion)
-	assert.Equal(t, "2.6.0", version)
+	assert.Equal(t, "2.7.0", defaultVersion)
+	assert.Equal(t, "2.7.0", version)
 
 	dataDir := t.TempDir()
 	missingWL := filepath.Join(t.TempDir(), "missing.yaml")
@@ -550,7 +550,7 @@ func TestDefaultVersionAndBuildHTTPHandlerTrustedWiring(t *testing.T) {
 	assert.Equal(t, "trusted_ip", trustedProfile["unlock_method"])
 	assert.Equal(t, "203.0.113.50", trustedProfile["client_ip"])
 	assert.True(t, trustedProfile["via_trusted_proxy"].(bool))
-	assert.Equal(t, "2.6.0", trustedProfile["version"])
+	assert.Equal(t, "2.7.0", trustedProfile["version"])
 
 	untrustedProfile := queryProfile("198.51.100.9:12345", "203.0.113.50")
 	assert.True(t, untrustedProfile["locked"].(bool))

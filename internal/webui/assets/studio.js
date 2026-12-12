@@ -455,7 +455,7 @@
   }
   function initialToolFromHash() { const m = String(globalScope.location.hash || "").match(/tool=([a-z0-9-]+)/i); return m && ((railApi() && railApi().byId && railApi().byId[m[1]]) || TOOL_EXTRA[m[1]] || m[1] === "info" || m[1] === "watcher") ? m[1] : "info"; }
   function hydrateDemoSnapshot(snap) {
-    state.demoSnapshot = snap || {}; if (snap.banner && $("demoBannerText")) $("demoBannerText").textContent = snap.banner; setStudioModeUI("demo", false); globalScope.NetUtilsPasskeys?.applyStatusPayload?.({ mode: "demo", locked: false });
+    state.demoSnapshot = snap || {}; if (snap.banner && $("demoBannerText")) $("demoBannerText").textContent = snap.banner; setStudioModeUI("demo", false); globalScope.NetUtilsPasskeys?.applyStatusPayload?.({ mode: "demo", locked: false }); globalScope.NetUtilsProfile?.setDemoSnapshot?.(snap);
     targetComboApi()?.setServerRecents(Array.isArray(snap && snap.recent_targets) ? snap.recent_targets : []);
     if (destsApi()) destsApi().setDestinations(snap.destinations || []); renderSummary(snap.summary); if (snap.lan_inventory) ingestLanData(snap.lan_inventory);
     if (!state.userSelectedRange) { state.historyRange = (snap && snap.cron && snap.cron.warmup) ? "24h" : ((snap && snap.cron && snap.cron.range) || "30d"); syncHistoryRangeUI(state.historyRange); }

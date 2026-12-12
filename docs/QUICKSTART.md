@@ -1,6 +1,6 @@
 # Quickstart & MCP Client Setup
 
-Get **Advanced Network Utilities (v2.6.0)** running in two minutes over Docker or a native Go binary, wire up your AI client, and run your first diagnostics. Licensed under the MIT License.
+Get **Advanced Network Utils w/ MCP (v2.7.0)** running in two minutes over Docker or a native Go binary, wire up your AI client, and run your first diagnostics. Licensed under the MIT License.
 
 ## 1. Generate Credentials
 
@@ -25,7 +25,7 @@ Omit `PASS_HASH` to disable Deadbolt during local loopback testing; whenever `PA
 
 ### Option A: 2-Minute Docker Run (Recommended)
 
-Use `ghcr.io/frankxlt/mcp-adv-netutils:2.6.0` with `NET_RAW` for ICMP ping/traceroute and a persistent `/data` volume for the SQLite job store, Passkeys, and Deadbolt state:
+Use `ghcr.io/frankxlt/mcp-adv-netutils:2.7.0` with `NET_RAW` for ICMP ping/traceroute and a persistent `/data` volume for the SQLite job store, Passkeys, and Deadbolt state:
 
 ```bash
 docker run -d \
@@ -38,7 +38,7 @@ docker run -d \
   -e PATH_SECRET='replace_with_48_char_hex_path_secret_from_openssl' \
   -e LAN_MCP_TOKEN='replace_with_48_char_hex_lan_token_from_openssl' \
   -e NETUTILS_TTL_SECONDS=1800 \
-  ghcr.io/frankxlt/mcp-adv-netutils:2.6.0 \
+  ghcr.io/frankxlt/mcp-adv-netutils:2.7.0 \
   --http --http-addr :8000
 ```
 
@@ -52,10 +52,10 @@ Open Network Studio in your browser at `http://127.0.0.1:8000/web/`. Unlock via 
 
 ### Option B: Native Go Binary (`--stdio` & `--http`)
 
-Install v2.6.0 directly with Go:
+Install v2.7.0 directly with Go:
 
 ```bash
-go install github.com/FrankXLT/mcp-adv-netutils@v2.6.0
+go install github.com/FrankXLT/mcp-adv-netutils@v2.7.0
 ```
 
 Run in **stdio** mode (default; ideal for local desktop clients):

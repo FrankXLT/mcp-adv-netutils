@@ -37,6 +37,8 @@ type Config struct {
 	TrustedIPs             []security.TrustedIPEntry
 	TrustedProxies         []netip.Prefix
 	WebAuthn               *security.WebAuthnManager
+	// PulseBaseURL overrides the upstream URL used for /api/pulse feed lookups (primarily for tests).
+	PulseBaseURL string
 }
 
 type studioHandler struct {
@@ -51,6 +53,8 @@ type studioHandler struct {
 	envTrustedIPs          []security.TrustedIPEntry
 	trustedProxies         []netip.Prefix
 	webAuthn               *security.WebAuthnManager
+	pulseBaseURL           string
+	pulseCache             *pulseFeedCache
 }
 
 type webAuthnContext struct {
@@ -127,6 +131,7 @@ func NewHandler(cfg Config) (http.Handler, error) {
 		version: ver, dispatcher: cfg.Dispatcher, store: cfg.Store, scheduler: sched, deadbolt: cfg.Deadbolt,
 		allowLockedCronSummary: cfg.AllowLockedCronSummary, assets: sub, sessionKey: sessionKey,
 		envTrustedIPs: slices.Clone(cfg.TrustedIPs), trustedProxies: slices.Clone(cfg.TrustedProxies), webAuthn: wa,
+		pulseBaseURL: strings.TrimSpace(cfg.PulseBaseURL), pulseCache: newPulseFeedCache(),
 	}, nil
 }
 
@@ -152,6 +157,10 @@ func (h *studioHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleStatus(w, r)
 	case p == "/api/profile":
 		h.handleProfile(w, r)
+	case p == "/api/stats":
+		h.handleStats(w, r)
+	case p == "/api/pulse":
+		h.handlePulse(w, r)
 	case p == "/api/trusted-ips":
 		h.handleTrustedIPs(w, r)
 	case p == "/api/trusted-ips/current":

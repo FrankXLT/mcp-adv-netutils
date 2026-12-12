@@ -133,3 +133,67 @@ jobs:
           assert len(text_out.strip()) > 0, call_res
           print(f"Docker ci-smoke stdio test OK ({len(tools)} tools)")
           PY
+
+      - name: Report CI Build Health to OAW Pulse
+        if: always()
+        continue-on-error: true
+        env:
+          PULSE_INGEST_TOKEN: ${{ secrets.PULSE_INGEST_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          CI_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, urllib.request
+          from pathlib import Path
+
+          tok = os.environ.get("PULSE_INGEST_TOKEN", "").strip()
+          if not tok:
+              print("[i] Skipping OAW Pulse CI report (PULSE_INGEST_TOKEN is not set).")
+              raise SystemExit(0)
+
+          ref = os.environ.get("GITHUB_REF", "")
+          version = ref.removeprefix("refs/tags/").lstrip("v") if ref.startswith("refs/tags/") else ""
+          if not version and Path("main.go").exists():
+              m = re.search(r'defaultVersion\s*=\s*"([^"]+)"', Path("main.go").read_text(encoding="utf-8"))
+              if m:
+                  version = m.group(1)
+          version = version or "2.7.0"
+
+          try:
+              commit_ts = subprocess.check_output(
+                  ["git", "show", "-s", "--format=%cI", "HEAD"], text=True
+              ).strip()
+          except Exception:
+              commit_ts = ""
+
+          passing = os.environ.get("JOB_STATUS", "").strip() == "success"
+          payload = {
+              "node_id": "mcp-adv-netutils",
+              "project_slug": "mcp-adv-netutils",
+              "git_sha": os.environ.get("GITHUB_SHA", "").strip(),
+              "version": version,
+              "upstream_pins": {},
+              "status": "passing" if passing else "failed",
+              "failure_stage": None if passing else "test",
+              "ci_url": os.environ.get("CI_URL", "").strip() or None,
+              "commit_timestamp": commit_ts or None,
+          }
+          req = urllib.request.Request(
+              "https://pulse.oaworkbench.org/v1/pipelines/report",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Authorization": f"Bearer {tok}",
+                  "Content-Type": "application/json",
+                  "User-Agent": f"mcp-adv-netutils/{version}",
+              },
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  print(f"[✓] Reported CI build health to OAW Pulse ({resp.status}): {payload['status']}")
+          except Exception as exc:
+              print(f"[!] Non-blocking OAW Pulse CI report warning: {exc}")
+          PY
+

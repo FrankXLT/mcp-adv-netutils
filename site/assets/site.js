@@ -297,7 +297,20 @@
     apply("all");
   }
 
-  function boot() { initThemeControls(); initTopbarPopovers(); initQuickstartSwitcher(); initClientTabs(); initCopyCommands(); enhanceCodeAndTables(); initDocsController(); initToolFilterBar(); }
+  function initPulseFeedCollapse() {
+    const wrap = byId("pulseFeedWrap"), feed = byId("siteOawPulse");
+    if (!wrap || !feed) return;
+    const collapse = () => { wrap.hidden = true; };
+    if (feed.hidden) collapse();
+    feed.addEventListener("pulse:offline", collapse);
+    window.addEventListener("pulse:offline", collapse);
+    if (typeof MutationObserver !== "undefined") {
+      new MutationObserver(() => { if (feed.hidden) collapse(); }).observe(feed, { attributes: true, attributeFilter: ["hidden"] });
+    }
+    setTimeout(() => { if (typeof customElements === "undefined" || !customElements.get("oaw-pulse-feed") || feed.hidden) collapse(); }, 4500);
+  }
+
+  function boot() { initThemeControls(); initTopbarPopovers(); initQuickstartSwitcher(); initClientTabs(); initCopyCommands(); enhanceCodeAndTables(); initDocsController(); initToolFilterBar(); initPulseFeedCollapse(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true }); else boot();
   window.NetutilsSite = { setTheme, getTheme: () => currentTheme, toolCatalog: MCP_TOOL_CATALOG_META };
 })();

@@ -277,8 +277,8 @@
   @media (max-width: 679px) {
     .oaw-topbar { padding-inline: 6px; gap: 3px; }
     .oaw-topbar-left, .oaw-topbar-right { gap: 3px; }
-    .oaw-wordmark { font-size: 11px; font-weight: 700; padding: 3px 2px; gap: 3px; letter-spacing: -0.02em; }
-    .oaw-pill-trigger { max-inline-size: none; padding-inline: 6px; font-size: 11px; gap: 3px; }
+    .oaw-wordmark { font-size: max(11px, 0.6875rem); font-weight: 700; padding: 3px 2px; gap: 3px; letter-spacing: -0.02em; }
+    .oaw-pill-trigger { max-inline-size: none; padding-inline: 6px; font-size: max(11px, 0.6875rem); gap: 3px; }
     .oaw-context-tabs { display: none; }
     .oaw-pop-mobile-tabs { display: flex; }
     .oaw-pop-tab, .oaw-theme-opt, .oaw-pop-row { min-block-size: 40px; }
@@ -286,10 +286,12 @@
   }
 
   @media (max-width: 440px) {
-    .oaw-topbar { padding-inline: 5px; }
-    .oaw-pill-trigger { padding-inline: 5px; letter-spacing: -0.015em; }
-    .oaw-pill-trigger > svg:first-child { inline-size: 12px; block-size: 12px; }
-    .oaw-pill-chevron { inline-size: 10px; block-size: 10px; }
+    .oaw-topbar { padding-inline: 4px; gap: 2px; }
+    .oaw-topbar-left, .oaw-topbar-right { gap: 2px; }
+    .oaw-wordmark { padding: 3px 1px; font-weight: 600; letter-spacing: -0.025em; }
+    .oaw-pill-trigger { padding-inline: 4px; gap: 2px; letter-spacing: -0.02em; }
+    .oaw-pill-trigger > svg:first-child { inline-size: 11px; block-size: 11px; }
+    .oaw-pill-chevron { inline-size: 9px; block-size: 9px; }
   }
 
   body.oaw-demo-page .va-shell-topbar { position: static; }

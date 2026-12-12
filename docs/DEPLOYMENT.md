@@ -1,6 +1,6 @@
 # Deployment, Docker & Cron Watcher
 
-`mcp-adv-netutils` v2.6.0 ships as a single static pure-Go binary (`CGO_ENABLED=0`) and a minimal Alpine runtime image (`ghcr.io/frankxlt/mcp-adv-netutils:2.6.0`, non-root `USER netutils` UID/GID `1000`, `setcap cap_net_raw+ep`). It supports stdio MCP mode (default), `--http` Two-Doorway + `/web` Network Studio mode, and `--run-watchlist-once` CLI execution.
+`mcp-adv-netutils` v2.7.0 ships as a single static pure-Go binary (`CGO_ENABLED=0`) and a minimal Alpine runtime image (`ghcr.io/frankxlt/mcp-adv-netutils:2.7.0`, non-root `USER netutils` UID/GID `1000`, `setcap cap_net_raw+ep`). It supports stdio MCP mode (default), `--http` Two-Doorway + `/web` Network Studio mode, and `--run-watchlist-once` CLI execution.
 
 ## Production Docker Compose
 
@@ -9,7 +9,7 @@ Deploy with persistent `/data` storage, `NET_RAW` capability for raw ICMP/ARP pr
 ```yaml
 services:
   mcp-adv-netutils:
-    image: ghcr.io/frankxlt/mcp-adv-netutils:2.6.0
+    image: ghcr.io/frankxlt/mcp-adv-netutils:2.7.0
     container_name: mcp-adv-netutils
     init: true
     restart: unless-stopped
@@ -99,7 +99,7 @@ Build a completely static `CGO_ENABLED=0` binary (matching the `Dockerfile` buil
 
 ```bash
 CGO_ENABLED=0 GOOS=linux go build \
-  -ldflags="-s -w -X main.version=2.6.0" \
+  -ldflags="-s -w -X main.version=2.7.0" \
   -trimpath -tags netgo \
   -o /usr/local/bin/mcp-adv-netutils .
 
@@ -112,7 +112,7 @@ Example `/etc/systemd/system/mcp-adv-netutils.service`:
 
 ```ini
 [Unit]
-Description=Advanced Network Utilities MCP Server
+Description=Advanced Network Utils w/ MCP Server
 After=network-online.target
 Wants=network-online.target
 

@@ -41,8 +41,8 @@ type NetUtilsConfig struct {
 }
 
 const (
-	serverTitle    = "Advanced Network Utilities"
-	defaultVersion = "2.6.0"
+	serverTitle    = "Advanced Network Utils w/ MCP"
+	defaultVersion = "2.7.0"
 	defaultStyle   = "default"
 )
 

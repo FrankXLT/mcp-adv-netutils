@@ -1,6 +1,6 @@
 # Tools, Environment & Bundled Skills
 
-`mcp-adv-netutils` v2.6.0 registers **38 MCP tools** in `internal/server/toolspecs.go`. Every tool accepts the optional `style` parameter (`default`, `quick`, `rich`, or `json`; defaults to `default`) and enforces `TargetGuard` CIDR allow/deny rules.
+`mcp-adv-netutils` v2.7.0 registers **38 MCP tools** in `internal/server/toolspecs.go`. Every tool accepts the optional `style` parameter (`default`, `quick`, `rich`, or `json`; defaults to `default`) and enforces `TargetGuard` CIDR allow/deny rules.
 
 ## Registered MCP Tools (38)
 
@@ -944,10 +944,11 @@ Default listener: `:8000` (`--http-addr`).
 | `netutils-split-horizon-web` | Split-horizon DNS & edge HTTP/TLS diagnostics via `recipe_diff_dns`, `split_dns_audit`, `local_dns_query`, `remote_dns_query`, `recipe_diff_http`, `tls_certificate_check`, `http_ping`, `recipe_host_card`, `unlock_netutils`, and `lock_netutils`. |
 | `netutils-cron-monitor` | Scheduled watchlist & Saved Destinations operations via `get_cron_status`, `manage_cron_watchlist`, `manage_saved_destinations`, `get_job_report`, and `render_run_digest` (2-tick alert state & `7d->30d` down-aging). |
 
-## Wave 4 Roadmap Outlook (Future / Not Active in v2.6.0)
+## Multi-Wave Roadmap Outlook (Future / Not Active in v2.7.0)
 
-Per `ROADMAP.md`, **Wave 4** is a planned future milestone and is **not active in v2.6.0**:
+Per `ROADMAP.md` (`IRS-PULSE-03` multi-wave roadmap), the following four upcoming waves are planned future milestones and are **not active in `v2.7.0` runtime**:
 
-- **On-Demand BPF `SPAN` / `ERSPAN` Capture**: Time-, packet-, and CIDR-bounded passive packet capture over mirrored `SPAN` ports or GRE `ERSPAN` streams gated by Deadbolt (`unlock_netutils`).
-- **Pure-Go `parquet-go` Flow Writer**: Streams L2–L7 headers and flow metadata into columnar `.parquet` files while preserving `CGO_ENABLED=0` static builds.
-- **Dual-Tier Retention**: Raw `.parquet` capture files expire after `72h`, while flow summaries and anomaly aggregates remain queryable for `30d` in `netutils_jobs.db` via `get_job_report` and `render_run_digest`.
+- **`NETUTILS-2-8` (`v2.8.0` — Long-Horizon Historical Trending & Watcher Apache Parquet Archives)**: Pure-Go Watcher daily rollups exported to columnar `.parquet` archive partitions carrying an embedded `vantage_id` schema column (preserving `CGO_ENABLED=0` static builds), paired with dual-tier retention keeping recent operational state hot in `netutils_jobs.db` while powering multi-month latency, loss, and availability trends.
+- **`NETUTILS-2-9` (`v2.9.0` — Deadbolt-Gated Traffic Routing, Packet Sniffing & `72h` Parquet Flow Digests)**: Strictly bounded, Deadbolt-gated (`unlock_netutils`) passive packet and flow capture constrained by duration, packet-count, and CIDR Target Guard limits, local traffic routing table and interface path visibility, and automatic `72h` rolling Apache Parquet flow digest summaries with zero unencrypted raw payload persistence.
+- **`NETUTILS-3-0` (`v3.0.0` — Hub-and-Spoke Coordinator Host & `--headless` Remote Nodes)**: Hub-and-Spoke Coordinator mode aggregating probe schedules, job digests, and node health from lightweight `--headless` remote probe nodes over Tailscale or WireGuard mesh topologies using unified `vantage_id` tagging for multi-point `vantage` latency, split-horizon DNS, and routing comparisons.
+- **`NETUTILS-3-1` (`v3.1.0` — Outside-In Internet Vantage & Scoped Authorized Security Audits)**: Coordinated outside-in external internet vantage probes compared directly against internal LAN and mesh baselines alongside strictly scoped authorized security posture audits gated by Deadbolt unlock and central CIDR Target Guard allowlists.

@@ -206,4 +206,3 @@ func TestSelectPrimaryDiffHTTPEndpoint(t *testing.T) {
 	require.NotNil(t, pickedHTTPOnly)
 	assert.Equal(t, "http://192.168.1.50", pickedHTTPOnly.URL)
 }
-

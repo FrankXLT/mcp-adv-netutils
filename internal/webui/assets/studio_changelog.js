@@ -1,9 +1,19 @@
 (function (globalScope) {
   "use strict";
 
-  const VERSION = "2.6.0";
+  const VERSION = "2.7.0";
 
   const ENTRIES = [
+    {
+      version: "2.7.0",
+      title: "Advanced Network Utils w/ MCP, Diagnostic Stats & OAW Pulse",
+      highlights: [
+        "Display Rebrand: Standardized UI branding on Advanced Network Utils w/ MCP while keeping mcp-adv-netutils wire keys and package identifiers unchanged.",
+        "Compact User Profile Drawer & Diagnostic Stats: Tightened 28px/24px drawer layout with read-only SQLite KPIs, Top Tools, Problem Targets, and Deadbolt redaction.",
+        "CSP-Safe OAW Pulse Feed: Server-cached release and roadmap feed via /api/pulse with Update Available badge and embedded offline fallback.",
+        "Multi-Wave IRS-PULSE-03 Roadmap: Phased telemetry, local diagnostics, and release awareness foundation across Studio and Sample Demo."
+      ]
+    },
     {
       version: "2.6.0",
       title: "Passkeys, Trusted Local IPs & User Profile",

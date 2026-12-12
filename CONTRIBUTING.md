@@ -1,6 +1,6 @@
-# Contributing to Advanced Network Utilities (`mcp-adv-netutils`)
+# Contributing to Advanced Network Utils w/ MCP (`mcp-adv-netutils`)
 
-Thank you for your interest in contributing to **Advanced Network Utilities** (`mcp-adv-netutils`). This guide covers the project layout, build and verification commands, coding standards, and security practices.
+Thank you for your interest in contributing to **Advanced Network Utils w/ MCP** (`mcp-adv-netutils`). This guide covers the project layout, build and verification commands, coding standards, and security practices.
 
 ---
 
@@ -20,8 +20,8 @@ Thank you for your interest in contributing to **Advanced Network Utilities** (`
 | [`internal/cronmon`](internal/cronmon) | `robfig/cron/v3` watchlist scheduler, Saved Destination monitor sync, and Two-Tick Alert Hysteresis |
 | [`internal/security`](internal/security) | Passphrase Deadbolt (`PASS_HASH`), pure-Go WebAuthn/CBOR passkeys (`webauthn.go`, `cbor.go`), trusted IP & proxy CIDR resolution (`trusted_ips.go`), central CIDR Target Guard (`169.254.0.0/16` block), and anti-CSRF/anti-DNS-rebinding checks |
 | [`internal/transport`](internal/transport) | Two-Doorway HTTP routing (`/{PATH_SECRET}/mcp`, `/lan/{LAN_MCP_TOKEN}/mcp`, `/sse`, `/healthz`) and request boundary enforcement |
-| [`internal/webui`](internal/webui) | Embedded 4-theme Quiet UI Network Studio (`//go:embed`) with User Profile/Passkey APIs (`profile_api.go`, `passkey_api.go`), Apache ECharts SVG views, and `?demo=1` preview support |
-| [`internal/server`](internal/server) | MCP server registration (33 tools), schema definitions, and handler wiring |
+| [`internal/webui`](internal/webui) | Embedded 4-theme Quiet UI Network Studio (`//go:embed`) with User Profile/Passkey, Stats, and Pulse APIs (`profile_api.go`, `passkey_api.go`, `stats_api.go`, `pulse_api.go`, `studio_news_stats.js`), Apache ECharts SVG views, and `?demo=1` preview support |
+| [`internal/server`](internal/server) | MCP server registration (38 tools), schema definitions, and handler wiring |
 
 Supporting core tool and formatting packages also live under `internal/` (`ascii`, `dns`, `http_ping`, `mac_lookup`, `port_scan`, `resolver`, `response`, `tls`, `utils`, `whois`, `wol`).
 

@@ -1,8 +1,8 @@
 # Overview
 
-**Advanced Network Utilities** (`mcp-adv-netutils`, **v2.6.0**) is a single-binary pure-Go diagnostic server providing **38 MCP tools**, **8 multi-probe Diagnostic Recipes**, an interactive **20-view Network Studio (`/web`)**, and a **30-day SQLite incident Watcher**.
+**Advanced Network Utils w/ MCP** (`mcp-adv-netutils`, **v2.7.0**) is a single-binary pure-Go diagnostic server providing **38 MCP tools**, **8 multi-probe Diagnostic Recipes**, an interactive **20-view Network Studio (`/web`)**, and a **30-day SQLite incident Watcher**.
 
-Traditional troubleshooting jumps between raw `ping`, `dig`, `curl`, `openssl`, `arp`, and `iperf3` across separate terminals while trying to explain cryptic text dumps in chat. **Advanced Network Utilities** turns those scattered checks into one deterministic diagnostic engine built for both human users in a browser and AI clients over Model Context Protocol (`MCP`).
+Traditional troubleshooting jumps between raw `ping`, `dig`, `curl`, `openssl`, `arp`, and `iperf3` across separate terminals while trying to explain cryptic text dumps in chat. **Advanced Network Utils w/ MCP** turns those scattered checks into one deterministic diagnostic engine built for both human users in a browser and AI clients over Model Context Protocol (`MCP`).
 
 ## What Problems It Solves
 

@@ -23,6 +23,14 @@ type LANDeviceRecord struct {
 	LastSeen    int64  `json:"last_seen"`
 }
 
+// LANDeviceSegmentCounts summarizes persisted LAN devices grouped by MAC/topology segment.
+type LANDeviceSegmentCounts struct {
+	Total        int `json:"total"`
+	PhysicalUAA  int `json:"physical_uaa"`
+	ContainerLAA int `json:"container_laa"`
+	Routed       int `json:"routed"`
+}
+
 const (
 	defaultLANDeviceSegment = "uaa"
 
@@ -44,6 +52,8 @@ RETURNING device_key, ip, mac, hostname, vendor, segment, netbios_name, workgrou
 FROM lan_devices
 ORDER BY last_seen DESC, ip ASC, device_key ASC
 LIMIT ?;`
+
+	countLANDevicesBySegmentSQL = `SELECT segment, COUNT(*) FROM lan_devices GROUP BY segment;`
 )
 
 // UpsertLANDevices inserts or updates discovered LAN devices in a single transaction,
@@ -112,6 +122,44 @@ func (s *JobStore) ListLANDevices(ctx context.Context, limit int) ([]LANDeviceRe
 		return nil, fmt.Errorf("iterate lan device rows: %w", err)
 	}
 	return devices, nil
+}
+
+// CountLANDevicesBySegment returns exact persisted LAN device totals grouped by segment via the read-only pool.
+func (s *JobStore) CountLANDevicesBySegment(ctx context.Context) (LANDeviceSegmentCounts, error) {
+	if ctx == nil {
+		return LANDeviceSegmentCounts{}, errors.New("context must not be nil")
+	}
+	if s == nil || s.roDB == nil {
+		return LANDeviceSegmentCounts{}, errors.New("job store is not initialized")
+	}
+
+	rows, err := s.roDB.QueryContext(ctx, countLANDevicesBySegmentSQL)
+	if err != nil {
+		return LANDeviceSegmentCounts{}, fmt.Errorf("count lan devices by segment: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var counts LANDeviceSegmentCounts
+	for rows.Next() {
+		var segment string
+		var n int
+		if scanErr := rows.Scan(&segment, &n); scanErr != nil {
+			return LANDeviceSegmentCounts{}, fmt.Errorf("scan lan device segment count: %w", scanErr)
+		}
+		counts.Total += n
+		switch segment {
+		case "uaa":
+			counts.PhysicalUAA += n
+		case "laa":
+			counts.ContainerLAA += n
+		case "routed":
+			counts.Routed += n
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return LANDeviceSegmentCounts{}, fmt.Errorf("iterate lan device segment counts: %w", err)
+	}
+	return counts, nil
 }
 
 func upsertLANDevicesTx(ctx context.Context, tx *sql.Tx, devices []LANDeviceRecord) (map[string]LANDeviceRecord, error) {

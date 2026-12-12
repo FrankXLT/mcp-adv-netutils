@@ -151,7 +151,7 @@ func TestStaticAssetsAndDemoSnapshot(t *testing.T) {
 	t.Parallel()
 	deps := newTestStudio(t, "")
 
-	for _, p := range []string{"/", "/index.html", "/tokens.css", "/studio.css", "/studio_rail.css", "/studio_overlays.css", "/studio_profile.css", "/charts.js", "/studio_visuals.js", "/studio_rail.js", "/studio_inspector.js", "/studio_home_views.js", "/studio_tool_views.js", "/studio_results.js", "/studio_destinations.js", "/studio_progress.js", "/studio_target_combobox.js", "/studio_profile.js", "/studio_passkeys.js", "/studio_changelog.js", "/studio.js", "/demo_snapshots/demo_snapshot.json", "/fonts/JetBrainsMono-Regular.woff2", "/fonts/OFL.txt"} {
+	for _, p := range []string{"/", "/index.html", "/tokens.css", "/studio.css", "/studio_rail.css", "/studio_overlays.css", "/studio_profile.css", "/charts.js", "/studio_visuals.js", "/studio_rail.js", "/studio_inspector.js", "/studio_home_views.js", "/studio_tool_views.js", "/studio_results.js", "/studio_destinations.js", "/studio_progress.js", "/studio_target_combobox.js", "/studio_profile.js", "/studio_passkeys.js", "/studio_news_stats.js", "/studio_changelog.js", "/studio.js", "/demo_snapshots/demo_snapshot.json", "/fonts/JetBrainsMono-Regular.woff2", "/fonts/OFL.txt"} {
 		rr := doReq(t, deps.handler, http.MethodGet, p, "")
 		assert.Equal(t, http.StatusOK, rr.Code, "path=%s", p)
 		assert.Equal(t, "nosniff", rr.Header().Get("X-Content-Type-Options"))
@@ -159,12 +159,18 @@ func TestStaticAssetsAndDemoSnapshot(t *testing.T) {
 			assert.Equal(t, "no-store", rr.Header().Get("Cache-Control"))
 			html := rr.Body.String()
 			for _, id := range []string{
+				`Advanced Network Utils w/ MCP`,
 				`id="userProfileBtn"`,
 				`id="userProfileDrawer"`,
+				`id="profileSectionTabs"`,
+				`id="profilePanelStats"`,
+				`id="statsMetricsRoot"`,
+				`id="pulseUpdateBadge"`,
 				`id="unlockPasskeyBtn"`,
 				`studio_profile.css`,
 				`studio_profile.js`,
 				`studio_passkeys.js`,
+				`studio_news_stats.js`,
 				`studio_changelog.js`,
 				`id="demoBadgeBtn"`,
 				`id="demoModePopover"`,
@@ -186,7 +192,7 @@ func TestStaticAssetsAndDemoSnapshot(t *testing.T) {
 		switch p {
 		case "/studio_overlays.css", "/studio_profile.css":
 			assert.Contains(t, rr.Header().Get("Content-Type"), "text/css")
-		case "/studio_progress.js", "/studio_visuals.js", "/studio_target_combobox.js", "/studio_profile.js", "/studio_passkeys.js", "/studio_changelog.js":
+		case "/studio_progress.js", "/studio_visuals.js", "/studio_target_combobox.js", "/studio_profile.js", "/studio_passkeys.js", "/studio_news_stats.js", "/studio_changelog.js":
 			assert.Contains(t, rr.Header().Get("Content-Type"), "javascript")
 			assert.NotEmpty(t, rr.Body.String())
 		case "/fonts/JetBrainsMono-Regular.woff2":
@@ -209,6 +215,11 @@ func TestStaticAssetsAndDemoSnapshot(t *testing.T) {
 			pingResults, ok := pingData["results"].([]any)
 			require.True(t, ok, "demo_snapshot.json missing tool_samples.ping.data.results array")
 			assert.GreaterOrEqual(t, len(pingResults), 4)
+			diagStats, ok := snapMap["diagnostic_stats"].(map[string]any)
+			require.True(t, ok, "demo_snapshot.json missing diagnostic_stats object")
+			diagBytes, err := json.Marshal(diagStats)
+			require.NoError(t, err)
+			assert.NotContains(t, string(diagBytes), ".lan")
 		}
 	}
 
@@ -734,4 +745,76 @@ func TestCronJobsFiltersAndWatchlistEndpoints(t *testing.T) {
 
 	wlMissing := doReq(t, deps.handler, http.MethodPost, "/api/watchlist", `{"action":"remove","key":"unknown"}`)
 	assert.Equal(t, http.StatusNotFound, wlMissing.Code)
+}
+
+func TestStatsAndPulseRoutesServeHTTP(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	st, err := store.Open(ctx, ":memory:", 8)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = st.Close() })
+
+	now := time.Now().UTC()
+	require.NoError(t, st.SaveJob(ctx, &store.JobRecord{
+		ToolName:   "ping",
+		Target:     "secret-edge.internal",
+		Source:     "mcp",
+		Status:     "OK",
+		Summary:    "ok",
+		DurationMS: 19,
+		CreatedAt:  now.Add(-time.Minute).Unix(),
+	}))
+
+	db := security.NewDeadbolt(security.DeadboltConfig{
+		PassHash: security.NormalizePhrase("correct horse battery staple"),
+		TTL:      5 * time.Minute,
+	})
+
+	closedPulse := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "offline", http.StatusServiceUnavailable)
+	}))
+	closedPulseURL := closedPulse.URL
+	closedPulse.Close()
+
+	h, err := webui.NewHandler(webui.Config{
+		Version:      "2.7.0",
+		Store:        st,
+		Deadbolt:     db,
+		PulseBaseURL: closedPulseURL,
+	})
+	require.NoError(t, err)
+
+	// Locked /api/stats must redact all local identifiers and counts.
+	lockedStatsRR := doReq(t, h, http.MethodGet, "/api/stats", "")
+	require.Equal(t, http.StatusOK, lockedStatsRR.Code)
+	assert.NotContains(t, lockedStatsRR.Body.String(), "secret-edge.internal")
+	assert.Equal(t, map[string]any{"locked": true, "redacted": true}, decodeMap(t, lockedStatsRR))
+
+	// Locked /api/pulse still serves the offline embedded fallback cleanly.
+	pulseRR := doReq(t, h, http.MethodGet, "/api/pulse", "")
+	require.Equal(t, http.StatusOK, pulseRR.Code)
+	pulseBody := decodeMap(t, pulseRR)
+	assert.Equal(t, "mcp-adv-netutils", pulseBody["project_slug"])
+	assert.Equal(t, "2.7.0", pulseBody["current_version"])
+	assert.Equal(t, "2.7.0", pulseBody["latest_version"])
+	assert.Equal(t, true, pulseBody["offline"])
+	assert.Equal(t, false, pulseBody["stale"])
+	pulseItems, ok := pulseBody["items"].([]any)
+	require.True(t, ok)
+	assert.GreaterOrEqual(t, len(pulseItems), 2)
+
+	// Unlock via /api/unlock and confirm /api/stats exposes metrics.
+	unlockRR := doReq(t, h, http.MethodPost, "/api/unlock", `{"passphrase":"correct horse battery staple"}`)
+	require.Equal(t, http.StatusOK, unlockRR.Code)
+	sessionCookie := findCookie(t, unlockRR, "netutils_session")
+	require.NotNil(t, sessionCookie)
+
+	unlockedStatsRR := doReqWithCookies(t, h, http.MethodGet, "/api/stats", "", []*http.Cookie{sessionCookie})
+	require.Equal(t, http.StatusOK, unlockedStatsRR.Code)
+	unlockedStats := decodeMap(t, unlockedStatsRR)
+	assert.Equal(t, false, unlockedStats["locked"])
+	assert.Equal(t, false, unlockedStats["redacted"])
+	assert.Equal(t, float64(1), unlockedStats["total"])
+	assert.Equal(t, float64(1), unlockedStats["ok"])
 }

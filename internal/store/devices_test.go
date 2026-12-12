@@ -184,3 +184,59 @@ func TestUpsertAndListLANDevicesEdgeCasesAndROPool(t *testing.T) {
 	)
 	require.Error(t, writeErr)
 }
+
+func TestCountLANDevicesBySegment(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := openTestStore(t, 32)
+	require.True(t, s.separateRO)
+
+	// Nil store, uninitialized roDB, and nil context must fail cleanly.
+	var nilStore *JobStore
+	_, err := nilStore.CountLANDevicesBySegment(ctx)
+	require.Error(t, err)
+
+	_, err = (&JobStore{}).CountLANDevicesBySegment(ctx)
+	require.Error(t, err)
+
+	var nilCtx context.Context
+	_, err = s.CountLANDevicesBySegment(nilCtx)
+	require.Error(t, err)
+
+	// Empty store returns zero counts.
+	emptyCounts, err := s.CountLANDevicesBySegment(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, LANDeviceSegmentCounts{}, emptyCounts)
+
+	// Mixed segments across uaa, laa, routed, plus an uncategorized segment.
+	_, err = s.UpsertLANDevices(ctx, []LANDeviceRecord{
+		{DeviceKey: "aa:bb:cc:dd:ee:01", IP: "192.168.1.10", Segment: "uaa"},
+		{DeviceKey: "aa:bb:cc:dd:ee:02", IP: "192.168.1.11", Segment: "uaa"},
+		{DeviceKey: "02:42:ac:11:00:02", IP: "172.17.0.2", Segment: "laa"},
+		{DeviceKey: "10.20.30.40", IP: "10.20.30.40", Segment: "routed"},
+		{DeviceKey: "10.20.30.41", IP: "10.20.30.41", Segment: "routed"},
+		{DeviceKey: "10.20.30.42", IP: "10.20.30.42", Segment: "routed"},
+		{DeviceKey: "10.99.0.5", IP: "10.99.0.5", Segment: "cross_vlan"},
+	}, 1700005000)
+	require.NoError(t, err)
+
+	counts, err := s.CountLANDevicesBySegment(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, LANDeviceSegmentCounts{
+		Total:        7,
+		PhysicalUAA:  2,
+		ContainerLAA: 1,
+		Routed:       3,
+	}, counts)
+
+	raw, err := json.Marshal(counts)
+	require.NoError(t, err)
+	var fields map[string]int
+	require.NoError(t, json.Unmarshal(raw, &fields))
+	assert.Equal(t, map[string]int{
+		"total":         7,
+		"physical_uaa":  2,
+		"container_laa": 1,
+		"routed":        3,
+	}, fields)
+}

@@ -77,7 +77,7 @@
     const subRoute = /\/(?:demo|docs)(?:\/(?:index\.html)?)?$/i.test(window.location.pathname);
     let url = parsedAttr && parsedAttr.origin === window.location.origin ? parsedAttr.href : (subRoute ? "../search-index.json" : "./search-index.json");
     try { url = new URL(url, window.location.href).href; } catch (_err) {}
-    return { url, label: document.querySelector(".oaw-pill-label")?.textContent?.trim() || "Advanced Network Utilities", isLocal: true };
+    return { url, label: document.querySelector(".oaw-pill-label")?.textContent?.trim() || "Advanced Network Utils w/ MCP", isLocal: true };
   }
 
   function getScopeSources(scope) {

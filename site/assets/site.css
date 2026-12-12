@@ -163,6 +163,9 @@
     padding: clamp(1.25rem, 2.8vw, 2.25rem) clamp(1rem, 2.5vw, 1.5rem) 3.5rem;
   }
   .site-container:not(.docs-layout) { display: flex; flex-direction: column; gap: 2.5rem; }
+  .site-container.site-container--pulse { inline-size: 100%; max-inline-size: 1248px; }
+  .site-container + .site-container.site-container--pulse { padding-block-start: 0; }
+  oaw-pulse-feed { display: block; inline-size: 100%; min-inline-size: 0; }
 
   /* Centered 1080px M2 Editorial Hero */
   .portal-hero { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.9rem; padding-block-start: 0.65rem; }
@@ -398,6 +401,12 @@
 
 @layer utilities {
   .hidden, [hidden]:not([hidden="until-found"]) { display: none; }
+  oaw-pulse-feed:not(:defined),
+  oaw-pulse-feed[hidden],
+  .site-container--pulse[hidden],
+  .site-container--pulse:has(#siteOawPulse[hidden]),
+  .site-container--pulse:has(oaw-pulse-feed:not(:defined)),
+  .site-container--pulse:has(oaw-pulse-feed[hidden]) { display: none; }
   .va-nums { font-variant-numeric: var(--font-nums); }
   .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
