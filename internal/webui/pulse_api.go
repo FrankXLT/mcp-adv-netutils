@@ -390,7 +390,8 @@ var pulseChannelRules = []pulseChannelRule{
 
 func buildPulseChannels(pipeline *pulsePipelineSummary) []pulseDistributionChannel {
 	out := make([]pulseDistributionChannel, len(pulseChannelRules))
-	for i, rule := range pulseChannelRules {
+	for i := range pulseChannelRules {
+		rule := &pulseChannelRules[i]
 		ch := rule.channel
 		if pipeline != nil {
 			if s, v, p, ok := matchChannelRule(rule, pipeline); ok {
@@ -402,15 +403,18 @@ func buildPulseChannels(pipeline *pulsePipelineSummary) []pulseDistributionChann
 	return out
 }
 
-func matchChannelRule(rule pulseChannelRule, pipeline *pulsePipelineSummary) (string, string, string, bool) {
+func matchChannelRule(rule *pulseChannelRule, pipeline *pulsePipelineSummary) (string, string, string, bool) {
 	match := func(raw string) bool {
 		n := strings.ToLower(strings.TrimSpace(raw))
 		return !slices.ContainsFunc(rule.exclude, func(ex string) bool { return strings.Contains(n, ex) }) &&
 			slices.ContainsFunc(rule.include, func(inc string) bool { return strings.Contains(n, inc) })
 	}
-	for _, dag := range pipeline.DAGs {
-		for _, node := range dag.Nodes {
-			for _, env := range node.Environments {
+	for di := range pipeline.DAGs {
+		dag := &pipeline.DAGs[di]
+		for ni := range dag.Nodes {
+			node := &dag.Nodes[ni]
+			for ei := range node.Environments {
+				env := &node.Environments[ei]
 				if match(env.EnvironmentName) {
 					return firstNonEmpty(env.DriftStatus, node.Status), node.Version, env.LastProbedAt, true
 				}
